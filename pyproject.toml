@@ -12,6 +12,11 @@ authors = [{ name = "Mayuresh Raut" }]
 requires-python = ">=3.12"
 dependencies = []          # standard library only
 
+[project.urls]
+Homepage = "https://github.com/msr2604/mobile-storeready"
+Source = "https://github.com/msr2604/mobile-storeready"
+Issues = "https://github.com/msr2604/mobile-storeready/issues"
+
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
 

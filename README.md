@@ -1,5 +1,7 @@
 # storeready
 
+Repository: [msr2604/mobile-storeready](https://github.com/msr2604/mobile-storeready). The tool, package and command are all `storeready`.
+
 Every year Google Play and the App Store add rules that refuse apps or change how they behave.
 `storeready` reads your built app and tells you, before the deadline, what in it breaks.
 
