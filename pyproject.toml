@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "app-rules-check"
+dynamic = ["version"]
+description = "Lists what in your mobile app breaks under the app stores' current platform rules."
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Mayuresh Raut" }]
+requires-python = ">=3.12"
+dependencies = []          # standard library only
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+
+[project.scripts]
+app-rules = "app_rules.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+app_rules = ["rules.toml"]
+
+[tool.setuptools.dynamic]
+version = { attr = "app_rules.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"

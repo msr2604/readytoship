@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Targets 35. Activities with every kind of large-screen limit. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.limits">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
+    <application android:label="Limits">
+        <activity android:name=".Main" android:exported="true" android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".Fixed" android:resizeableActivity="false" />
+        <activity android:name=".Ratio" android:minAspectRatio="1.5" android:maxAspectRatio="2.4" />
+        <activity android:name=".Sensor" android:screenOrientation="sensorLandscape" />
+        <activity android:name=".Free" android:screenOrientation="fullSensor" />
+    </application>
+</manifest>

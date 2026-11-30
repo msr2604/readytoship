@@ -1,0 +1,29 @@
+# Platform rules the checks enforce. Update this file, not the code, when a rule changes.
+# Each rule names the page it came from and the day it was last read there.
+
+[android.target_api]
+# Google Play, phone and tablet apps. Wear OS, Automotive, TV and XR have lower levels.
+level = 36
+deadline = 2026-08-31          # new apps and app updates
+extension_until = 2026-11-01   # developers could ask for this
+next_level = 37
+next_deadline = 2027-08-31     # announced as "anticipated" in the Jan 2025 blog post
+source = "https://support.google.com/googleplay/android-developer/answer/11926878"
+checked = 2026-11-30
+
+[android.page_size]
+# Apps that target API 35+ must support 16 KB pages on 64-bit devices.
+applies_from_target = 35
+abis = ["arm64-v8a", "x86_64"]
+alignment = 16384
+deadline = 2027-02-01          # updates without 16 KB support can't be released after this
+source = "https://developer.android.com/guide/practices/page-sizes"
+checked = 2026-11-30
+
+[android.large_screen]
+# On screens of sw600dp or more, Android 16 ignores orientation, resizability and
+# aspect-ratio limits for apps that target API 36+. Games are exempt.
+applies_from_target = 36
+opt_out_removed_at_target = 37
+source = "https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability"
+checked = 2026-11-30
