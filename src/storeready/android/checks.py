@@ -5,9 +5,9 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from app_rules.android import elf
-from app_rules.android.apk import Apk, NativeLib
-from app_rules.finding import Finding, Level
+from storeready.android import elf
+from storeready.android.apk import Apk, NativeLib
+from storeready.finding import Finding, Level
 
 
 def run_all(apk: Apk, rules: dict[str, Any], today: date) -> list[Finding]:

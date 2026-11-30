@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
-from app_rules.android import manifest as manifest_mod
+from storeready.android import manifest as manifest_mod
 
 _LOCAL_HEADER_SIZE = 30
 

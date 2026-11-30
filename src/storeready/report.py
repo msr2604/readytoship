@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict
 from datetime import date
 
-from app_rules.finding import Finding, Level
+from storeready.finding import Finding, Level
 
 _MARK = {
     Level.BLOCKER: "BLOCKER",

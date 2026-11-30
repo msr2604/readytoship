@@ -1,12 +1,12 @@
-# app-rules-check
+# storeready
 
 Every year Google Play and the App Store add rules that refuse apps or change how they behave.
-`app-rules` reads your built app and tells you, before the deadline, what in it breaks.
+`storeready` reads your built app and tells you, before the deadline, what in it breaks.
 
 Android first. It reads the APK itself, so it needs no Android SDK and no device.
 
 ```
-$ app-rules check base.apk split_config.arm64_v8a.apk
+$ storeready check base.apk split_config.arm64_v8a.apk
 org.openfoodfacts.scanner (base.apk, split_config.arm64_v8a.apk)  (rules as of 2026-11-30)
 
 [OK] target-api: Targets API 36; meets Google Play's API 36 rule.
@@ -32,17 +32,17 @@ Levels: **BLOCKER** (the store refuses it now), **DUE** (refused after a known d
 **BREAKS** (behaves differently; test it), **NOTE**, **OK**. The exit code is 1 when there is a
 blocker, so it can gate CI.
 
-Dates and levels live in [`src/app_rules/rules.toml`](src/app_rules/rules.toml), each with its
+Dates and levels live in [`src/storeready/rules.toml`](src/storeready/rules.toml), each with its
 source page and the day it was checked. When a rule changes, change that file.
 
 ## Use
 
 ```
 python3 -m venv .venv && .venv/bin/pip install -e .
-.venv/bin/app-rules check app.apk                  # a universal APK
-.venv/bin/app-rules check base.apk split_*.apk     # base + splits, any order
-.venv/bin/app-rules check app.apk --json           # for tools
-.venv/bin/app-rules check app.apk --as-of 2027-09-01   # what will be wrong then
+.venv/bin/storeready check app.apk                  # a universal APK
+.venv/bin/storeready check base.apk split_*.apk     # base + splits, any order
+.venv/bin/storeready check app.apk --json           # for tools
+.venv/bin/storeready check app.apk --as-of 2027-09-01   # what will be wrong then
 ```
 
 From an app bundle: `bundletool build-apks --bundle=app.aab --output=app.apks --mode=universal`,
@@ -64,7 +64,7 @@ and `adb pull` each path.
 ```
 
 Test manifests are compiled by the real `aapt2` (`tests/fixtures/make.sh`). Platform code
-lives in its own package (`app_rules/android`); `tests/test_architecture.py` keeps shared
+lives in its own package (`storeready/android`); `tests/test_architecture.py` keeps shared
 code free of it so iOS can sit beside it.
 
 License: Apache-2.0.

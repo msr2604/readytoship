@@ -1,4 +1,4 @@
-"""Command line: app-rules check BASE.apk [SPLIT.apk ...] [--json] [--as-of YYYY-MM-DD]."""
+"""Command line: storeready check BASE.apk [SPLIT.apk ...] [--json] [--as-of YYYY-MM-DD]."""
 
 from __future__ import annotations
 
@@ -7,14 +7,14 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from app_rules import report, rules
-from app_rules.android import apk as android_apk
-from app_rules.android import axml, checks
+from storeready import report, rules
+from storeready.android import apk as android_apk
+from storeready.android import axml, checks
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="app-rules",
+        prog="storeready",
         description="Lists what in your app breaks under the stores' current platform rules.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         apk = android_apk.open_apk(*args.apks)
     except (android_apk.ApkError, axml.AxmlError) as e:
-        print(f"app-rules: {e}", file=sys.stderr)
+        print(f"storeready: {e}", file=sys.stderr)
         return 2
 
     findings = checks.run_all(apk, rules.load(), today)

@@ -8,5 +8,5 @@ from typing import Any
 
 
 def load() -> dict[str, Any]:
-    text = resources.files("app_rules").joinpath("rules.toml").read_text(encoding="utf-8")
+    text = resources.files("storeready").joinpath("rules.toml").read_text(encoding="utf-8")
     return tomllib.loads(text)

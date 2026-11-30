@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from app_rules import rules
-from app_rules.android import apk as apk_mod
-from app_rules.android import checks
-from app_rules.android import elf as elf_mod
-from app_rules.android import manifest as manifest_mod
-from app_rules.cli import main
-from app_rules.finding import Finding, Level
+from storeready import rules
+from storeready.android import apk as apk_mod
+from storeready.android import checks
+from storeready.android import elf as elf_mod
+from storeready.android import manifest as manifest_mod
+from storeready.cli import main
+from storeready.finding import Finding, Level
 from helpers import PAGE, Lib, apk, elf, manifest
 
 RULES = rules.load()
@@ -208,7 +208,7 @@ def test_cli_exit_codes_and_json(tmp_path: Path, capsys: pytest.CaptureFixture[s
 def test_runs_as_module(tmp_path: Path) -> None:
     good = apk(tmp_path / "good.apk", manifest("optout"))
     result = subprocess.run(
-        [sys.executable, "-m", "app_rules", "check", str(good)],
+        [sys.executable, "-m", "storeready", "check", str(good)],
         capture_output=True,
         text=True,
         check=False,

@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-SRC = Path(__file__).parent.parent / "src" / "app_rules"
+SRC = Path(__file__).parent.parent / "src" / "storeready"
 
 # Shared modules: no platform imports. Only the command line wires platforms in.
 SHARED = ("finding.py", "report.py", "rules.py")
@@ -23,14 +23,14 @@ def _imports(path: Path) -> set[str]:
 
 def test_shared_code_imports_no_platform() -> None:
     for name in SHARED:
-        bad = {m for m in _imports(SRC / name) if m.startswith("app_rules.android")}
+        bad = {m for m in _imports(SRC / name) if m.startswith("storeready.android")}
         assert not bad, f"{name} imports {bad}"
 
 
 def test_android_code_imports_only_shared_or_android() -> None:
     for path in (SRC / "android").glob("*.py"):
         for module in _imports(path):
-            if module.startswith("app_rules"):
-                assert module.startswith("app_rules.android") or module in {"app_rules.finding"}, (
+            if module.startswith("storeready"):
+                assert module.startswith("storeready.android") or module in {"storeready.finding"}, (
                     f"{path.name} imports {module}"
                 )

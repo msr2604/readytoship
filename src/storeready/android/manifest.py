@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app_rules.android import axml
+from storeready.android import axml
 
 # android:screenOrientation enum values (from the platform's attrs).
 ORIENTATIONS = {

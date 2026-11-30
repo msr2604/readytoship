@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "app-rules-check"
+name = "storeready"
 dynamic = ["version"]
 description = "Lists what in your mobile app breaks under the app stores' current platform rules."
 readme = "README.md"
@@ -16,16 +16,16 @@ dependencies = []          # standard library only
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
 
 [project.scripts]
-app-rules = "app_rules.cli:main"
+storeready = "storeready.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-app_rules = ["rules.toml"]
+storeready = ["rules.toml"]
 
 [tool.setuptools.dynamic]
-version = { attr = "app_rules.__version__" }
+version = { attr = "storeready.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
