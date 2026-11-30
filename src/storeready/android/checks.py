@@ -138,6 +138,8 @@ def page_size(apk: Apk, rule: dict[str, Any], today: date) -> Finding:
 
 
 def _page_problem(lib: NativeLib, alignment: int) -> str | None:
+    if not lib.data.startswith(b"\x7fELF"):
+        return None  # a script or archive named .so so Android unpacks it; never loaded
     reasons = []
     try:
         parsed = elf.parse(lib.data)

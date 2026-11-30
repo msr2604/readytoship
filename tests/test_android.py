@@ -131,9 +131,16 @@ def test_32bit_only_is_a_note(tmp_path: Path) -> None:
     assert _page_finding(tmp_path, lib).level is Level.NOTE
 
 
-def test_unreadable_library_is_reported(tmp_path: Path) -> None:
-    finding = _page_finding(tmp_path, Lib("lib/arm64-v8a/libbad.so", b"x" * 100))
+def test_broken_elf_is_reported(tmp_path: Path) -> None:
+    broken = b"\x7fELF\x02\x01" + b"\xff" * 94  # ELF magic, nonsense headers
+    finding = _page_finding(tmp_path, Lib("lib/arm64-v8a/libbad.so", broken))
     assert finding.level is Level.DUE and "can't read" in finding.where[0]
+
+
+def test_non_elf_files_named_so_are_ignored(tmp_path: Path) -> None:
+    # Apps ship scripts and zips as lib*.so so Android unpacks them; they are never loaded.
+    script = Lib("lib/arm64-v8a/libpython.zip.so", b"PK\x03\x04" + b"\0" * 100)
+    assert _page_finding(tmp_path, script).level is Level.OK
 
 
 # --- large screens ----------------------------------------------------------------------
