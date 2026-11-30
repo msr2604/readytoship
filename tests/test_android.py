@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from helpers import PAGE, Lib, apk, elf, manifest
 from storeready import rules
 from storeready.android import apk as apk_mod
 from storeready.android import checks
@@ -15,7 +16,6 @@ from storeready.android import elf as elf_mod
 from storeready.android import manifest as manifest_mod
 from storeready.cli import main
 from storeready.finding import Finding, Level
-from helpers import PAGE, Lib, apk, elf, manifest
 
 RULES = rules.load()
 ANDROID = RULES["android"]

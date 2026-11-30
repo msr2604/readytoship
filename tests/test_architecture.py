@@ -1,4 +1,4 @@
-"""Platform code stays in its own package so iOS can be added beside Android."""
+"""Each platform's code stays in its own package; shared code knows no platform."""
 
 from __future__ import annotations
 
@@ -21,16 +21,24 @@ def _imports(path: Path) -> set[str]:
     return names
 
 
+PLATFORMS = ("android", "ios")
+
+
 def test_shared_code_imports_no_platform() -> None:
     for name in SHARED:
-        bad = {m for m in _imports(SRC / name) if m.startswith("storeready.android")}
+        bad = {
+            m
+            for m in _imports(SRC / name)
+            if m.startswith(("storeready.android", "storeready.ios"))
+        }
         assert not bad, f"{name} imports {bad}"
 
 
-def test_android_code_imports_only_shared_or_android() -> None:
-    for path in (SRC / "android").glob("*.py"):
-        for module in _imports(path):
-            if module.startswith("storeready"):
-                assert module.startswith("storeready.android") or module in {"storeready.finding"}, (
-                    f"{path.name} imports {module}"
-                )
+def test_platform_code_imports_only_itself_and_shared_findings() -> None:
+    for platform in PLATFORMS:
+        for path in (SRC / platform).glob("*.py"):
+            for module in _imports(path):
+                if module.startswith("storeready"):
+                    assert module.startswith(f"storeready.{platform}") or module == (
+                        "storeready.finding"
+                    ), f"{platform}/{path.name} imports {module}"

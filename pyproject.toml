@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "storeready"
 dynamic = ["version"]
-description = "Lists what in your mobile app breaks under the app stores' current platform rules."
+description = "Lists what in your Android or iOS app breaks under the app stores' current rules."
 readme = "README.md"
 license = "Apache-2.0"
 authors = [{ name = "Mayuresh Raut" }]

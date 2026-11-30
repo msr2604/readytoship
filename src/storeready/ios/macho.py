@@ -1,0 +1,94 @@
+"""Reads the imported symbols of a Mach-O binary (thin or universal)."""
+
+from __future__ import annotations
+
+import struct
+
+_MH_MAGIC_64 = 0xFEEDFACF
+_MH_MAGIC_32 = 0xFEEDFACE
+_FAT_MAGIC = 0xCAFEBABE
+_FAT_MAGIC_64 = 0xCAFEBABF
+_LC_SYMTAB = 0x2
+_N_TYPE = 0x0E
+_N_EXT = 0x01
+_N_UNDF = 0x0
+
+
+class MachOError(ValueError):
+    """The bytes are not a Mach-O file this reader understands."""
+
+
+def is_macho(data: bytes) -> bool:
+    if len(data) < 4:
+        return False
+    le = struct.unpack_from("<I", data)[0]
+    be = struct.unpack_from(">I", data)[0]
+    return le in (_MH_MAGIC_64, _MH_MAGIC_32) or be in (_FAT_MAGIC, _FAT_MAGIC_64)
+
+
+def imported_symbols(data: bytes) -> set[str]:
+    """Undefined external symbols, from every architecture slice."""
+    magic_be = struct.unpack_from(">I", data)[0] if len(data) >= 4 else 0
+    if magic_be in (_FAT_MAGIC, _FAT_MAGIC_64):
+        return _fat(data, is_64=magic_be == _FAT_MAGIC_64)
+    return _thin(data, 0)
+
+
+def _fat(data: bytes, is_64: bool) -> set[str]:
+    count = struct.unpack_from(">I", data, 4)[0]
+    entry, layout = (32, ">iiQQI") if is_64 else (20, ">iiIII")
+    symbols: set[str] = set()
+    for i in range(count):
+        _cpu, _sub, offset, size, _align = struct.unpack_from(layout, data, 8 + i * entry)
+        if offset + size > len(data):
+            raise MachOError("slice out of range")
+        symbols |= _thin(data, offset)
+    return symbols
+
+
+def _thin(data: bytes, base: int) -> set[str]:
+    if base + 28 > len(data):
+        raise MachOError("too short")
+    magic = struct.unpack_from("<I", data, base)[0]
+    if magic == _MH_MAGIC_64:
+        header_size, nlist_size, value = 32, 16, "Q"
+    elif magic == _MH_MAGIC_32:
+        header_size, nlist_size, value = 28, 12, "I"
+    else:
+        raise MachOError("not a Mach-O file")
+    ncmds = struct.unpack_from("<I", data, base + 16)[0]
+
+    at = base + header_size
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", data, at)
+        if size < 8:
+            raise MachOError("bad load command")
+        if cmd == _LC_SYMTAB:
+            symoff, nsyms, stroff, strsize = struct.unpack_from("<IIII", data, at + 8)
+            return _undefined(data, base, symoff, nsyms, stroff, strsize, nlist_size, value)
+        at += size
+    return set()
+
+
+def _undefined(
+    data: bytes,
+    base: int,
+    symoff: int,
+    nsyms: int,
+    stroff: int,
+    strsize: int,
+    nlist_size: int,
+    value: str,
+) -> set[str]:
+    strings = data[base + stroff : base + stroff + strsize]
+    if base + symoff + nsyms * nlist_size > len(data):
+        raise MachOError("symbol table out of range")
+    names = set()
+    for i in range(nsyms):
+        strx, ntype, _sect, _desc, _value = struct.unpack_from(
+            "<IBBH" + value, data, base + symoff + i * nlist_size
+        )
+        if ntype & _N_EXT and (ntype & _N_TYPE) == _N_UNDF and strx < len(strings):
+            end = strings.find(b"\0", strx)
+            names.add(strings[strx : end if end >= 0 else None].decode("utf-8", "replace"))
+    return names
