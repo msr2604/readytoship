@@ -19,8 +19,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib
 import http.client
+import importlib
 import json
 import os
 import ssl
@@ -34,8 +34,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from readytoship import __version__
-from readytoship import advice
+from readytoship import __version__, advice
 from readytoship.android import SUPPORT
 from readytoship.android.formats import axml, elf
 from readytoship.android.model import AndroidApp, NativeLib
