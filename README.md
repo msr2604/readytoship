@@ -53,10 +53,11 @@ Every date and its source: [deadlines](docs/deadlines.md).
 ## Install
 
 ```bash
-pipx install readytoship
+pipx install readytoship               # Python 3.12 or newer, no other dependencies
+brew install msr2604/tap/readytoship   # macOS or Linux with Homebrew
 ```
 
-Python 3.12 or newer, no other dependencies. [Other ways to install](docs/installation.md).
+[Other ways to install](docs/installation.md).
 
 ## Use
 
@@ -75,15 +76,33 @@ readytoship explain 16kb-pages
 
 [Getting started](docs/getting-started.md) walks through a full report.
 
+A clean report isn't an approval: app review also checks things no build shows, such as a demo
+account, account deletion, billing and privacy answers. `readytoship checklist` lists them for
+both stores, each with its official source; `--format markdown` gives a `- [ ]` list for a
+release pull request. See [Review checklist](docs/checklist.md).
+
 In CI, the exit code is `1` when there is a blocker. On GitHub:
 
 ```yaml
-- uses: msr2604/readytoship@v0.4.1
+- uses: msr2604/readytoship@v0.5.0
   with:
     app: app-release.aab
 ```
 
 [Continuous integration](docs/ci.md) covers code scanning, baselines and other CI systems.
+
+## Use it from a coding agent
+
+readytoship ships an [Agent Skill](skills/readytoship/SKILL.md) that tells Claude Code, Codex and
+other coding agents when to run it before a submission, where to find the build, and how to act
+on the findings. In Claude Code:
+
+```bash
+claude plugin marketplace add msr2604/readytoship
+claude plugin install readytoship@readytoship
+```
+
+For Codex and other agents, see [Coding agents](docs/agents.md).
 
 ## More real findings
 

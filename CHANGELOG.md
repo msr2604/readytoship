@@ -6,6 +6,17 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-01
+
+### Added
+
+- `readytoship checklist [--store play|appstore] [--format text|markdown|json]`: the
+  store-review items no build can show (demo account, account deletion, billing, privacy
+  answers and more), 13 for each store, each with its official source.
+- An Agent Skill (`skills/readytoship`) and a Claude Code plugin marketplace, so coding agents
+  check builds before submission; see [Coding agents](docs/agents.md).
+- Install with Homebrew: `brew install msr2604/tap/readytoship`.
+
 ## 0.4.1 - 2026-12-01
 
 ### Changed
