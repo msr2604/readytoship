@@ -1,67 +1,50 @@
 # readytoship
 
-[![PyPI][pypi-badge]][pypi] [![CI][ci-badge]][ci] [![Python][python-badge]][python] [![License][license-badge]](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/readytoship?color=blue)](https://pypi.org/project/readytoship/)
+[![CI](https://github.com/msr2604/readytoship/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/msr2604/readytoship/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-readytoship checks a built Android or iOS app (`.apk`, `.aab`, `.ipa` or `.app`) against the
-current rules of Google Play and the App Store. It reports what the store will refuse and what
-will behave differently under new rules, with the official source for each rule and how to fix
-the problem.
+**[Docs](docs/index.md) | [Checks](docs/checks/index.md) | [Deadlines](docs/deadlines.md)**
 
-It reads the build itself, so native, Flutter, React Native and Kotlin Multiplatform apps are
-checked the same way. It needs no SDK, Xcode or device, never runs the app and never connects to
-the network.
-
-## Found in real apps
-
-These are public builds of well-known open-source apps, checked on 2026-11-30. The Android
-builds come from F-Droid and the iOS build from the project's GitHub releases; store builds of
-the same apps can differ.
-
-Element 1.6.62 targets an API level that Google Play no longer accepts for updates, and one
-screen is locked to portrait:
+Tells you which Google Play and App Store rules your built app breaks, and from when.
 
 ![readytoship report for Element 1.6.62](docs/images/element.svg)
 
-DuckDuckGo 5.303.0 has 23 screens locked to portrait. They rely on an opt-out property that
-stops working when the app targets API 37:
+<sup>Checking Element 1.6.62, the F-Droid build, on 2026-11-30.</sup>
 
-![readytoship report for DuckDuckGo 5.303.0, trimmed](docs/images/duckduckgo.svg)
+- Reads the `.aab`, `.apk`, `.ipa` or `.app` you upload, so it sees what SDKs add and works the
+  same for native, Flutter, React Native and Kotlin Multiplatform apps.
+- [14 checks](docs/checks/index.md), each rule linked to the Google or Apple page it comes from.
+  A [weekly job](CONTRIBUTING.md#how-rule-changes-are-noticed) watches those 35 pages for
+  changes.
+- Knows the dates: a rule that starts next year is reported as `due`, not ignored.
+- In a census of 3,264 maintained F-Droid apps, [35.8% had a target-API, 16 KB or
+  large-screen problem](studies/fdroid/RESULTS-2026-11-30.md).
+- Offline: no SDK, Xcode or device, never runs the app, never connects to the network.
+- Text, JSON or SARIF, baselines for existing apps, and a GitHub Action.
 
-Mattermost 2.46.2 keeps the pre-Liquid Glass design with a key that Apple ignores once the app
-is built with the iOS 27 SDK:
+## Next store deadlines
 
-![readytoship report for Mattermost 2.46.2](docs/images/mattermost.svg)
+<!-- deadlines:start -->
+| When | Store | Change | Check |
+|---|---|---|---|
+| 2027-02-01 | Google Play | Updates without 16 KB page support are refused | [`16kb-pages`](docs/checks/16kb-pages.md) |
+| April 2027 | Google Play | New apps and updates must meet adaptive quality Tier 3 on foldables (no letterboxing), with 3 foldable screenshots | [`large-screens`](docs/checks/large-screens.md) |
+| August 2027 | Google Play | The same for games | [`large-screens`](docs/checks/large-screens.md) |
+| August 2027 | Google Play | New apps and updates must target API 37 | [`target-api`](docs/checks/target-api.md) |
+<!-- deadlines:end -->
 
-## How it works
+Every date and its source: [deadlines](docs/deadlines.md).
 
-```mermaid
-flowchart LR
-    build["Your build<br/>.apk, .aab, .ipa, .app"] --> read["Read manifest, binaries,<br/>resources, Info.plist"]
-    read --> checks["Checks, one per rule"]
-    rules[("Store rules<br/>with sources and dates")] --> checks
-    checks --> report["Findings with fixes:<br/>text, JSON or SARIF"]
-```
-
-The [checks](docs/checks/index.md) cover:
-
-- Android: target API levels, 16 KB memory pages, large screens, edge-to-edge, foreground
-  service types, and permissions Google Play restricts.
-- iOS: Xcode and SDK versions, privacy manifests, purpose strings, Apple's list of SDKs that
-  need manifests, and the design and multitasking changes in iOS 26 and 27.
-
-Each rule records its source and the date it was last checked; the
-[deadlines](docs/deadlines.md) page lists them by date.
-
-## Installation
+## Install
 
 ```bash
 pipx install readytoship
 ```
 
-readytoship needs Python 3.12 or newer and has no other dependencies. For uv, pip and other
-options, see [Installation](docs/installation.md).
+Python 3.12 or newer, no other dependencies. [Other ways to install](docs/installation.md).
 
-## Quick start
+## Use
 
 ```bash
 readytoship check app-release.aab
@@ -69,65 +52,63 @@ readytoship check MyApp.ipa
 readytoship explain 16kb-pages
 ```
 
-Each finding has a level: `blocker` (refused now), `due` (refused from a known date), `breaks`
-(behaves differently; test it) or `note`. [Getting started](docs/getting-started.md) walks
-through a full report.
+| Level | Meaning |
+|---|---|
+| `blocker` | The store refuses it now |
+| `due` | The store refuses it from a known date |
+| `breaks` | Behaves differently under a new rule; test it |
+| `note` | Can't be judged from the build alone, or minor; review it once |
 
-## Continuous integration
+[Getting started](docs/getting-started.md) walks through a full report.
 
-readytoship exits with `1` when a finding is a blocker, so the CI job fails. On GitHub, its
-action runs it in one step and writes a SARIF report for code scanning:
+In CI, the exit code is `1` when there is a blocker. On GitHub:
 
 ```yaml
 - uses: msr2604/readytoship@v0.4.0
   with:
     app: app-release.aab
-- name: Upload findings
-  if: always() && hashFiles('readytoship.sarif') != ''
-  uses: github/codeql-action/upload-sarif@v4
-  with:
-    sarif_file: readytoship.sarif
 ```
 
-[Continuous integration](docs/ci.md) has a complete workflow, other CI systems, and baselines
-for adopting readytoship on an existing app.
+[Continuous integration](docs/ci.md) covers code scanning, baselines and other CI systems.
 
-## Documentation
+## More real findings
 
-- [Getting started](docs/getting-started.md)
-- [Checks](docs/checks/index.md) and [deadlines](docs/deadlines.md)
-- [Command line](docs/usage.md) and [exit codes](docs/usage.md#exit-codes)
-- [Output formats](docs/output-formats.md)
-- [Continuous integration](docs/ci.md)
-- [Versioning](docs/versioning.md)
-- [FAQ](docs/faq.md)
-- [Architecture](docs/architecture.md) and [Python API](docs/python-api.md)
+These are public builds of open-source apps, checked on 2026-11-30. The Android builds come from
+F-Droid and the iOS build from the project's GitHub releases; store builds can differ.
 
-## Limitations
+<details>
+<summary>DuckDuckGo 5.303.0: 23 screens locked to portrait</summary>
 
-- A clean report doesn't mean the app will be approved. App review also covers behaviour,
-  content and metadata.
-- readytoship finds API use from the symbols in the binaries. Code that reaches an API another
-  way can be missed. Each check's page lists its limitations.
-- Apple doesn't publish how its upload checks work. When accepted App Store apps break a rule
-  Apple documents, readytoship reports that rule as a note.
+They rely on an opt-out property that stops working when the app targets API 37.
+
+![readytoship report for DuckDuckGo 5.303.0, trimmed](docs/images/duckduckgo.svg)
+
+</details>
+
+<details>
+<summary>Mattermost 2.46.2: the old iOS design, kept by a key Apple ignores from the iOS 27 SDK</summary>
+
+![readytoship report for Mattermost 2.46.2](docs/images/mattermost.svg)
+
+</details>
+
+## How it compares
+
+- **Android lint and Xcode** check your source as you build, one platform each. readytoship
+  checks the finished build for both stores, including code that SDKs bring in.
+- **Play Console and App Store Connect** tell you after you upload. readytoship tells you before,
+  and also about rules that haven't started yet.
+- **Source-code scanners** look for patterns in your code. readytoship reads the compiled
+  manifest, binaries and Info.plist, so it reports what the store will actually see.
+- **It doesn't replace app review.** Review also covers behaviour, content and metadata; a clean
+  report doesn't mean approval. Each check's page lists its
+  [limitations](docs/checks/index.md).
 
 ## Contributing
 
-Reports of wrong findings and of rule changes are especially welcome. See
-[CONTRIBUTING.md](CONTRIBUTING.md) to set up, add a check or update a rule. To report a
-security problem, see [SECURITY.md](SECURITY.md).
+Reports of wrong findings and of rule changes help most. See [CONTRIBUTING.md](CONTRIBUTING.md);
+for security problems, [SECURITY.md](SECURITY.md).
 
-## License
-
-readytoship is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for
-attribution. "Android" and "Google Play" are trademarks of Google LLC; "Apple", "App Store",
-"iOS" and "Xcode" are trademarks of Apple Inc. readytoship is not affiliated with either.
-
-[pypi-badge]: https://img.shields.io/pypi/v/readytoship?color=blue
-[pypi]: https://pypi.org/project/readytoship/
-[ci-badge]: https://github.com/msr2604/readytoship/actions/workflows/ci.yml/badge.svg?branch=main
-[ci]: https://github.com/msr2604/readytoship/actions/workflows/ci.yml
-[python-badge]: https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue
-[python]: https://www.python.org
-[license-badge]: https://img.shields.io/badge/license-Apache--2.0-blue
+Apache License 2.0; see [NOTICE](NOTICE). "Android" and "Google Play" are trademarks of Google
+LLC; "Apple", "App Store", "iOS" and "Xcode" are trademarks of Apple Inc. readytoship is not
+affiliated with either.

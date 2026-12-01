@@ -119,8 +119,11 @@ def _month(text: str) -> date:
     return datetime.strptime(text, "%B %Y").date()
 
 
-def deadlines(book: RuleBook) -> str:
-    """The dated rules as a table, straight from rules.toml."""
+Event = tuple[Any, ...]  # (date, store, change, check[, how to show the date])
+
+
+def _events(book: RuleBook) -> list[Event]:
+    """Every dated store rule in rules.toml, oldest first."""
     t = book.rule("android.target_api")
     phone, wear, auto, tv, xr = t["phone"], t["wear"], t["automotive"], t["tv"], t["xr"]
     screens = book.rule("android.large_screen")
@@ -209,6 +212,12 @@ def deadlines(book: RuleBook) -> str:
     ]
     assert auto["deadline"] == wear["deadline"] and auto["level"] == wear["level"]
     events.sort(key=lambda e: e[0])
+    return events
+
+
+def deadlines(book: RuleBook) -> str:
+    """The dated rules as a table, straight from rules.toml."""
+    events = _events(book)
     # An event may carry how to show its date (a month, when Google gives no day).
     rows = [(str(e[4]) if len(e) > 4 else str(e[0]), e[1], e[2], e[3]) for e in events]
     lines = [
@@ -257,11 +266,37 @@ def deadlines(book: RuleBook) -> str:
     return "\n".join(lines)
 
 
+README = OUT.parent.parent / "README.md"
+_START, _END = "<!-- deadlines:start -->", "<!-- deadlines:end -->"
+
+
+def readme(book: RuleBook) -> str:
+    """README.md with its "Next store deadlines" table refreshed: the rules dated after the
+    rule data was last checked against its sources."""
+    checked = max(c for k in book.sections() if (c := book.rule(k).checked) is not None)
+    upcoming = [e for e in _events(book) if e[0] > checked]
+    rows = [
+        "| When | Store | Change | Check |",
+        "|---|---|---|---|",
+        *(
+            f"| {e[0]:%B %Y} | {e[1]} | {e[2]} | [`{e[3]}`](docs/checks/{e[3]}.md) |"
+            if len(e) > 4
+            else f"| {e[0]} | {e[1]} | {e[2]} | [`{e[3]}`](docs/checks/{e[3]}.md) |"
+            for e in upcoming
+        ),
+    ]
+    text = README.read_text(encoding="utf-8")
+    head, rest = text.split(_START, 1)
+    _, tail = rest.split(_END, 1)
+    return head + _START + "\n" + "\n".join(rows) + "\n" + _END + tail
+
+
 def render() -> dict[Path, str]:
     book = RuleBook.load()
     infos = checks()
     files = {OUT / "index.md": index(infos), OUT.parent / "deadlines.md": deadlines(book)}
     files.update({OUT / f"{info.id}.md": page(info, book) for info in infos})
+    files[README] = readme(book)
     return files
 
 
