@@ -72,4 +72,6 @@ to the official page. Rules are only added with a primary source.
 ## Does a clean report mean my app will be approved?
 
 No. readytoship checks what a build shows. App review also covers behaviour, content and
-metadata.
+metadata. `readytoship checklist` lists the review items a build can't show, such as the
+privacy answers, demo accounts and account deletion, each with its official source, so you can
+verify them by hand; see the [review checklist](checklist.md).

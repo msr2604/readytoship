@@ -2,6 +2,7 @@
 
 from readytoship.core.artifact import Artifact, Facts, Identity, Platform
 from readytoship.core.check import Check, CheckDoc, CheckInfo, Context
+from readytoship.core.checklist import STORES, ChecklistError, ChecklistItem, load_checklist
 from readytoship.core.engine import SUPPRESSED, CheckError, Enricher, Report, run
 from readytoship.core.finding import Evidence, Finding, Level
 from readytoship.core.frozen import freeze, is_array
@@ -14,6 +15,8 @@ __all__ = [
     "CheckDoc",
     "CheckError",
     "CheckInfo",
+    "ChecklistError",
+    "ChecklistItem",
     "Context",
     "Enricher",
     "Evidence",
@@ -28,9 +31,11 @@ __all__ = [
     "Rule",
     "RuleBook",
     "RuleError",
+    "STORES",
     "SUPPRESSED",
     "UsageError",
     "freeze",
     "is_array",
+    "load_checklist",
     "run",
 ]

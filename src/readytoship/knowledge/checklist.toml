@@ -1,0 +1,277 @@
+# Store-review items no static tool can check from a build: answers in App Store Connect and
+# Play Console, store listings, and how the app behaves for a reviewer. `readytoship checklist`
+# prints them so users know what a clean report does not cover.
+#
+# Each item:
+#   id       permanent, kebab-case, never reused
+#   store    "appstore" or "play"
+#   title    a few words
+#   when     optional: the condition under which the item applies
+#   check    one actionable sentence: what to verify by hand
+#   ref      the guideline or policy section, as the store names it
+#   source   the official page (watched weekly by scripts/watch_rules.py)
+#   checked  the day the item was last read against its source
+#   checks   optional: readytoship checks that cover part of the item
+#   hint     optional: what those checks cover
+
+# --- App Store --------------------------------------------------------------------------
+
+[[item]]
+id = "appstore-completeness"
+store = "appstore"
+title = "Complete, stable build"
+check = "Test the build on a device with the latest iOS: no crashes, placeholder text or images, empty pages or broken links (the support URL and privacy policy included), and the back end is running."
+ref = "App Review Guideline 2.1(a)"
+source = "https://developer.apple.com/app-store/review/guidelines/"
+checked = 2026-11-30
+
+[[item]]
+id = "appstore-review-access"
+store = "appstore"
+title = "Demo account for App Review"
+when = "the app has a sign-in or needs special setup"
+check = "Enter a working demo account (or an Apple-approved demo mode) and any special settings or hardware needs in App Review Information in App Store Connect."
+ref = "App Review Guideline 2.1(a); App Review: Avoiding common issues"
+source = "https://developer.apple.com/distribute/app-review/"
+checked = 2026-11-30
+
+[[item]]
+id = "appstore-iap-reviewable"
+store = "appstore"
+title = "In-app purchases ready for review"
+when = "the app offers in-app purchases"
+check = "Make every configured in-app purchase complete, visible to the reviewer and working, and explain in the review notes any the reviewer can't reach."
+ref = "App Review Guideline 2.1(b)"
+source = "https://developer.apple.com/app-store/review/guidelines/"
+checked = 2026-11-30
+
+[[item]]
+id = "appstore-iap-digital"
+store = "appstore"
+title = "In-app purchase for digital goods"
+when = "the app unlocks features, content or subscriptions for money"
+check = "Sell them with in-app purchase, not license keys, QR codes or your own payment flow, unless an exception in 3.1.1(a) or 3.1.3 applies."
+ref = "App Review Guideline 3.1.1"
+source = "https://developer.apple.com/app-store/review/guidelines/"
+checked = 2026-11-30
+
+[[item]]
+id = "appstore-account-deletion"
+store = "appstore"
+title = "Account deletion in the app"
+when = "the app lets people create an account (guest accounts included)"
+check = "Let people start deleting their account and its data from inside the app; deactivation alone isn't enough, and a website step must be linked directly."
+ref = "App Review Guideline 5.1.1(v)"
+source = "https://developer.apple.com/support/offering-account-deletion-in-your-app/"
+checked = 2026-11-30
+
+[[item]]
+id = "appstore-login-services"
+store = "appstore"
+title = "Equivalent login option (such as Sign in with Apple)"
+when = "the app uses a third-party or social login for the user's primary account"
+check = "Also offer a login that limits data to name and email, lets people keep their email private and doesn't track them for ads without consent, unless an exception in 4.8 applies."
+ref = "App Review Guideline 4.8"
+source = "https://developer.apple.com/app-store/review/guidelines/"
+checked = 2026-11-30
+
+[[item]]
+id = "appstore-privacy-policy"
+store = "appstore"
+title = "Privacy policy"
+check = "Link a privacy policy in App Store Connect and inside the app, saying what data is collected, how it is used, who it is shared with, how long it is kept and how to have it deleted."
+ref = "App Review Guideline 5.1.1(i)"
+source = "https://developer.apple.com/app-store/review/guidelines/"
+checked = 2026-11-30
+
+[[item]]
+id = "appstore-privacy-labels"
+store = "appstore"
+title = "App Privacy answers"
+check = "Answer the App Privacy questions in App Store Connect for all data the app and its third-party SDKs collect, and update them when that changes."
+ref = "App privacy details on the App Store; App Review Guideline 2.3"
+source = "https://developer.apple.com/app-store/app-privacy-details/"
+checked = 2026-11-30
+checks = ["privacy-manifest", "sdk-manifests"]
+hint = "These checks find missing privacy manifests, which Xcode's privacy report draws on; they don't see what the app collects."
+
+[[item]]
+id = "appstore-tracking"
+store = "appstore"
+title = "App Tracking Transparency"
+when = "the app or an SDK in it tracks people or reads the advertising identifier"
+check = "Ask through App Tracking Transparency before tracking, and don't make features depend on the answer."
+ref = "App Review Guideline 5.1.2(i)"
+source = "https://developer.apple.com/app-store/user-privacy-and-data-use/"
+checked = 2026-11-30
+checks = ["usage-descriptions"]
+hint = "usage-descriptions flags code that calls App Tracking Transparency without a purpose string; it can't tell whether the app tracks without asking."
+
+[[item]]
+id = "appstore-purpose-strings"
+store = "appstore"
+title = "Clear purpose strings"
+check = "Make each permission prompt's purpose string say clearly and completely why the app needs the data, ideally with an example."
+ref = "App Review Guideline 5.1.1(ii)"
+source = "https://developer.apple.com/app-store/review/guidelines/"
+checked = 2026-11-30
+checks = ["usage-descriptions"]
+hint = "usage-descriptions finds missing purpose strings; whether the wording is clear is for you to judge."
+
+[[item]]
+id = "appstore-metadata"
+store = "appstore"
+title = "Accurate metadata and screenshots"
+check = "Make the description, screenshots and previews show the app in use and match this version, and describe new features specifically in the Notes for Review."
+ref = "App Review Guidelines 2.3, 2.3.1 and 2.3.3"
+source = "https://developer.apple.com/app-store/review/guidelines/"
+checked = 2026-11-30
+
+[[item]]
+id = "appstore-age-rating"
+store = "appstore"
+title = "Age rating"
+check = "Answer the age rating questions in App Store Connect honestly for the app's current content."
+ref = "App Review Guideline 2.3.6"
+source = "https://developer.apple.com/app-store/review/guidelines/"
+checked = 2026-11-30
+
+[[item]]
+id = "appstore-kids"
+store = "appstore"
+title = "Kids Category"
+when = "the app is in the Kids Category"
+check = "Put links out of the app and purchases behind a parental gate, and leave out third-party analytics and advertising except as guideline 1.3 allows."
+ref = "App Review Guideline 1.3"
+source = "https://developer.apple.com/app-store/review/guidelines/"
+checked = 2026-11-30
+
+# --- Google Play ------------------------------------------------------------------------
+
+[[item]]
+id = "play-data-safety"
+store = "play"
+title = "Data safety form"
+check = "Complete the Data safety form in Play Console so it matches what the app and every SDK in it collect and share, and update it when that changes."
+ref = "Data safety section"
+source = "https://support.google.com/googleplay/android-developer/answer/10787469"
+checked = 2026-11-30
+
+[[item]]
+id = "play-privacy-policy"
+store = "play"
+title = "Privacy policy"
+check = "Link a privacy policy in Play Console and inside the app, on a public, non-PDF web page that names the app and says what data it collects, uses and shares."
+ref = "Prepare your app for review: Privacy policy"
+source = "https://support.google.com/googleplay/android-developer/answer/9859455"
+checked = 2026-11-30
+
+[[item]]
+id = "play-account-deletion"
+store = "play"
+title = "Account deletion in the app and on the web"
+when = "the app lets people create an account"
+check = "Offer an in-app path to delete the account and its data, give a web link where people can request deletion, and answer the Data deletion questions in the Data safety form."
+ref = "User Data policy: account deletion requirement"
+source = "https://support.google.com/googleplay/android-developer/answer/13327111"
+checked = 2026-11-30
+
+[[item]]
+id = "play-prominent-disclosure"
+store = "play"
+title = "Prominent disclosure and consent"
+when = "the app collects personal or sensitive data people wouldn't expect"
+check = "Show an in-app disclosure of what is collected and why, and get consent, before collecting it."
+ref = "User Data policy"
+source = "https://support.google.com/googleplay/android-developer/answer/10144311"
+checked = 2026-11-30
+
+[[item]]
+id = "play-billing"
+store = "play"
+title = "Google Play billing for digital goods"
+when = "the app sells digital content, features or subscriptions"
+check = "Charge through Google Play's billing system and don't lead people to other payment methods, unless an alternative billing program you joined applies."
+ref = "Payments policy"
+source = "https://support.google.com/googleplay/android-developer/answer/9858738"
+checked = 2026-11-30
+
+[[item]]
+id = "play-app-access"
+store = "play"
+title = "Sign-in details for review"
+when = "parts of the app need a sign-in, membership, location or other access"
+check = "Give working sign-in details and any special instructions (one-time passwords, multi-factor) under Sign-in details on the App content page."
+ref = "Prepare your app for review: Sign-in details"
+source = "https://support.google.com/googleplay/android-developer/answer/9859455"
+checked = 2026-11-30
+
+[[item]]
+id = "play-ads"
+store = "play"
+title = "Ads declaration"
+check = "Declare on the App content page whether the app contains ads, including ads shown by SDKs."
+ref = "Prepare your app for review: Ads"
+source = "https://support.google.com/googleplay/android-developer/answer/9859455"
+checked = 2026-11-30
+
+[[item]]
+id = "play-content-rating"
+store = "play"
+title = "Content rating questionnaire"
+check = "Answer the IARC content rating questionnaire accurately, and retake it when the app's content changes."
+ref = "Content Ratings policy"
+source = "https://support.google.com/googleplay/android-developer/answer/9898843"
+checked = 2026-11-30
+
+[[item]]
+id = "play-target-audience"
+store = "play"
+title = "Target audience and content"
+check = "Declare the age groups the app is designed for in Target audience and content, as it really is used."
+ref = "Target audience and app content settings"
+source = "https://support.google.com/googleplay/android-developer/answer/9867159"
+checked = 2026-11-30
+
+[[item]]
+id = "play-families"
+store = "play"
+title = "Families policy"
+when = "the target audience includes children"
+check = "Use only Families self-certified ad SDKs, don't send the advertising ID or other device identifiers from children, and use a neutral age screen for mixed audiences."
+ref = "Families Policy Requirements"
+source = "https://support.google.com/googleplay/android-developer/answer/9893335"
+checked = 2026-11-30
+
+[[item]]
+id = "play-store-listing"
+store = "play"
+title = "Accurate store listing"
+check = "Make the title, icon, description and screenshots describe what the app really does, without ranking or price claims, emojis or repeated keywords."
+ref = "Metadata policy"
+source = "https://support.google.com/googleplay/android-developer/answer/9898842"
+checked = 2026-11-30
+
+[[item]]
+id = "play-permission-declarations"
+store = "play"
+title = "Restricted permission declarations"
+when = "the app requests a restricted permission (SMS, call log, background location, all files and others)"
+check = "Complete the Play Console declaration for each one, or remove the permission."
+ref = "Permissions and APIs that Access Sensitive Information"
+source = "https://support.google.com/googleplay/android-developer/answer/9888170"
+checked = 2026-11-30
+checks = ["play-permissions"]
+hint = "play-permissions lists the restricted permissions in the build; it can't see whether the declarations were made."
+
+[[item]]
+id = "play-foreground-services"
+store = "play"
+title = "Foreground service declaration"
+when = "the app targets API 34+ and has foreground services"
+check = "Declare each foreground service type in Play Console, with a description and a video of the feature."
+ref = "Foreground service requirements"
+source = "https://support.google.com/googleplay/android-developer/answer/13392821"
+checked = 2026-11-30
+checks = ["foreground-services"]
+hint = "foreground-services lists the types that need a declaration; it can't see whether they were declared."

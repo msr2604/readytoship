@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 from helpers import apk, manifest
-from readytoship.cli import main
+from readytoship.cli import PLATFORMS, main
+from readytoship.core import STORES, ChecklistError, load_checklist
 
 DAY = ("--as-of", "2026-12-01")  # results must not depend on the day the tests run
 
@@ -109,3 +111,73 @@ def test_runs_as_module(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
     assert "com.example.optout" in result.stdout
+
+
+# --- checklist -------------------------------------------------------------------------
+
+
+def test_checklist_text_groups_items_by_store(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["checklist"]) == 0
+    out = _out(capsys)
+    assert out.index("App Store (") < out.index("Google Play (")
+    assert "[ ] Account deletion in the app" in out
+    assert "Source: App Review Guideline 4.8" in out
+    assert "https://support.google.com/googleplay/android-developer/answer/10787469" in out
+    assert "readytoship helps: play-permissions lists" in out
+
+
+def test_checklist_store_filter(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["checklist", "--store", "play"]) == 0
+    out = _out(capsys)
+    assert "Google Play (" in out and "App Store" not in out
+    assert main(["checklist", "--store", "appstore", "--format", "json"]) == 0
+    items = json.loads(_out(capsys))["items"]
+    assert items and {i["store"] for i in items} == {"appstore"}
+    with pytest.raises(SystemExit, match="2"):
+        main(["checklist", "--store", "amazon"])
+
+
+def test_checklist_markdown_is_a_task_list(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["checklist", "--format", "markdown"]) == 0
+    out = _out(capsys)
+    tasks = [line for line in out.splitlines() if line.startswith("- [ ] ")]
+    assert len(tasks) == len(load_checklist())
+    assert "### App Store" in out and "### Google Play" in out
+    assert all("](https://" in line for line in tasks)  # each item links its source
+
+
+def test_checklist_json_shape(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["checklist", "--format", "json"]) == 0
+    doc = json.loads(_out(capsys))
+    assert doc["tool"]["name"] == "readytoship"
+    keys = {"id", "store", "title", "when", "check", "ref", "source", "checked", "checks", "hint"}
+    for item in doc["items"]:
+        assert set(item) == keys
+        assert item["store"] in STORES
+        date.fromisoformat(item["checked"])
+        assert isinstance(item["checks"], list)
+    assert len({i["id"] for i in doc["items"]}) == len(doc["items"])
+
+
+def test_every_checklist_item_is_sourced_and_actionable() -> None:
+    items = load_checklist()
+    assert {i.store for i in items} == set(STORES)
+    known = {c.info.id for support in PLATFORMS for c in support.checks}
+    hosts = {
+        "appstore": "https://developer.apple.com/",
+        "play": "https://support.google.com/googleplay/",
+    }
+    for item in items:
+        assert item.source.startswith(hosts[item.store]), item.id  # primary sources only
+        assert item.title.strip() and item.ref.strip(), item.id
+        assert item.check.strip().endswith("."), item.id
+        assert set(item.checks) <= known, item.id
+        assert bool(item.checks) == bool(item.hint), item.id  # a hint says what they cover
+
+
+def test_checklist_rejects_an_item_without_a_source() -> None:
+    bad = '[[item]]\nid = "x"\nstore = "play"\ntitle = "t"\ncheck = "c."\nref = "r"\n'
+    with pytest.raises(ChecklistError, match="source"):
+        load_checklist(bad + "checked = 2026-11-30\n")
+    with pytest.raises(ChecklistError, match="store"):
+        load_checklist(bad.replace('"play"', '"amazon"') + 'source = "https://x"\n')

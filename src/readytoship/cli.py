@@ -4,6 +4,7 @@
     readytoship checks
     readytoship explain CHECK
     readytoship rules
+    readytoship checklist [--store play|appstore] [--format text|markdown|json]
 
 readytoship works offline: it reads the files it is given, writes only what it is asked to
 (a report on stdout, a baseline when --write-baseline is given) and sends nothing anywhere.
@@ -28,9 +29,10 @@ from readytoship.core import (
     PlatformSupport,
     RuleBook,
     UsageError,
+    load_checklist,
     run,
 )
-from readytoship.report import baseline, data, policy, sarif, text
+from readytoship.report import baseline, checklist, data, policy, sarif, text
 
 PLATFORMS: tuple[PlatformSupport, ...] = (android.SUPPORT, ios.SUPPORT)
 
@@ -167,6 +169,18 @@ def _rules(args: argparse.Namespace) -> int:
     return policy.OK
 
 
+def _checklist(args: argparse.Namespace) -> int:
+    items = [i for i in load_checklist() if args.store is None or i.store == args.store]
+    if args.format == "json":
+        out = checklist.json_text(items)
+    elif args.format == "markdown":
+        out = checklist.markdown(items)
+    else:
+        out = checklist.text(items)
+    sys.stdout.write(out)
+    return policy.OK
+
+
 # --- argument parsing ------------------------------------------------------------------
 
 
@@ -227,6 +241,14 @@ def _parser() -> argparse.ArgumentParser:
     r = sub.add_parser("rules", help="list the rule data, its sources and when it was checked")
     r.add_argument("--as-of", type=date.fromisoformat, metavar="YYYY-MM-DD")
     r.set_defaults(handler=_rules)
+
+    k = sub.add_parser(
+        "checklist",
+        help="list the store-review items no build can show, to verify by hand before submitting",
+    )
+    k.add_argument("--store", choices=("play", "appstore"), help="only this store's items")
+    k.add_argument("--format", choices=("text", "markdown", "json"), default="text")
+    k.set_defaults(handler=_checklist)
     return p
 
 

@@ -5,6 +5,7 @@ readytoship check APP... [options]
 readytoship checks
 readytoship explain CHECK
 readytoship rules [--as-of YYYY-MM-DD]
+readytoship checklist [--store play|appstore] [--format text|markdown|json]
 readytoship --version
 ```
 
@@ -63,6 +64,26 @@ its official source.
 
 Lists each section of the rule data with its source and the date it was last checked.
 Sections not checked for more than 90 days are marked `STALE`.
+
+## `readytoship checklist`
+
+Prints the store-review items no build can show, to verify by hand before you submit: answers
+in App Store Connect and Play Console (privacy labels, the Data safety form, content ratings,
+demo accounts), the store listing, and behaviour such as account deletion and in-app purchase.
+Each item names the guideline or policy it comes from and its official page. Where a check
+covers part of an item, the item says which. The full list is on the
+[review checklist](checklist.md) page.
+
+| Option | Default | Effect |
+|---|---|---|
+| `--store play\|appstore` | both | Only this store's items. |
+| `--format text\|markdown\|json` | `text` | `markdown` gives a `- [ ]` list to paste into a pull request or release; `json` gives each item's fields. |
+
+It reads no app and always exits `0`.
+
+```bash
+readytoship checklist --store appstore --format markdown >> release-checklist.md
+```
 
 ## Exit codes
 

@@ -1,4 +1,4 @@
-"""Generates docs/checks/ from the checks themselves.
+"""Generates docs/checks/ from the checks themselves, and the pages drawn from the rule data.
 
 Each check carries its documentation (core.CheckDoc) next to its code, and its rule data
 names its sources. This script renders both into one page per check plus an index, so the
@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from readytoship.android import SUPPORT as ANDROID
-from readytoship.core import CheckInfo, RuleBook
+from readytoship.core import STORES, CheckInfo, ChecklistItem, RuleBook, load_checklist
 from readytoship.ios import SUPPORT as IOS
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "checks"
@@ -283,6 +283,38 @@ def deadlines(book: RuleBook) -> str:
     return "\n".join(lines)
 
 
+def checklist(items: tuple[ChecklistItem, ...]) -> str:
+    """The manual review checklist, straight from checklist.toml."""
+    lines = [
+        HEADER.replace("check's code", "rule data in checklist.toml"),
+        "# Review checklist",
+        "",
+        "readytoship checks what a build shows. App review also looks at answers in App",
+        "Store Connect and Play Console, the store listing, and how the app behaves for a",
+        "reviewer, which no build can show. Verify these items by hand before you submit.",
+        "",
+        "`readytoship checklist` prints them; `--store play` or `--store appstore` keeps one",
+        "store, and `--format markdown` gives a `- [ ]` list to paste into a pull request or",
+        "release. See [Command line](usage.md#readytoship-checklist).",
+    ]
+    for store, name in STORES.items():
+        group = [i for i in items if i.store == store]
+        lines += ["", f"## {name}", "", "| Item | What to verify | Source | readytoship helps |"]
+        lines += ["|---|---|---|---|"]
+        for i in group:
+            helps = ", ".join(f"[`{c}`](checks/{c}.md)" for c in i.checks)
+            if i.hint:
+                helps += f": {i.hint}"
+            lines.append(f"| {i.title} | {i.sentence} | [{i.ref}]({i.source}) | {helps} |")
+    lines += [
+        "",
+        "Each item records the day it was last read against its source in",
+        "[`checklist.toml`](../src/readytoship/knowledge/checklist.toml).",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 README = OUT.parent.parent / "README.md"
 _START, _END = "<!-- deadlines:start -->", "<!-- deadlines:end -->"
 
@@ -317,7 +349,11 @@ def readme(book: RuleBook) -> str:
 def render() -> dict[Path, str]:
     book = RuleBook.load()
     infos = checks()
-    files = {OUT / "index.md": index(infos), OUT.parent / "deadlines.md": deadlines(book)}
+    files = {
+        OUT / "index.md": index(infos),
+        OUT.parent / "deadlines.md": deadlines(book),
+        OUT.parent / "checklist.md": checklist(load_checklist()),
+    }
     files.update({OUT / f"{info.id}.md": page(info, book) for info in infos})
     files[README] = readme(book)
     return files

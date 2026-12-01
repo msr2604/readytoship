@@ -2,11 +2,11 @@
 
     python scripts/watch_rules.py [--report report.md]
 
-Every link in the rule data (knowledge/rules.toml and knowledge/fixes.toml) is fetched, reduced
-to its readable text, and compared with the copy saved in .github/rule-sources/ the last time.
-Changed pages are saved and listed in the report with a diff, so a maintainer can see what moved
-and update the rule data. The weekly workflow .github/workflows/rule-watch.yml runs this and
-opens a pull request with the new copies and the report.
+Every link in the rule data (knowledge/rules.toml, fixes.toml and checklist.toml) is fetched,
+reduced to its readable text, and compared with the copy saved in .github/rule-sources/ the
+last time. Changed pages are saved and listed in the report with a diff, so a maintainer can
+see what moved and update the rule data. The weekly workflow .github/workflows/rule-watch.yml
+runs this and opens a pull request with the new copies and the report.
 
 This is maintainer tooling: readytoship itself never connects to the network.
 """
@@ -52,6 +52,10 @@ def sources() -> dict[str, list[str]]:
         if url.startswith("https://"):
             what = fix.get("subject_glob") or fix.get("framework") or ""
             found.setdefault(url, []).append(f"fixes: {fix['check']} {what}".rstrip())
+    checklist = tomllib.loads((KNOWLEDGE / "checklist.toml").read_text(encoding="utf-8"))
+    for item in checklist.get("item", []):
+        for _, url in _links(item):
+            found.setdefault(url, []).append(f"checklist: {item['id']}")
     return dict(sorted(found.items()))
 
 
