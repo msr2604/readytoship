@@ -49,10 +49,13 @@ class ResourceBundle:
     name: str
     has_manifest: bool
 
-    @property
-    def sdk_name(self) -> str:
-        """The SDK the bundle belongs to: the part before the first underscore."""
-        return self.name.removesuffix(".bundle").split("_", 1)[0]
+    def sdk_name(self, known: set[str]) -> str | None:
+        """The known SDK this bundle belongs to. Bundles are named <SDK>.bundle,
+        <SDK>_<Target>.bundle or <SDK>_Privacy.bundle, and SDK names can hold underscores
+        (url_launcher_ios_url_launcher_ios.bundle), so take the longest known prefix."""
+        stem = self.name.removesuffix(".bundle")
+        matches = [s for s in known if stem == s or stem.startswith(s + "_")]
+        return max(matches, key=len) if matches else None
 
 
 @dataclass(frozen=True)
@@ -77,11 +80,14 @@ def open_app(path: Path) -> App:
         except (zipfile.BadZipFile, OSError) as e:
             raise AppError(f"cannot open {path}: {e}") from e
         with zf:
+            listing = zf.namelist()
             roots = {
                 "/".join(n.split("/")[:2])
-                for n in zf.namelist()
+                for n in listing
                 if n.startswith("Payload/") and n.split("/")[1].endswith(".app")
             }
+            if not roots:  # some build scripts zip the .app without the Payload folder
+                roots = {n.split("/")[0] for n in listing if n.split("/")[0].endswith(".app")}
             if len(roots) != 1:
                 raise AppError(f"{path} must hold exactly one Payload/*.app")
             root = roots.pop() + "/"

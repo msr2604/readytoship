@@ -239,42 +239,81 @@ def _declared(bundle: CodeBundle) -> set[str]:
     return types
 
 
+def _covered(uses: set[str], category: Category, declared: set[str]) -> bool:
+    if category.id in declared:
+        return True
+    # getattrlist and friends belong to both file timestamps and disk space.
+    return uses <= _SHARED and bool(
+        declared
+        & {"NSPrivacyAccessedAPICategoryFileTimestamp", "NSPrivacyAccessedAPICategoryDiskSpace"}
+    )
+
+
 def required_reason_apis(app: App, rule: dict[str, Any]) -> Finding:
+    """BLOCKER when code clearly uses a category (an imported symbol) that no privacy
+    manifest in the app declares. Apple's documented rule asks every bundle to declare its
+    own use, but App Store apps ship where only the app's manifest covers a framework's use,
+    so those gaps, and uses seen only as an Objective-C selector name, are notes."""
     check = "privacy-manifest"
     source: str = rule["source"]
-    missing = []
+    anywhere = set().union(*(_declared(b) for b in app.bundles))
+    blockers, notes = [], []
     for bundle in app.bundles:
-        declared = _declared(bundle)
+        own = _declared(bundle)
+        where = bundle.path or "the app"
         for category in CATEGORIES:
-            uses = sorted({e for b in bundle.binaries for e in _evidence(b, category)})
-            if not uses or category.id in declared:
+            symbols = {s for b in bundle.binaries for s in category.symbols & b.symbols}
+            selectors = {
+                sel.rstrip(b"\0").decode()
+                for b in bundle.binaries
+                for sel in category.selectors
+                if sel in b.data
+            }
+            uses = symbols | selectors
+            if not uses or _covered(uses, category, own):
                 continue
-            # A shared getattrlist symbol is covered if the other category is declared.
-            if set(uses) <= _SHARED and declared & {
-                "NSPrivacyAccessedAPICategoryFileTimestamp",
-                "NSPrivacyAccessedAPICategoryDiskSpace",
-            }:
-                continue
-            where = bundle.path or "the app"
-            reason = "has no privacy manifest" if not bundle.has_manifest else "doesn't declare it"
-            missing.append(
-                f"{where}: uses {category.label} ({', '.join(uses[:3])}) "
-                f"but {reason} — {category.id}"
-            )
-    if not missing:
+            shown = ", ".join(sorted(uses)[:3])
+            if symbols and not _covered(symbols, category, anywhere):
+                blockers.append(
+                    f"{where}: uses {category.label} ({shown}); no manifest in the app "
+                    f"declares {category.id}"
+                )
+            elif symbols:
+                notes.append(
+                    f"{where}: uses {category.label} ({shown}); declared only by another "
+                    "bundle's manifest"
+                )
+            elif not _covered(selectors, category, anywhere):
+                notes.append(
+                    f"{where}: may use {category.label} (selector name {shown} found); "
+                    f"nothing declares {category.id}"
+                )
+    if not blockers and not notes:
         return Finding(
             check, Level.OK, "Every required-reason API the code uses is declared.", source=source
         )
+    if blockers:
+        return Finding(
+            check,
+            Level.BLOCKER,
+            f"{len(blockers)} required-reason API "
+            f"{'use is' if len(blockers) == 1 else 'uses are'} declared nowhere in the app.",
+            detail=f"Since {rule['since']} App Store Connect refuses apps that don't declare "
+            "these. Found from the symbols each binary imports."
+            + (f" Also {len(notes)} weaker notes, listed after." if notes else ""),
+            where=tuple(blockers + ["(note) " + n for n in notes]),
+            fix="Declare each category with an approved reason in the app's "
+            "PrivacyInfo.xcprivacy, or update the SDK to a version that ships its own.",
+            source=source,
+        )
     return Finding(
         check,
-        Level.BLOCKER,
-        f"{len(missing)} required-reason API {'use is' if len(missing) == 1 else 'uses are'} "
-        "not declared.",
-        detail=f"Since {rule['since']} App Store Connect refuses apps that don't declare "
-        "these in PrivacyInfo.xcprivacy. Found from the symbols each binary imports.",
-        where=tuple(missing),
-        fix="Add PrivacyInfo.xcprivacy to that bundle with an NSPrivacyAccessedAPITypes entry "
-        "and an approved reason for each category; update SDKs that ship without one.",
+        Level.NOTE,
+        "Required-reason API use is covered at the app level, with gaps per bundle.",
+        detail="Apple's documented rule asks each framework and extension to declare its own "
+        "use; App Store apps have shipped with only the app's manifest covering it.",
+        where=tuple(notes),
+        fix="For the strict rule, add a PrivacyInfo.xcprivacy to each listed bundle.",
         source=source,
     )
 
@@ -293,9 +332,10 @@ def sdk_manifests(app: App, rule: dict[str, Any]) -> Finding:
         if b.kind == "framework" and b.name in listed:
             found[b.name] = (b.path, b.has_manifest)
     for r in app.resource_bundles:
-        if r.sdk_name in listed:
-            where, had = found.get(r.sdk_name, (r.name, False))
-            found[r.sdk_name] = (where, had or r.has_manifest)
+        sdk = r.sdk_name(listed)
+        if sdk is not None:
+            where, had = found.get(sdk, (r.name, False))
+            found[sdk] = (where, had or r.has_manifest)
     if not found:
         return Finding(check, Level.OK, "No SDK from Apple's list found.", source=source)
     without = sorted(where for where, has in found.values() if not has)

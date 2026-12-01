@@ -71,7 +71,7 @@ def test_opens_app_folder_and_ipa_the_same(tmp_path: Path) -> None:
         main_bundle = app.bundles[0]
         assert [b.path for b in main_bundle.binaries] == ["Example"]
         assert main_bundle.has_manifest  # from the static SDK's resource bundle
-        assert [r.sdk_name for r in app.resource_bundles] == ["Lottie"]
+        assert [r.sdk_name({"Lottie"}) for r in app.resource_bundles] == ["Lottie"]
 
 
 def test_ipa_needs_one_app(tmp_path: Path) -> None:
@@ -140,7 +140,7 @@ def test_undeclared_use_is_refused(tmp_path: Path) -> None:
     )
     finding = checks.required_reason_apis(app, IOS["privacy"])
     assert finding.level is Level.BLOCKER and len(finding.where) == 2
-    assert all("has no privacy manifest" in w for w in finding.where)
+    assert all("no manifest in the app declares" in w for w in finding.where)
 
 
 def test_declared_use_passes(tmp_path: Path) -> None:
@@ -154,16 +154,17 @@ def test_declared_use_passes(tmp_path: Path) -> None:
     assert checks.required_reason_apis(app, IOS["privacy"]).level is Level.OK
 
 
-def test_selector_names_count(tmp_path: Path) -> None:
+def test_selector_names_alone_are_only_a_note(tmp_path: Path) -> None:
     app = _app(
         tmp_path,
         {"Example": macho([], extra=b"\0systemUptime\0"), "PrivacyInfo.xcprivacy": manifest()},
     )
     finding = checks.required_reason_apis(app, IOS["privacy"])
-    assert "system boot time" in finding.where[0] and "doesn't declare it" in finding.where[0]
+    assert finding.level is Level.NOTE
+    assert "may use system boot time" in finding.where[0]
 
 
-def test_each_framework_needs_its_own_manifest(tmp_path: Path) -> None:
+def test_framework_covered_by_the_app_manifest_is_a_note(tmp_path: Path) -> None:
     app = _app(
         tmp_path,
         {
@@ -173,7 +174,33 @@ def test_each_framework_needs_its_own_manifest(tmp_path: Path) -> None:
         },
     )
     finding = checks.required_reason_apis(app, IOS["privacy"])
+    assert finding.level is Level.NOTE
     assert finding.where[0].startswith("Frameworks/Net.framework:")
+    assert "declared only by another bundle" in finding.where[0]
+
+
+def test_framework_use_declared_nowhere_blocks(tmp_path: Path) -> None:
+    app = _app(
+        tmp_path,
+        {
+            "Example": macho([]),
+            "PrivacyInfo.xcprivacy": manifest(FILE_TIME),
+            "Frameworks/Net.framework/Net": macho(["_OBJC_CLASS_$_NSUserDefaults"]),
+        },
+    )
+    finding = checks.required_reason_apis(app, IOS["privacy"])
+    assert finding.level is Level.BLOCKER
+    assert finding.where[0].startswith("Frameworks/Net.framework:")
+
+
+def test_ipa_without_payload_folder(tmp_path: Path) -> None:
+    import zipfile
+
+    path = tmp_path / "flat.ipa"
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in app_files(info(), {"Example": macho([])}).items():
+            zf.writestr(f"Example.app/{name}", data)
+    assert app_mod.open_app(path).bundle_id == "com.example.app"
 
 
 def test_getattrlist_is_covered_by_either_category(tmp_path: Path) -> None:
@@ -200,6 +227,23 @@ def test_listed_sdks_need_manifests(tmp_path: Path) -> None:
     finding = checks.sdk_manifests(app, IOS["privacy"])
     assert finding.level is Level.BLOCKER
     assert set(finding.where) == {"Frameworks/Flutter.framework", "Kingfisher_Kingfisher.bundle"}
+
+
+def test_flutter_plugin_bundle_names_with_underscores(tmp_path: Path) -> None:
+    app = _app(
+        tmp_path,
+        {
+            "url_launcher_ios_url_launcher_ios.bundle/PrivacyInfo.xcprivacy": manifest(),
+            "path_provider_foundation_path_provider_foundation.bundle/Info.plist": b"x",
+            "shared_preferences_foundation_x.bundle/Info.plist": b"x",
+        },
+    )
+    finding = checks.sdk_manifests(app, IOS["privacy"])
+    # url_launcher_ios (not url_launcher) and path_provider are on Apple's list;
+    # shared_preferences_foundation is not (only shared_preferences_ios is).
+    assert finding.level is Level.BLOCKER
+    assert finding.where == ("path_provider_foundation_path_provider_foundation.bundle",)
+    assert "of 2 SDKs" in finding.title
 
 
 def test_no_listed_sdk_is_ok(tmp_path: Path) -> None:
