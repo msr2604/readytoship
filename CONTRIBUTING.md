@@ -55,8 +55,8 @@ are not enough.
 ### How rule changes are noticed
 
 Once a week the [rule-watch workflow](.github/workflows/rule-watch.yml) runs
-[`scripts/watch_rules.py`](scripts/watch_rules.py). It fetches every page that `rules.toml` and
-`fixes.toml` link to, reduces each to its readable text, and compares it with the copy saved in
+[`scripts/watch_rules.py`](scripts/watch_rules.py). It fetches every page that `rules.toml`,
+`fixes.toml` and `checklist.toml` link to, reduces each to its readable text, and compares it with the copy saved in
 [`.github/rule-sources/`](.github/rule-sources). When a page has changed or no longer exists,
 it opens a pull request labelled `rule-watch` from the `rule-watch` branch. The pull request
 updates the saved copies, and its description shows the diff and the rule sections that cite

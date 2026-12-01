@@ -15,6 +15,7 @@ will behave differently, with the source of each rule and how to fix it.
 - [Command line](usage.md), including exit codes
 - [Checks](checks/index.md)
 - [Deadlines](deadlines.md)
+- [Review checklist](checklist.md): what to verify by hand, because no build shows it
 - [Output formats](output-formats.md): text, JSON and SARIF
 - [Versioning](versioning.md): what stays stable between releases
 - [FAQ](faq.md)
@@ -28,7 +29,7 @@ will behave differently, with the source of each rule and how to fix it.
 ## What readytoship doesn't do
 
 A clean report doesn't mean an app will be approved. App review also covers behaviour, content
-and metadata, which a build can't show.
+and metadata, which a build can't show; the [review checklist](checklist.md) lists them.
 
 readytoship doesn't run the app. Findings about layout, such as large screens and edge-to-edge
 display, report the limits an app declares; whether a screen copes without them can only be

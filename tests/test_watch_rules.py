@@ -13,9 +13,11 @@ from watch_rules import Result, compare, fetch_url, snapshot_path, sources, text
 
 def test_watches_every_link_in_the_rule_data() -> None:
     cited = sources()
-    for name in ("rules.toml", "fixes.toml"):
+    for name in ("rules.toml", "fixes.toml", "checklist.toml"):
         text = (watch_rules.KNOWLEDGE / name).read_text(encoding="utf-8")
         assert set(re.findall(r'"(https://[^"]+)"', text)) <= set(cited), name
+    guidelines = cited["https://developer.apple.com/app-store/review/guidelines/"]
+    assert "checklist: appstore-login-services" in guidelines
     assert "rules: ios.sdk" in cited["https://developer.apple.com/news/upcoming-requirements/"]
 
 
