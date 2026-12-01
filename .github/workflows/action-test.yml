@@ -1,0 +1,44 @@
+name: action-test
+
+# Runs msr2604/storeready-action@v1 on two small APKs built from the test fixtures: one that
+# passes and one that Google Play would refuse, so the step must fail.
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Build test APKs
+        run: |
+          cd tests
+          python -c "from pathlib import Path; from helpers import apk, manifest; \
+            apk(Path('/tmp/good.apk'), manifest('optout')); apk(Path('/tmp/old.apk'), manifest('limits'))"
+      - name: A build the store accepts
+        id: good
+        uses: msr2604/storeready-action@v1
+        with:
+          app: /tmp/good.apk
+      - name: A build the store refuses
+        id: old
+        continue-on-error: true
+        uses: msr2604/storeready-action@v1
+        with:
+          app: /tmp/old.apk
+          sarif: old.sarif
+      - name: Check the results
+        env:
+          GOOD: ${{ steps.good.outputs.exit-code }}
+          OLD: ${{ steps.old.outputs.exit-code }}
+          OUTCOME: ${{ steps.old.outcome }}
+        run: |
+          test "$GOOD" = 0 && test "$OLD" = 1 && test "$OUTCOME" = failure
+          python -c "import json; assert json.load(open('old.sarif'))['version'] == '2.1.0'"
+          echo "good=$GOOD old=$OLD ($OUTCOME), SARIF written"
