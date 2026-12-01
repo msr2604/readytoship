@@ -21,7 +21,7 @@ storeready check app.aab --format json > storeready.json
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/msr2604/storeready/main/docs/schemas/report-v1.schema.json",
-  "tool": { "name": "storeready", "version": "0.3.0" },
+  "tool": { "name": "storeready", "version": "0.3.1" },
   "app": {
     "platform": "android",
     "id": "org.openfoodfacts.scanner",
@@ -54,6 +54,7 @@ storeready check app.aab --format json > storeready.json
 }
 ```
 
+The example is shortened: real reports list every check and all of each finding's evidence.
 The full structure is defined by a JSON Schema:
 [`report-v1.schema.json`](schemas/report-v1.schema.json). Within version 1, fields are only
 added; see [Versioning](versioning.md).

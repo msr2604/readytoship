@@ -110,8 +110,11 @@ def _strings(data: Any) -> Iterator[str]:
             yield data["text"]
         if isinstance(data.get("title"), str):
             yield data["title"]
-        if isinstance(data.get("code"), list):
-            yield from (c for c in data["code"] if isinstance(c, str))
+        code = data.get("code")
+        if isinstance(code, str):  # inline code, such as an Info.plist key name
+            yield code
+        elif isinstance(code, list):  # a code listing
+            yield from (c for c in code if isinstance(c, str))
         for key, value in data.items():
             if key not in ("text", "title", "code", "identifier", "url", "type"):
                 yield from _strings(value)
@@ -274,6 +277,16 @@ def report(result: Result, cited: Mapping[str, list[str]]) -> str:
     return "\n".join(out) + "\n"
 
 
+def fit(text: str, limit: int = 60_000) -> str:
+    """Keep the report under GitHub's 65,536-character limit for a pull request body."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit("\n", 1)[0]
+    if cut.count("```") % 2:  # don't leave a code block open
+        cut += "\n```"
+    return cut + "\n\n(Report shortened; see the changed files in this pull request.)\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--report", type=Path, help="write a Markdown report here on changes")
@@ -301,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
     for url, error in result.failed:
         print(f"  failed: {url}: {error}", file=sys.stderr)
     if result.needs_attention and args.report:
-        args.report.write_text(report(result, cited), encoding="utf-8")
+        args.report.write_text(fit(report(result, cited)), encoding="utf-8")
     return 0
 
 

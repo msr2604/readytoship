@@ -28,7 +28,7 @@ jobs:
       - name: Lint
         run: ruff check src tests studies scripts && ruff format --check src tests studies scripts
       - name: Types
-        run: mypy src tests
+        run: mypy src tests scripts
       - name: Tests
         run: pytest
 
@@ -57,6 +57,10 @@ jobs:
           /tmp/built/bin/pip install --quiet dist/*.whl
           cd /tmp && /tmp/built/bin/storeready checks > /dev/null
           cd /tmp && /tmp/built/bin/storeready rules > /dev/null
+          # check loads all the rule and fix data the wheel must ship: run it on a small app.
+          (cd "$GITHUB_WORKSPACE/tests" && python -c "from pathlib import Path; from helpers import apk, manifest; \
+            apk(Path('/tmp/smoke.apk'), manifest('optout'))")
+          cd /tmp && /tmp/built/bin/storeready check smoke.apk --as-of 2026-12-01 > /dev/null
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: dist

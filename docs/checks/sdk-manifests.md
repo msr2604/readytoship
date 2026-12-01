@@ -8,7 +8,7 @@ Listed third-party SDKs ship privacy manifests.
 |---|---|
 | Platform | iOS |
 | Reads | Frameworks and SDK bundles, Privacy manifests |
-| Since | 0.1.0 |
+| Since | 0.2.0 |
 | Rule data | `[ios.privacy]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does

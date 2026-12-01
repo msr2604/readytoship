@@ -37,7 +37,8 @@ check = "16kb-pages"
 evidence = "LOAD segment"
 subject_glob = "*/libflutter.so"
 owner = "sdk:Flutter"
-text = "libflutter.so is the prebuilt Flutter engine, so upgrade Flutter itself; Flutter 3.38 builds Android code with NDK r28 by default, which aligns to 16 KB."
+text = "libflutter.so is the prebuilt Flutter engine, so only a newer Flutter release fixes it: upgrade Flutter. (Flutter 3.38 also builds the app's own native code with NDK r28, which aligns to 16 KB.)"
+inferred = true
 source = "https://github.com/flutter/website/blob/main/sites/www/content/blog/whats-new-in-flutter-3-38/index.md"
 
 [[fix]]
@@ -73,3 +74,4 @@ evidence = "portrait"
 owner = "app"
 text = "Expo writes this from app.json's \"orientation\": \"portrait\", which the default template sets. Use \"default\" and test on a tablet."
 source = "https://docs.expo.dev/versions/latest/config/app/#orientation"
+inferred = true

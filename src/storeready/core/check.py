@@ -29,7 +29,7 @@ class CheckDoc:
     example: str = ""  # text output the check produces
     limitations: tuple[str, ...] = ()
     reads: tuple[str, ...] = ()  # the parts of the build it reads, e.g. ("Native libraries",)
-    since: str = "0.1.0"
+    since: str = "0.2.0"  # the first public release
 
 
 @dataclass(frozen=True)

@@ -7,20 +7,20 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 
 | Check | Platform | What it checks | Since |
 |---|---|---|---|
-| [`target-api`](target-api.md) | Android | Targets the API level Google Play requires | 0.1.0 |
-| [`16kb-pages`](16kb-pages.md) | Android | Native code supports 16 KB memory pages | 0.1.0 |
-| [`large-screens`](large-screens.md) | Android | Screens work when large screens ignore orientation and size limits | 0.1.0 |
+| [`target-api`](target-api.md) | Android | Targets the API level Google Play requires | 0.2.0 |
+| [`16kb-pages`](16kb-pages.md) | Android | Native code supports 16 KB memory pages | 0.2.0 |
+| [`large-screens`](large-screens.md) | Android | Screens work when large screens ignore orientation and size limits | 0.2.0 |
 | [`edge-to-edge`](edge-to-edge.md) | Android | Screens handle being drawn edge to edge | 0.2.0 |
 | [`foreground-services`](foreground-services.md) | Android | Foreground services have the permissions their types need | 0.3.0 |
 | [`play-permissions`](play-permissions.md) | Android | Restricted permissions have a Play Console declaration | 0.3.0 |
-| [`xcode-sdk`](xcode-sdk.md) | iOS | Built with the Xcode, SDK and minimum iOS that uploads need | 0.1.0 |
+| [`xcode-sdk`](xcode-sdk.md) | iOS | Built with the Xcode, SDK and minimum iOS that uploads need | 0.2.0 |
 | [`upload-settings`](upload-settings.md) | iOS | Info.plist has the keys App Store Connect asks about | 0.2.0 |
 | [`usage-descriptions`](usage-descriptions.md) | iOS | Protected resources the code uses have purpose strings | 0.2.0 |
-| [`privacy-manifest`](privacy-manifest.md) | iOS | Required-reason API use is declared | 0.1.0 |
+| [`privacy-manifest`](privacy-manifest.md) | iOS | Required-reason API use is declared | 0.2.0 |
 | [`privacy-reasons`](privacy-reasons.md) | iOS | Privacy manifests are valid and use approved reasons | 0.2.0 |
-| [`sdk-manifests`](sdk-manifests.md) | iOS | Listed third-party SDKs ship privacy manifests | 0.1.0 |
-| [`liquid-glass`](liquid-glass.md) | iOS | Works without UIDesignRequiresCompatibility | 0.1.0 |
-| [`ipad-multitasking`](ipad-multitasking.md) | iOS | Works when iPad windows are resized | 0.1.0 |
+| [`sdk-manifests`](sdk-manifests.md) | iOS | Listed third-party SDKs ship privacy manifests | 0.2.0 |
+| [`liquid-glass`](liquid-glass.md) | iOS | Works without UIDesignRequiresCompatibility | 0.2.0 |
+| [`ipad-multitasking`](ipad-multitasking.md) | iOS | Works when iPad windows are resized | 0.2.0 |
 
 ## What each check reads
 

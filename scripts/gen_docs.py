@@ -12,6 +12,7 @@ from what this script would write.
 from __future__ import annotations
 
 import sys
+from collections.abc import Mapping
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -66,11 +67,23 @@ def page(info: CheckInfo, book: RuleBook) -> str:
     for key in info.rules:
         rule = book.rule(key)
         lines.append(f"- <{rule.source}> (checked {rule.checked})")
-        extra: Any = [v for k, v in rule.data.items()
-                      if k.endswith("_source") and isinstance(v, str)]  # fmt: skip
+        # Every other page the section cites: *_source keys and sources in its lists.
+        extra = dict.fromkeys(_urls(rule.data))
+        extra.pop(rule.source, None)
         lines += [f"- <{url}> (checked {rule.checked})" for url in extra]
     lines += ["", f"Also: `storeready explain {info.id}`.", ""]
     return "\n".join(lines)
+
+
+def _urls(data: Any) -> list[str]:
+    """Every https link in a rule section, nested tables and lists included, in order."""
+    if isinstance(data, str):
+        return [data] if data.startswith("https://") else []
+    if isinstance(data, Mapping):
+        return [u for value in data.values() for u in _urls(value)]
+    if isinstance(data, tuple | list):
+        return [u for value in data for u in _urls(value)]
+    return []
 
 
 def index(infos: list[CheckInfo]) -> str:

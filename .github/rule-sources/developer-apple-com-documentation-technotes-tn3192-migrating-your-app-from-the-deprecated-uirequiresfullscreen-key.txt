@@ -9,30 +9,39 @@ key.
 Prior to iOS 27, this key-value pair configures iPadOS apps only, and is ignored
 for iOS apps.
 Update apps that rely on
+UIRequiresFullScreen
 ’s compatibility mode
 to handle resizing scenes so they can provide a better multitasking experience.
 Starting in iPadOS 26,
+UIRequiresFullScreen
 and its associated compatibility mode are
 deprecated and will be ignored in a future release. Apps that don’t update may
 experience broken layouts, UI elements positioned incorrectly, or content that
 doesn’t fit properly when the system resizes their scenes to accommodate
 multitasking scenarios they weren’t designed to handle.
 Starting in iOS 27 and iPadOS 27,
+UIRequiresFullScreen
 no longer opts your app
 out of resizing on either platform. Instead, the system resizes your app’s scene
 discretely. This behavior applies when you build your app with the iOS 27 SDK or
 later and set
+UIRequiresFullScreen
 to
+YES
 , unless
 specifies version 27 or earlier.
 With a discrete resize, the scene doesn’t change size while people drag the
 window. When they finish, the
+coordinateSpace.bounds
 of the scene’s
+effectiveGeometry
 changes, and the scene moves to a
+UIScreen
 of exactly the
 same size. To learn more about discrete resizing, see WWDC26 session 278:
 .
 This guide will help you migrate away from
+UIRequiresFullScreen
 and handle
 dynamic resizing on iPhone and iPad.
 For more information on the enhanced window resizing and improved multitasking,
@@ -47,31 +56,45 @@ launch screen
 Supports all
 .
 Doesn’t include the
+UIRequiresFullScreen
 key in its
 or
 or its build settings.
 If you need to keep
+UIRequiresFullScreen
 to support earlier versions of iOS
 or iPadOS after you’ve made these updates,
 add
+UIRequiresFullScreenIgnoredStartingWithVersion
 to your information property list to specify in which version of iOS or iPadOS
 you want the system to begin ignoring
+UIRequiresFullScreen
 in your app.
 For example, if your app is available on iOS 18 and relies on
+UIRequiresFullScreen
 to function correctly, add
+UIRequiresFullScreenIgnoredStartingWithVersion
 to your
+Info.plist
 with a value of
+26
 . Then the system will begin ignoring
+UIRequiresFullScreen
 on iOS 26, iPadOS 26 and later,
 while supporting the full screen behavior on iOS 18, iPadOS 18 or earlier.
 Even with discrete resizing, the system still determines your scene’s supported
 interface orientations by comparing the orientations your app declares — through
+supportedInterfaceOrientations
 , your
+Info.plist
 , or
+application(_:supportedInterfaceOrientationsFor:)
 — against the orientations the device itself supports. On iPhone models without a
 Home button, the system excludes
+portraitUpsideDown
 from the supported set regardless
 of what your app declares. Account for this when you remove
+UIRequiresFullScreen
 and re-evaluate your app’s supported orientations for both iPhone and iPad.
 With these updates, your app will support resizable scenes and multitasking
 on both iPhone and iPad.
@@ -88,6 +111,7 @@ For more information on Auto Layout, including layout constraints and attributes
 see
 .
 When transitioning away from the deprecated
+UIRequiresFullScreen
 key, ensure your app’s views
 adapt to dynamic size changes that occur when users resize windows or change device orientation.
 Each of these scenarios can cause your app’s scene bounds to change at runtime,
@@ -101,8 +125,10 @@ or
 to register a list of traits to observe.
 To observe a scene’s geometry changing, use
 and compare the
+coordinateSpace.bounds
 of both geometries.
 Additionally, use
+UIWindowSceneGeometry.isInteractivelyResizing
 to handle interactive resizing of the scene specifically. For example:
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 var gameAssetManager = MyGameAssetManager()
@@ -119,6 +145,7 @@ gameAssetManager.updateAssets(sceneSize: sceneSize)
 }
 }
 In this example,
+isInteractivelyResizing
 is queried to
 only update assets for a new scene size after the interaction finishes.
 This is helpful for games, where multiple assets may require resizing when
@@ -129,6 +156,7 @@ to adjust how your view behaves when a window is in the process of being resized
 Specify scene sizing preference
 To express a preferred minimum size of your scene’s content,
 use
+UISceneSizeRestrictions
 . For example:
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 func scene(_ scene: UIScene,
@@ -140,6 +168,7 @@ windowScene.sizeRestrictions?.minimumSize.width = 500.0
 }
 The example above specifies a preferred minimum width of 500 points.
 The
+UISceneSizeRestrictions
 object does not prohibit other resizing behavior like
 rotation. When people rotate their device and the scene changes orientation,
 the scene’s bounds will change as well, regardless of the preferences expressed
@@ -183,20 +212,27 @@ setNeedsUpdateOfPrefersInterfaceOrientationLocked()
 }
 }
 The value returned by
+prefersInterfaceOrientationLocked
 indicates to the system that the view controller prefers
 the scene’s interface orientation to be locked when shown.
 The system does not guarantee that the
+prefersInterfaceOrientationLocked
 preference will be honored. If honored, the preference to lock the interface
 orientation lasts while the view controller is visible,
 or until you call
+setNeedsUpdateOfPrefersInterfaceOrientationLocked
 again
 and return
+false
 as the value of
+prefersInterfaceOrientationLocked
 .
 If your app uses the camera, use
+AVCaptureDevice.RotationCoordinator
 to ensure that captures and camera preview interfaces are correctly oriented
 regardless of interface orientation lock.
 To observe the interface orientation lock, use
+windowScene(_:didUpdateEffectiveGeometry:)
 and check if the value of
 has changed.
 For example:

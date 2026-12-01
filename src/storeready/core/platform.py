@@ -30,9 +30,3 @@ class PlatformSupport:
 
     def accepts(self, path: Path) -> bool:
         return path.suffix.lower() in self.suffixes
-
-    def check(self, check_id: str) -> Check[Any]:
-        for check in self.checks:
-            if check.info.id == check_id:
-                return check
-        raise KeyError(check_id)

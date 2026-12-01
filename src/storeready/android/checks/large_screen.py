@@ -20,15 +20,22 @@ DOC = CheckDoc(
     "each limit still applies at the app's target API.",
     why="On displays at least 600dp wide (tablets, unfolded foldables, desktop windows), Android "
     "ignores these limits for apps that target API {android.large_screen.applies_from_target}. "
-    "The `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` property keeps them until the app "
-    "targets API {android.large_screen.opt_out_removed_at_target}. A screen built for one "
-    "orientation can then be stretched, cut off or lose its state. Games are exempt.",
+    "The `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` property is an opt-out until the app "
+    "targets API {android.large_screen.opt_out_removed_at_target}, though Google's pages "
+    "disagree on whether it keeps orientation locks. A screen built for one orientation can "
+    "then be stretched, cut off or lose its state. Games are exempt.\n\n"
+    "From {android.large_screen.play_adaptive_from}, Google Play also requires new apps and "
+    "updates to meet its adaptive quality bar on foldables (no letterboxing), and games from "
+    "{android.large_screen.play_games_from}.",
     fix="Make each listed screen work in landscape and in resized windows and keep its state "
     "across configuration changes, then remove the limit. Test on a tablet or foldable "
     "emulator.",
     example="""[BREAKS] large-screens: Screens work when large screens ignore orientation and size limits
   - (breaks) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
-      The PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out keeps this limit until the app targets API 37.""",
+      The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working
+      when it targets API 37. Google's pages disagree on whether it keeps orientation locks before
+      then. Google Play also requires apps to fill foldable displays without letterboxing from April
+      2027.""",
     limitations=(
         "Only limits declared in the manifest are seen. Calls to `setRequestedOrientation()` in "
         "code are not.",

@@ -20,8 +20,9 @@ DOC = CheckDoc(
     "from a parent, that set `windowOptOutEdgeToEdgeEnforcement`, and which activities use them.",
     why="Apps that target API {android.edge_to_edge.enforced_from_target} or higher are drawn "
     "edge to edge, under the status and navigation bars. The theme opt-out is ignored once an "
-    "app targets API {android.edge_to_edge.opt_out_removed_at_target}, which Google Play "
-    "requires for new apps and updates from {android.target_api.phone.deadline}.",
+    "app targets API {android.edge_to_edge.opt_out_removed_at_target} and runs on Android 16 "
+    "or later, the level Google Play requires for new phone and tablet apps and updates from "
+    "{android.target_api.phone.deadline}.",
     fix="Handle window insets on every screen (status bar, navigation bar, display cutout), then "
     "remove the opt-out from the theme.",
     example="""[BREAKS] edge-to-edge: Screens handle being drawn edge to edge

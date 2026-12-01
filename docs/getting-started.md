@@ -48,12 +48,15 @@ Result: breaks 1.
 [OK] target-api: Targets API 36; meets Google Play's API 36 rule.
 [OK] 16kb-pages: All 11 64-bit native libraries support 16 KB pages.
 [OK] edge-to-edge: No theme opts out of edge-to-edge.
+[OK] foreground-services: No service declares a foreground service type.
+[OK] play-permissions: Requests no permission that Google Play restricts.
 ```
 
 The header names the app and version, the files read, and the date the rules were applied.
 `Frameworks found` appears when storeready recognises a framework, and `Result` counts the
 findings by level. Below that, each check appears once, worst first. A check that passes is a
-single `[OK]` line. When several findings share an explanation and fix, the report lists them
+single `[OK]` line. A check whose findings are all hidden by a baseline shows as one
+`[BASELINED]` line. When several findings share an explanation and fix, the report lists them
 and explains them once.
 
 Every finding has a level that says what happens if you upload the build as it is:
@@ -63,7 +66,7 @@ Every finding has a level that says what happens if you upload the build as it i
 | **blocker** | The store refuses the app or update now. |
 | **due** | The store will refuse it from a known date. |
 | **breaks** | It works today, but behaves differently under a new platform rule. Test it. |
-| **note** | Nothing is refused or broken; review it once. For example, a blanket ATS exception. |
+| **note** | storeready can't tell from the build whether this is a problem, or it is a smaller one; review it once. For example, a permission that needs a Play Console declaration (storeready can't see Play Console), or a blanket ATS exception. |
 | **ok** | The rule is met. |
 
 The `Fix` line says what to change. When the change belongs to someone else, the owner is in

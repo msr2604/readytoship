@@ -8,7 +8,7 @@ Built with the Xcode, SDK and minimum iOS that uploads need.
 |---|---|
 | Platform | iOS |
 | Reads | Info.plist |
-| Since | 0.1.0 |
+| Since | 0.2.0 |
 | Rule data | `[ios.sdk]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does

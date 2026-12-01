@@ -11,14 +11,16 @@ storeready check MyApp.ipa
 ```
 
 ```text
-com.mattermost.rnbeta 2.46.2 (Mattermost.ipa)  — rules as of 2026-11-30
+$ storeready check Mattermost-unsigned.ipa --only liquid-glass
+com.mattermost.rnbeta 2.46.2 (Mattermost-unsigned.ipa)  — rules as of 2026-11-30
 Frameworks found: React Native
-Result: breaks 1, note 8.
+Result: breaks 1.
 
 [BREAKS] liquid-glass: Works without UIDesignRequiresCompatibility
   - (breaks) UIDesignRequiresCompatibility keeps the old look only until you build with the iOS 27 SDK.
       Apple ignores the key in apps built with the iOS 27 SDK or later.
-      Fix: Update custom bars, tab bars, sheets and colours for the new design, test them, then remove UIDesignRequiresCompatibility from Info.plist.
+      Fix: Update custom bars, tab bars, sheets and colours for the new design, test them, then
+      remove UIDesignRequiresCompatibility from Info.plist.
 ```
 
 storeready reads the build itself, so native, Flutter, React Native and Kotlin Multiplatform

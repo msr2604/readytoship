@@ -6,6 +6,40 @@ All notable changes to storeready are listed here. The format follows
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-01
+
+### Fixed
+
+- foreground-services judged "the app's own code" by the application id, so an app with a
+  `.debug` suffix or a flavor id got notes instead of breaks; it now uses the code namespace.
+- Permissions declared only in a split APK no longer count; Android ignores them.
+- A target API set through a resource reference was read as API 0 by several checks; they now
+  judge the app as current.
+- Baselines could hide a newly added permission, service type or upload problem that shared an
+  id with an accepted one; each now has its own finding.
+- Android XR apps are held to Play's XR level (API 34), not the phone level.
+- Health foreground services no longer accept `BODY_SENSORS` for apps that target API 36+.
+- A framework inside an app extension or App Clip is checked against that bundle's Info.plist.
+- A purpose string set only for iPad (`~ipad`) no longer counts for iPhone.
+- `xcode-sdk` names watchOS, tvOS and visionOS SDKs correctly and reports each problem with its
+  own date.
+- Encrypted or unsupported zip entries, deeply nested plists and unreadable files are reported
+  as unreadable input (exit 2), not an internal error. Memory stays bounded on crafted files.
+- iOS binaries storeready can't parse are reported as a note instead of passing silently.
+
+### Added
+
+- `play-permissions` covers `VpnService`.
+- `ipad-multitasking` honours `UIRequiresFullScreenIgnoredStartingWithVersion`.
+- The text report marks a check whose findings are all baselined as `[BASELINED]`.
+- The deadlines page lists the Android XR level and Google Play's April and August 2027
+  adaptive quality requirements.
+
+### Changed
+
+- `play-permissions` no longer lists `SCHEDULE_EXACT_ALARM`, which Google Play doesn't restrict.
+- API 37 is described as required from August 2027, as Google announced.
+
 ## 0.3.0 - 2026-12-01
 
 ### Added

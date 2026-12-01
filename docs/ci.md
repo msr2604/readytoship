@@ -25,7 +25,7 @@ jobs:
   storeready:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -37,8 +37,8 @@ jobs:
         with:
           app: app/build/outputs/bundle/release/app-release.aab
       - name: Upload findings
-        if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        if: always() && hashFiles('storeready.sarif') != ''  # no file when the run failed
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: storeready.sarif
           category: storeready

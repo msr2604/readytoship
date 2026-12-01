@@ -43,5 +43,15 @@ Remove the permission when the app doesn't need it (look for the SDK that adds i
 ## References
 
 - <https://support.google.com/googleplay/android-developer/answer/9888170> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/14115180> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/10158779> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/10467955> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/9799150> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/12085295> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/10208820> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/13392821> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/12991134> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/10964491> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/12564964> (checked 2026-11-30)
 
 Also: `storeready explain play-permissions`.

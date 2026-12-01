@@ -30,9 +30,9 @@ Before opening a pull request, run:
 
 ```bash
 .venv/bin/pytest
-.venv/bin/ruff check src tests studies
-.venv/bin/ruff format --check src tests studies
-.venv/bin/mypy src tests
+.venv/bin/ruff check src tests studies scripts
+.venv/bin/ruff format --check src tests studies scripts
+.venv/bin/mypy src tests scripts
 ```
 
 All four must pass; CI runs them on Linux, macOS and Windows. The tests include
@@ -48,7 +48,8 @@ Rules are data. When a deadline, level, reason code or SDK list changes:
 2. Update the section's `source` if the page moved, and set `checked` to today's date.
 3. Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md).
 
-Every rule needs a primary source: a page from Google or Apple. Blog posts and forum answers
+Every rule needs a primary source: a page from Google or Apple, or, for a known fix, from the
+SDK's maintainers (release notes, the official blog). Third-party blog posts and forum answers
 are not enough.
 
 ### How rule changes are noticed

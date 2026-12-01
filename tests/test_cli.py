@@ -62,13 +62,29 @@ def test_baseline_for_another_app_is_refused(tmp_path: Path) -> None:
 def test_storeready_writes_nothing_it_was_not_asked_to(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """No history, no settings, no network: checking an app leaves the home folder alone."""
-    home = tmp_path / "home"
+    """No history, no settings, no network: checking an app leaves the home folder, the
+    working folder and the app's own folder as they were."""
+    home, work = tmp_path / "home", tmp_path / "work"
     home.mkdir()
+    work.mkdir()
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.chdir(work)
     good = apk(tmp_path / "good.apk", manifest("optout"))
-    assert main(["check", str(good), *DAY]) == 0
-    assert list(home.iterdir()) == []
+    before = sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*"))
+    assert main(["check", str(good), *DAY, "--format", "sarif"]) == 0
+    assert sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*")) == before
+
+
+def test_a_fully_baselined_check_is_not_shown_as_ok(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    old = apk(tmp_path / "old.apk", manifest("limits"))
+    base = tmp_path / "baseline.json"
+    main(["check", str(old), *DAY, "--write-baseline", str(base)])
+    _out(capsys)
+    main(["check", str(old), *DAY, "--baseline", str(base)])
+    out = _out(capsys)
+    assert "[BASELINED] target-api:" in out and "[OK] target-api" not in out
 
 
 def test_explain(capsys: pytest.CaptureFixture[str]) -> None:

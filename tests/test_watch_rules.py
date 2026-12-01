@@ -72,3 +72,17 @@ def test_a_changed_page_is_saved_and_reported_with_a_diff(
     assert snapshot_path(url).read_text(encoding="utf-8") == "Target API 37.\n"
     report = watch_rules.report(result, {url: ["rules: android.target_api"]})
     assert "rules: android.target_api" in report and "+Target API 37." in report
+
+
+def test_a_long_report_fits_a_pull_request() -> None:
+    long = "```diff\n" + "+line\n" * 30_000 + "```\n"
+    shortened = watch_rules.fit(long)
+    assert len(shortened) < 65_536 and shortened.count("```") % 2 == 0
+    assert watch_rules.fit("short") == "short"
+
+
+def test_a_page_that_disappeared_needs_attention() -> None:
+    result = Result(gone=[("https://example.com/rules", "HTTP 404")])
+    assert result.needs_attention
+    report = watch_rules.report(result, {"https://example.com/rules": ["rules: x"]})
+    assert "no longer exist" in report and "HTTP 404" in report

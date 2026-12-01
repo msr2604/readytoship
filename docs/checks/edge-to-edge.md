@@ -17,7 +17,7 @@ Reads the app's resource table and lists the themes, including those that inheri
 
 ## Why it matters
 
-Apps that target API 35 or higher are drawn edge to edge, under the status and navigation bars. The theme opt-out is ignored once an app targets API 36, which Google Play requires for new apps and updates from 2026-08-31.
+Apps that target API 35 or higher are drawn edge to edge, under the status and navigation bars. The theme opt-out is ignored once an app targets API 36 and runs on Android 16 or later, the level Google Play requires for new phone and tablet apps and updates from 2026-08-31.
 
 ## Example
 
@@ -38,5 +38,6 @@ Handle window insets on every screen (status bar, navigation bar, display cutout
 ## References
 
 - <https://developer.android.com/reference/android/R.attr#windowOptOutEdgeToEdgeEnforcement> (checked 2026-11-30)
+- <https://developer.android.com/about/versions/16/behavior-changes-16> (checked 2026-11-30)
 
 Also: `storeready explain edge-to-edge`.

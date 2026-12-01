@@ -8,7 +8,7 @@ Works without UIDesignRequiresCompatibility.
 |---|---|
 | Platform | iOS |
 | Reads | Info.plist |
-| Since | 0.1.0 |
+| Since | 0.2.0 |
 | Rule data | `[ios.liquid_glass]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does

@@ -29,8 +29,8 @@ DOC = CheckDoc(
     "compliance key `ITSAppUsesNonExemptEncryption`, and a blanket App Transport Security "
     "exception (`NSAllowsArbitraryLoads`).",
     why="Apps built with the iOS {ios.upload.launch_screen_required_from_sdk} SDK need a launch "
-    "screen to be submitted; Apple states this in TN3192, its note on retiring "
-    "`UIRequiresFullScreen`. Without the export compliance key, App Store Connect asks its "
+    "screen to be submitted; Apple states this in TN3208, and App Store Connect rejects such "
+    "uploads with ITMS-90870. Without the export compliance key, App Store Connect asks its "
     "export questions on every upload. A blanket ATS exception has to be justified in App "
     "Review.",
     fix="Add a launch storyboard or a `UILaunchScreen` dictionary, set "
@@ -66,7 +66,7 @@ class UploadSettings:
                     self.info.id,
                     Level.BLOCKER if built_late else Level.BREAKS,
                     subject="launch-screen",
-                    title="No launch screen (UILaunchStoryboardName or UILaunchScreen).",
+                    title="No launch screen (UILaunchStoryboardName, UILaunchScreen or their plural forms).",
                     detail=f"Required for App Store submission from iOS {required_from}"
                     + (
                         " and this build uses that SDK."

@@ -46,6 +46,7 @@ checked = 2026-11-30
 enforced_from_target = 35
 opt_out_removed_at_target = 36
 source = "https://developer.android.com/reference/android/R.attr#windowOptOutEdgeToEdgeEnforcement"
+android16_source = "https://developer.android.com/about/versions/16/behavior-changes-16"
 checked = 2026-11-30
 
 [android.large_screen]
@@ -187,7 +188,7 @@ source = "https://support.google.com/googleplay/android-developer/answer/1299113
 [[android.play_permissions.restricted]]
 id = "accessibility"
 bound_by = "android.permission.BIND_ACCESSIBILITY_SERVICE"
-from_target = 31
+from_target = 0                # the 2021 declaration was for API 31+; today's policy has no floor
 need = "Google Play asks for a Play Console declaration for every AccessibilityService, and prominent disclosure and consent unless the app is an accessibility tool."
 fix = "Complete the AccessibilityService declaration in Play Console, describe the use in the store listing, and show a disclosure before asking the user to turn the service on."
 source = "https://support.google.com/googleplay/android-developer/answer/10964491"

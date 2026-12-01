@@ -37,15 +37,20 @@ is built with the iOS 27 SDK:
 ```mermaid
 flowchart LR
     build["Your build<br/>.apk, .aab, .ipa, .app"] --> read["Read manifest, binaries,<br/>resources, Info.plist"]
-    read --> checks["14 checks"]
+    read --> checks["Checks, one per rule"]
     rules[("Store rules<br/>with sources and dates")] --> checks
     checks --> report["Findings with fixes:<br/>text, JSON or SARIF"]
 ```
 
-The [checks](docs/checks/index.md) cover target API levels, 16 KB memory pages, large screens,
-edge-to-edge, foreground service types, permissions Google Play restricts, Xcode and SDK versions, privacy manifests, purpose strings, required SDK manifests
-and the design and multitasking changes in iOS 26 and 27. Each rule records its source and the
-date it was last checked; the [deadlines](docs/deadlines.md) page lists them by date.
+The [checks](docs/checks/index.md) cover:
+
+- Android: target API levels, 16 KB memory pages, large screens, edge-to-edge, foreground
+  service types, and permissions Google Play restricts.
+- iOS: Xcode and SDK versions, privacy manifests, purpose strings, Apple's list of SDKs that
+  need manifests, and the design and multitasking changes in iOS 26 and 27.
+
+Each rule records its source and the date it was last checked; the
+[deadlines](docs/deadlines.md) page lists them by date.
 
 ## Installation
 
@@ -79,8 +84,8 @@ writes a SARIF report for code scanning:
   with:
     app: app-release.aab
 - name: Upload findings
-  if: always()
-  uses: github/codeql-action/upload-sarif@v3
+  if: always() && hashFiles('storeready.sarif') != ''
+  uses: github/codeql-action/upload-sarif@v4
   with:
     sarif_file: storeready.sarif
 ```

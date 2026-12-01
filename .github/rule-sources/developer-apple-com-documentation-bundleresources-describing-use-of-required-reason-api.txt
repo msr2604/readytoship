@@ -9,6 +9,7 @@ For each executable or dynamic library in an app that uses a required reason API
 .
 Your app or third-party SDK must declare one or more approved reasons that accurately reflect your use of each of these APIs and the data derived from their use. You may use these APIs and the data derived from their use for the declared reasons only. These declared reasons must be consistent with your app’s functionality as presented to users, and you may not use the APIs or derived data for tracking.
 Each dictionary in the
+NSPrivacyAccessedAPITypes
 array needs to contain these keys and values:
 A string that identifies the category of required reason APIs your app uses. The value you provide must be one of the values listed in the sections below.
 An array of strings that identifies the reasons your app uses the APIs. The values you provide must be the values associated with the accessed API type in the sections below.

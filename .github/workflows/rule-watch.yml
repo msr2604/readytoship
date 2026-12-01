@@ -39,12 +39,22 @@ jobs:
           [ -f "$report" ] || { echo "No rule source changed."; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # The branch always starts from main, so the pull request shows every change since
-          # the copies on main were last updated.
-          git switch -C "$BRANCH"
-          git add .github/rule-sources
-          git commit -m "Update rule source snapshots ($(date -u +%Y-%m-%d))"
-          git push --force origin "$BRANCH"
+          # The copies were compared with main's, so the report lists every change since main.
+          # If last week's branch is still open, add to it rather than replace it: a maintainer
+          # may have pushed rule updates there.
+          cp -R .github/rule-sources "$RUNNER_TEMP/rule-sources"
+          if git fetch --quiet origin "$BRANCH" 2>/dev/null; then
+            git stash --include-untracked --quiet
+            git switch --quiet "$BRANCH"
+            rm -rf .github/rule-sources && cp -R "$RUNNER_TEMP/rule-sources" .github/rule-sources
+          else
+            git switch --quiet -c "$BRANCH"
+          fi
+          git add -A .github/rule-sources
+          # A week where a page only disappeared changes no copy; commit anyway so the pull
+          # request exists and says so.
+          git commit --quiet --allow-empty -m "Update rule source snapshots ($(date -u +%Y-%m-%d))"
+          git push --quiet origin "$BRANCH"
           gh label create rule-watch --color FBCA04 \
             --description "A page the rule data cites has changed" 2>/dev/null || true
           open=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')

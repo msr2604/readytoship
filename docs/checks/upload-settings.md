@@ -17,7 +17,7 @@ Checks three Info.plist settings that affect submission: a launch screen, the ex
 
 ## Why it matters
 
-Apps built with the iOS 27 SDK need a launch screen to be submitted; Apple states this in TN3192, its note on retiring `UIRequiresFullScreen`. Without the export compliance key, App Store Connect asks its export questions on every upload. A blanket ATS exception has to be justified in App Review.
+Apps built with the iOS 27 SDK need a launch screen to be submitted; Apple states this in TN3208, and App Store Connect rejects such uploads with ITMS-90870. Without the export compliance key, App Store Connect asks its export questions on every upload. A blanket ATS exception has to be justified in App Review.
 
 ## Example
 

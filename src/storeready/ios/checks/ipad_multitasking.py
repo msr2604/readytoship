@@ -3,6 +3,8 @@ resizing once it is built with the iOS 27 SDK (TN3192)."""
 
 from __future__ import annotations
 
+import re
+
 from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 from storeready.ios.model import IosApp
 
@@ -16,13 +18,16 @@ DOC = CheckDoc(
     reads=("Info.plist",),
     what="Checks whether an app that runs on iPad sets `UIRequiresFullScreen`, including the "
     "`~ipad` variant, and which SDK it was built with.",
-    why="`UIRequiresFullScreen` is deprecated in iOS {ios.full_screen.deprecated_in}. In apps "
-    "built with the iOS {ios.full_screen.ignored_from_sdk} SDK it no longer keeps the app full "
-    "screen, and windows can be resized to any size.",
+    why="`UIRequiresFullScreen` is deprecated in iOS {ios.full_screen.deprecated_in}, where "
+    "iPadOS windowed modes already scale such apps instead of showing them full screen. In "
+    "apps built with the iOS {ios.full_screen.ignored_from_sdk} SDK it no longer opts the app "
+    "out of resizing on iPhone or iPad: the system resizes the app's scene in steps, when a "
+    "resize ends. An app that has made its scenes resizable can keep the key for older "
+    "versions by setting `UIRequiresFullScreenIgnoredStartingWithVersion`.",
     fix="Support any window size and every orientation on iPad, test resizing, then remove the "
     "key.",
     example="""[BREAKS] ipad-multitasking: Works when iPad windows are resized
-  - (breaks) UIRequiresFullScreen keeps the app full screen on iPad only until you build with the iOS 27 SDK.""",
+  - (breaks) UIRequiresFullScreen stops opting the app out of resizing once it is built with the iOS 27 SDK.""",
 )
 
 
@@ -45,6 +50,28 @@ class IpadMultitasking:
                     Level.OK,
                     "app",
                     "Doesn't opt out of iPad multitasking.",
+                    source=rule.source,
+                )
+            ]
+        until = app.info.get("UIRequiresFullScreenIgnoredStartingWithVersion")
+        version = re.match(r"\d+", str(until)) if until is not None else None
+        if version and int(version.group()) <= ignored_from:
+            # TN3192: the app has made its scenes resizable and keeps the key only for older
+            # versions of iOS and iPadOS.
+            return [
+                Finding(
+                    self.info.id,
+                    Level.OK,
+                    "app",
+                    f"UIRequiresFullScreen applies only before iOS {version.group()} "
+                    "(UIRequiresFullScreenIgnoredStartingWithVersion).",
+                    evidence=(
+                        Evidence(
+                            "plist",
+                            f"UIRequiresFullScreenIgnoredStartingWithVersion={until}",
+                            "Info.plist",
+                        ),
+                    ),
                     source=rule.source,
                 )
             ]

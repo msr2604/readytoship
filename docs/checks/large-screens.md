@@ -8,7 +8,7 @@ Screens work when large screens ignore orientation and size limits.
 |---|---|
 | Platform | Android |
 | Reads | Manifest |
-| Since | 0.1.0 |
+| Since | 0.2.0 |
 | Rule data | `[android.large_screen]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does
@@ -17,14 +17,19 @@ Lists the activities that lock their orientation (`screenOrientation`), refuse t
 
 ## Why it matters
 
-On displays at least 600dp wide (tablets, unfolded foldables, desktop windows), Android ignores these limits for apps that target API 36. The `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` property keeps them until the app targets API 37. A screen built for one orientation can then be stretched, cut off or lose its state. Games are exempt.
+On displays at least 600dp wide (tablets, unfolded foldables, desktop windows), Android ignores these limits for apps that target API 36. The `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` property is an opt-out until the app targets API 37, though Google's pages disagree on whether it keeps orientation locks. A screen built for one orientation can then be stretched, cut off or lose its state. Games are exempt.
+
+From April 2027, Google Play also requires new apps and updates to meet its adaptive quality bar on foldables (no letterboxing), and games from August 2027.
 
 ## Example
 
 ```text
 [BREAKS] large-screens: Screens work when large screens ignore orientation and size limits
   - (breaks) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
-      The PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out keeps this limit until the app targets API 37.
+      The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working
+      when it targets API 37. Google's pages disagree on whether it keeps orientation locks before
+      then. Google Play also requires apps to fill foldable displays without letterboxing from April
+      2027.
 ```
 
 ## How to fix

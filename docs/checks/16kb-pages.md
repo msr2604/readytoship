@@ -8,7 +8,7 @@ Native code supports 16 KB memory pages.
 |---|---|
 | Platform | Android |
 | Reads | Native libraries, BundleConfig.pb |
-| Since | 0.1.0 |
+| Since | 0.2.0 |
 | Rule data | `[android.page_size]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does

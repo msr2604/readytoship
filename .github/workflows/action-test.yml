@@ -5,15 +5,21 @@ name: action-test
 
 on:
   workflow_dispatch:
-  release:
-    types: [published]
+  # After a release is published to PyPI, test that version (the release workflow uploads it).
+  workflow_run:
+    workflows: [release]
+    types: [completed]
 
 permissions:
   contents: read
 
 jobs:
   action:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    env:
+      # v0.3.1 -> 0.3.1 after a release; empty (the latest) when run by hand.
+      TAG: ${{ github.event.workflow_run.head_branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Build test APKs
@@ -21,11 +27,23 @@ jobs:
           cd tests
           python -c "from pathlib import Path; from helpers import apk, manifest; \
             apk(Path('/tmp/good.apk'), manifest('optout')); apk(Path('/tmp/old.apk'), manifest('limits'))"
+      - name: Wait for the version on PyPI
+        id: version
+        run: |
+          version="${TAG#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          [ -z "$version" ] && exit 0
+          for _ in $(seq 20); do
+            python -m pip index versions storeready 2>/dev/null | grep -q "$version" && exit 0
+            sleep 15
+          done
+          echo "storeready $version did not appear on PyPI" && exit 1
       - name: A build the store accepts
         id: good
         uses: msr2604/storeready-action@v1
         with:
           app: /tmp/good.apk
+          version: ${{ steps.version.outputs.version }}
       - name: A build the store refuses
         id: old
         continue-on-error: true
@@ -33,6 +51,7 @@ jobs:
         with:
           app: /tmp/old.apk
           sarif: old.sarif
+          version: ${{ steps.version.outputs.version }}
       - name: Check the results
         env:
           GOOD: ${{ steps.good.outputs.exit-code }}

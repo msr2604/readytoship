@@ -38,6 +38,13 @@ def render(
         if failed:
             lines.append(f"[ERROR] {info.id}: {info.title}")
             lines.extend(f"  - the check failed: {e.message}" for e in failed)
+        elif not problems and (hidden := [f for f in report.suppressed if f.check == info.id]):
+            n = len(hidden)
+            lines.append(
+                f"[BASELINED] {info.id}: {info.title} ({n} finding{'s' if n > 1 else ''} hidden by "
+                "the baseline)"
+            )
+            continue
         elif not problems:
             ok = next((f for f in found if f.level is Level.OK), None)
             lines.append(f"[OK] {info.id}: {ok.title if ok else info.title}")

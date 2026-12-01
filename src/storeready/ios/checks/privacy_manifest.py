@@ -36,9 +36,9 @@ DOC = CheckDoc(
         "another way, such as `dlsym`, is missed.",
         "Apple's documentation asks each framework to declare its own use, but App Store apps "
         "are accepted when the app's manifest covers it. Per-framework gaps are therefore notes.",
-        "Apple doesn't publish how its upload scan works. Against 17 rejection emails, every "
-        "category storeready reported was also in Apple's email, and Apple found more in apps' "
-        "own code.",
+        "Apple doesn't publish how its upload scan works. On the two SDK binaries named in "
+        "public rejection emails, every category storeready reported was also in Apple's email "
+        "(3 of 3); Apple found 3 more in the apps' own code.",
     ),
 )
 

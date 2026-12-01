@@ -20,7 +20,7 @@ from storeready.core.rulebook import RuleError
 
 Enricher = Callable[[Finding], Finding]
 
-# An enricher that tags a finding with this keeps it out of the results (baselines, feedback)
+# An enricher that tags a finding with this keeps it out of the results (baselines)
 # but the report still lists it as suppressed.
 SUPPRESSED = "suppressed"
 
@@ -47,9 +47,6 @@ class Report:
 
     def for_check(self, check_id: str) -> list[Finding]:
         return [f for f in self.findings if f.check == check_id]
-
-    def failed(self, check_id: str) -> bool:
-        return any(e.check == check_id for e in self.errors)
 
 
 def run(

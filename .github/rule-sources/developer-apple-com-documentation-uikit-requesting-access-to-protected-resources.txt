@@ -24,11 +24,13 @@ Click the Add button to provide the purpose string.
 Xcode adds a build setting to your app that configures the purpose string as the value for a
 ; in this example, the key is
 , so the build setting is
+INFOPLIST_KEY_NSLocationWhenInUseUsageDescription
 .
 For more information on configuring information property list values using build settings, see
 .
 If your app supports multiple locales, in addition to providing a purpose string in the Signing and Capabilities editor, localize the purpose string for each locale you support.
 Create a string catalog file called
+InfoPlist.xcstrings
 , and build your app to populate the string catalog with keys for the usage description strings in your app.
 Add the translations for your usage description strings to the localizations in the string catalog.
 For more information, see
@@ -62,6 +64,7 @@ When your app attempts to access a protected resource after its first attempt, t
 To reset permission access to a protected resource in iOS apps, tap Settings > General > Transfer or Reset iPhone > Reset > Reset Location & Privacy on your device.
 Using Reset Location & Privacy resets location and privacy settings for all services on your device.
 To reset permissions for a particular service in macOS apps, run the
+tccutil reset <service name>
 command in Terminal. For example, to reset all permissions for AppleEvents, type:
 $ tccutil reset AppleEvents
 This command resets authorization access for all apps using the protected resource. You can similarly specify Camera, Calendar, Reminders, or other services to reset them individually. For more information, see

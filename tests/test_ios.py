@@ -439,3 +439,9 @@ def test_fat_binary_header_is_bounded() -> None:
     many[4:8] = (17).to_bytes(4, "big")
     with pytest.raises(macho_mod.MachOError):
         macho_mod.imported_symbols(bytes(many))
+
+
+def test_full_screen_kept_only_for_older_versions_passes(tmp_path: Path, ctx: Ctx) -> None:
+    """TN3192: UIRequiresFullScreenIgnoredStartingWithVersion says the app resizes from then."""
+    keep = {"UIRequiresFullScreen": True, "UIRequiresFullScreenIgnoredStartingWithVersion": "26"}
+    assert _levels(IpadMultitasking().run(_app(tmp_path, {}, **keep), ctx())) == [Level.OK]
