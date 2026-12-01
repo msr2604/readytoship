@@ -28,16 +28,22 @@ TYPE_BOOLEAN = 0x12
 # Android attribute ids, used when a shrinker removed the attribute names.
 # Values from the platform's public.xml (checked with `aapt2 dump xmltree`).
 ANDROID_ATTR_IDS = {
+    0x01010000: "theme",
     0x01010003: "name",
     0x01010024: "value",
     0x0101001E: "screenOrientation",
     0x0101020C: "minSdkVersion",
+    0x0101021C: "versionName",
     0x01010270: "targetSdkVersion",
+    0x0101028E: "required",
     0x010104F6: "resizeableActivity",
     0x01010545: "appCategory",
     0x01010560: "maxAspectRatio",
     0x0101059B: "minAspectRatio",
 }
+
+# android:windowOptOutEdgeToEdgeEnforcement, a theme attribute (read from resources.arsc).
+ATTR_EDGE_TO_EDGE_OPT_OUT = 0x0101069A
 
 # android:appCategory enum value for games.
 APP_CATEGORY_GAME = 0
@@ -122,7 +128,7 @@ def parse(data: bytes) -> Element:
         if chunk_size < 8 or pos + chunk_size > size:
             raise AxmlError(f"bad chunk at {pos}")
         if kind == _STRING_POOL:
-            strings = _read_string_pool(data, pos)
+            strings = read_string_pool(data, pos)
         elif kind == _RESOURCE_MAP:
             count = (chunk_size - header_size) // 4
             res_ids = list(struct.unpack_from(f"<{count}I", data, pos + header_size))
@@ -168,7 +174,7 @@ def _read_start(
     return element
 
 
-def _read_string_pool(data: bytes, pos: int) -> list[str]:
+def read_string_pool(data: bytes, pos: int) -> list[str]:
     _kind, header_size, _size, count, _styles, flags, strings_start, _ = struct.unpack_from(
         "<HHIIIIII", data, pos
     )

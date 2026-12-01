@@ -22,15 +22,15 @@ import time
 import urllib.request
 import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import asdict
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from storeready import rules
-from storeready.android import axml, checks, elf
-from storeready.android import manifest as manifest_mod
-from storeready.android.apk import Apk, NativeLib
+from storeready.android.checks import CHECKS
+from storeready.android.formats import axml, elf
+from storeready.android.manifest import from_tree
+from storeready.android.model import AndroidApp, NativeLib
+from storeready.core import Context, RuleBook, run
 
 REPO = "https://f-droid.org/repo"
 AS_OF = date(2026, 11, 30)
@@ -161,12 +161,15 @@ class RemoteZip:
         raise ValueError(f"compression method {method}")
 
 
-def scan_one(app: dict[str, Any], rule_data: dict[str, Any]) -> dict[str, Any]:
+CTX = Context(today=AS_OF, rules=RuleBook.load())
+
+
+def scan_one(app: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = dict(app)
     try:
         z = RemoteZip(REPO + app["file"], app["size"])
         manifest_bytes, _, _ = z.read("AndroidManifest.xml")
-        m = manifest_mod.read(manifest_bytes)
+        m = from_tree(axml.parse(manifest_bytes))
         libs = []
         lib_names = [
             n for n in z.entries if n.startswith("lib/") and n.endswith(".so") and n.count("/") == 2
@@ -180,8 +183,8 @@ def scan_one(app: dict[str, Any], rule_data: dict[str, Any]) -> dict[str, Any]:
                 continue
             data, data_offset, compressed = z.read(name, limit=ELF_PREFIX)
             libs.append(NativeLib(name, abi, compressed, data_offset, data))
-        apk = Apk(paths=(Path(app["file"]),), manifest=m, native_libs=tuple(libs))
-        findings = checks.run_all(apk, rule_data, AS_OF)
+        android_app = AndroidApp((Path(app["file"]),), m, tuple(libs))
+        findings = run(android_app, CHECKS, CTX).findings
         result.update(
             ok=True,
             bytes_read=z.bytes_read,
@@ -202,7 +205,9 @@ def scan_one(app: dict[str, Any], rule_data: dict[str, Any]) -> dict[str, Any]:
             ],
             libs_32_only=bool(lib_names) and not libs,
             libs_64=[_lib_facts(lib) for lib in libs],
-            findings=[{**asdict(f), "level": f.level.value} for f in findings],
+            findings=[
+                {"check": f.check, "level": f.level.label, "subject": f.subject} for f in findings
+            ],
         )
     except (OSError, ValueError, KeyError, axml.AxmlError, zlib.error, struct.error) as e:
         result.update(ok=False, error=f"{type(e).__name__}: {e}")
@@ -238,11 +243,10 @@ def main() -> int:
     todo = [a for a in apps if a["package"] not in done]
     print(f"{len(apps)} apps picked, {len(done)} already scanned, {len(todo)} to go", flush=True)
 
-    rule_data = rules.load()["android"]
     lock = threading.Lock()
     started, finished = time.monotonic(), 0
     with out_path.open("a") as out, ThreadPoolExecutor(args.workers) as pool:
-        futures = [pool.submit(scan_one, a, {"android": rule_data}) for a in todo]
+        futures = [pool.submit(scan_one, a) for a in todo]
         for future in as_completed(futures):
             row = future.result()
             with lock:

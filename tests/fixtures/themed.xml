@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Targets 35. The app uses Child (opts out through Base); Main uses Plain. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.themed"
+    android:versionName="2.0">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
+    <application android:label="Themed" android:theme="@style/Child">
+        <activity android:name=".Main" android:exported="true" android:theme="@style/Plain"/>
+        <activity android:name=".Settings"/>
+    </application>
+</manifest>

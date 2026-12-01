@@ -1,0 +1,43 @@
+"""The contract every check implements.
+
+A check is a module with one job: apply one store rule to one platform's app model. It reads
+nothing but its inputs (the app, the Context) and returns Findings; it never prints, never
+touches the disk and never imports another check. That is what lets each check be run,
+tested and replaced on its own.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+from typing import Protocol
+
+from storeready.core.artifact import Platform
+from storeready.core.finding import Finding
+from storeready.core.rulebook import Rule, RuleBook
+
+
+@dataclass(frozen=True)
+class CheckInfo:
+    id: str  # stable, kebab-case, e.g. "16kb-pages"
+    platform: Platform
+    title: str  # one line, e.g. "Native code supports 16 KB memory pages"
+    rules: tuple[str, ...]  # rules.toml sections it reads, e.g. ("android.page_size",)
+
+
+@dataclass(frozen=True)
+class Context:
+    today: date
+    rules: RuleBook
+
+    def rule(self, key: str) -> Rule:
+        return self.rules.rule(key)
+
+
+class Check[App](Protocol):
+    info: CheckInfo
+
+    def run(self, app: App, ctx: Context) -> Sequence[Finding]:
+        """Return the problems and notes found; an empty result means the rule is met."""
+        ...

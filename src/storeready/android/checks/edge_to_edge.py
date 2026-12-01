@@ -1,0 +1,114 @@
+"""Apps that target API 35+ are drawn edge to edge; the theme opt-out
+(windowOptOutEdgeToEdgeEnforcement) stops working when they target API 36."""
+
+from __future__ import annotations
+
+from storeready.android.model import AndroidApp
+from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
+
+FIX = (
+    "Handle window insets (status bar, navigation bar, display cutout) on every screen, "
+    "then remove windowOptOutEdgeToEdgeEnforcement from the theme."
+)
+
+
+class EdgeToEdge:
+    info = CheckInfo(
+        id="edge-to-edge",
+        platform=Platform.ANDROID,
+        title="Screens handle being drawn edge to edge",
+        rules=("android.edge_to_edge",),
+    )
+
+    def run(self, app: AndroidApp, ctx: Context) -> list[Finding]:
+        rule = ctx.rule("android.edge_to_edge")
+        enforced: int = rule["enforced_from_target"]
+        removed: int = rule["opt_out_removed_at_target"]
+        target = app.manifest.target_sdk or 0
+        opt_outs = app.edge_to_edge_opt_outs
+
+        if target < enforced:
+            return [
+                Finding(
+                    self.info.id,
+                    Level.BREAKS,
+                    subject="app",
+                    title=f"Targets API {target}; screens are drawn edge to edge once it targets "
+                    f"API {enforced}.",
+                    detail=f"Google Play now requires a target above API {enforced}, so content "
+                    "will draw under the status and navigation bars unless it handles "
+                    "insets.",
+                    evidence=(
+                        Evidence("manifest", f"targetSdkVersion={target}", "AndroidManifest.xml"),
+                    ),
+                    fix=FIX.split(", then")[0] + ".",
+                    source=rule.source,
+                )
+            ]
+        if opt_outs is None:
+            return [
+                Finding(
+                    self.info.id,
+                    Level.NOTE,
+                    subject="app",
+                    title="Couldn't read the resource table to look for the edge-to-edge opt-out.",
+                    source=rule.source,
+                )
+            ]
+        used = self._themes_in_use(app, opt_outs)
+        if not opt_outs:
+            return [
+                Finding(
+                    self.info.id,
+                    Level.OK,
+                    subject="app",
+                    title="No theme opts out of edge-to-edge.",
+                    source=rule.source,
+                )
+            ]
+        findings = []
+        for style_id, name in sorted(opt_outs.items(), key=lambda kv: kv[1]):
+            where = used.get(style_id)
+            if target >= removed:
+                level, when = (
+                    Level.BREAKS,
+                    (f"Ignored: apps that target API {removed}+ are always drawn edge to edge."),
+                )
+            else:
+                level, when = (
+                    Level.BREAKS,
+                    (f"Works until you target API {removed}, which Google Play now requires."),
+                )
+            if where is None:
+                level = Level.NOTE
+                when += " No activity in the manifest uses this theme directly."
+            findings.append(
+                Finding(
+                    self.info.id,
+                    level,
+                    subject=f"style/{name}",
+                    title=f"Theme {name} opts out of edge-to-edge"
+                    + (f" (used by {where})." if where else "."),
+                    detail=when,
+                    evidence=(
+                        Evidence(
+                            "resources", "windowOptOutEdgeToEdgeEnforcement=true", f"style/{name}"
+                        ),
+                    ),
+                    fix=FIX,
+                    source=rule.source,
+                )
+            )
+        return findings
+
+    @staticmethod
+    def _themes_in_use(app: AndroidApp, opt_outs: dict[int, str]) -> dict[int, str]:
+        used: dict[int, str] = {}
+        m = app.manifest
+        for activity in m.activities:
+            theme = activity.theme or m.app_theme
+            if theme in opt_outs:
+                used.setdefault(theme, activity.name.rsplit(".", 1)[-1])
+        if m.app_theme in opt_outs:
+            used.setdefault(m.app_theme, "the application")
+        return used

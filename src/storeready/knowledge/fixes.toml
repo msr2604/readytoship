@@ -1,0 +1,68 @@
+# Known fixes: when a finding matches, advice names who has to act and the specific fix.
+# Every entry cites its source. `inferred = true` marks a step the source implies but does
+# not state word for word; the report says so.
+#
+# Match fields (all optional except check; all given must match):
+#   subject_glob  fnmatch pattern on the finding's subject (a library path, an activity...)
+#   framework     a framework from frameworks.toml the app is built with
+#   evidence      text that must appear in one of the finding's evidence details
+
+[[fix]]
+check = "16kb-pages"
+subject_glob = "*/libc++_shared.so"
+owner = "ndk"
+text = "libc++_shared.so comes from the NDK; NDKs r26 and lower ship some unaligned copies. Rebuild with NDK r28+, which builds 16 KB aligned by default."
+source = "https://developer.android.com/guide/practices/page-sizes"
+inferred = true
+
+[[fix]]
+check = "16kb-pages"
+subject_glob = "*/lib{reactnative,reactnativejni,hermes,hermestooling,jsi,fbjni,jsinspector,jscinstance,rninstance,turbomodulejsijni,reactperfloggerjni,jsijniprofiler,yoga,folly_runtime,glog}.so"
+owner = "sdk:React Native"
+text = "Upgrade to React Native 0.77 or newer, which ships 16 KB page support."
+source = "https://reactnative.dev/blog/2025/01/21/version-0.77"
+
+[[fix]]
+check = "16kb-pages"
+subject_glob = "*/libreact_*.so"
+owner = "sdk:React Native"
+text = "Upgrade to React Native 0.77 or newer, which ships 16 KB page support."
+source = "https://reactnative.dev/blog/2025/01/21/version-0.77"
+
+[[fix]]
+check = "16kb-pages"
+subject_glob = "*/libflutter.so"
+owner = "sdk:Flutter"
+text = "Upgrade Flutter: 3.38 moves the default Android NDK to r28, the minimum for 16 KB alignment."
+source = "https://github.com/flutter/website/blob/main/sites/www/content/blog/whats-new-in-flutter-3-38/index.md"
+
+[[fix]]
+check = "16kb-pages"
+subject_glob = "*/lib{imagepipeline,native-filters,native-imagetranscoder,static-webp,gifimage}.so"
+owner = "sdk:Fresco"
+text = "Upgrade Fresco to v3.4.0 or newer, whose native binaries are 16 KB page aligned."
+source = "https://github.com/facebook/fresco/releases/tag/v3.4.0"
+inferred = true
+
+[[fix]]
+check = "16kb-pages"
+subject_glob = "*/libconscrypt_jni.so"
+owner = "sdk:Conscrypt"
+text = "Upgrade conscrypt-android to 2.6.0 or newer, which is 16 KB aligned."
+source = "https://github.com/google/conscrypt/releases/tag/2.6.0"
+
+[[fix]]
+check = "16kb-pages"
+subject_glob = "*/libjnidispatch.so"
+owner = "sdk:JNA"
+text = "Upgrade JNA to 5.17.0 or newer (16 KB fixes in 5.16.0 and 5.17.0)."
+source = "https://github.com/java-native-access/jna/blob/master/CHANGES.md"
+
+[[fix]]
+check = "large-screens"
+framework = "React Native"
+subject_glob = "*.MainActivity"
+evidence = "portrait"
+owner = "app"
+text = "Expo writes this from app.json's \"orientation\": \"portrait\", which the default template sets. Use \"default\" and test on a tablet."
+source = "https://docs.expo.dev/versions/latest/config/app/#orientation"

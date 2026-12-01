@@ -67,3 +67,52 @@ def _padding(header_at: int, name: str, aligned: bool) -> bytes:
     if not aligned:
         pad = (pad + 1) % PAGE
     return struct.pack("<HH", 0xD935, pad) + b"\0" * pad
+
+
+# --- App Bundles ---------------------------------------------------------------------------
+
+
+def _varint(n: int) -> bytes:
+    out = bytearray()
+    while True:
+        byte, n = n & 0x7F, n >> 7
+        out.append(byte | (0x80 if n else 0))
+        if not n:
+            return bytes(out)
+
+
+def pb(number: int, value: int | bytes) -> bytes:
+    """One protobuf field: a varint for ints, length-delimited for bytes."""
+    if isinstance(value, int):
+        return _varint(number << 3) + _varint(value)
+    return _varint(number << 3 | 2) + _varint(len(value)) + value
+
+
+def bundle_config(enabled: bool | None = True, alignment: int | None = 2) -> bytes:
+    """BundleConfig {optimizations {uncompress_native_libraries {enabled, alignment}}}."""
+    if enabled is None:
+        return b""
+    inner = pb(1, int(enabled)) + (pb(2, alignment) if alignment is not None else b"")
+    return pb(2, pb(2, inner))
+
+
+def aab(
+    path: Path,
+    manifest_pb: bytes,
+    libs: dict[str, bytes] | None = None,
+    config: bytes | None = None,
+    resources_pb: bytes | None = None,
+) -> Path:
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("base/manifest/AndroidManifest.xml", manifest_pb)
+        for name, data in (libs or {}).items():
+            zf.writestr(f"base/lib/{name}", data)
+        if config is not None:
+            zf.writestr("BundleConfig.pb", config)
+        if resources_pb is not None:
+            zf.writestr("base/resources.pb", resources_pb)
+    return path
+
+
+def fixture(name: str) -> bytes:
+    return (FIXTURES / name).read_bytes()

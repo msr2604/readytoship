@@ -1,0 +1,88 @@
+"""Typed access to the rule data in knowledge/rules.toml.
+
+Rules are data: dates, levels and their source pages change every year, the code that
+applies them does not. Every section records the day it was last checked against its
+source, so the tool can say when its own knowledge may be out of date.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass
+from datetime import date
+from importlib import resources
+from typing import Any
+
+STALE_AFTER_DAYS = 90
+
+
+class RuleError(KeyError):
+    """A check asked for rule data that rules.toml does not have."""
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One section of rules.toml, for example android.target_api."""
+
+    key: str
+    data: dict[str, Any]
+
+    def __getitem__(self, name: str) -> Any:
+        try:
+            return self.data[name]
+        except KeyError:
+            raise RuleError(f"rules.toml [{self.key}] has no {name!r}") from None
+
+    def get(self, name: str, default: Any = None) -> Any:
+        return self.data.get(name, default)
+
+    @property
+    def source(self) -> str:
+        return str(self.data.get("source", ""))
+
+    @property
+    def checked(self) -> date | None:
+        value = self.data.get("checked")
+        return value if isinstance(value, date) else None
+
+    def stale(self, today: date) -> bool:
+        return self.checked is None or (today - self.checked).days > STALE_AFTER_DAYS
+
+
+class RuleBook:
+    def __init__(self, data: dict[str, Any]) -> None:
+        self._data = data
+
+    @classmethod
+    def load(cls, text: str | None = None) -> RuleBook:
+        if text is None:
+            text = (
+                resources.files("storeready.knowledge")
+                .joinpath("rules.toml")
+                .read_text(encoding="utf-8")
+            )
+        return cls(tomllib.loads(text))
+
+    def rule(self, key: str) -> Rule:
+        node: Any = self._data
+        for part in key.split("."):
+            if not isinstance(node, dict) or part not in node:
+                raise RuleError(f"rules.toml has no [{key}]")
+            node = node[part]
+        if not isinstance(node, dict):
+            raise RuleError(f"rules.toml [{key}] is not a section")
+        return Rule(key, node)
+
+    def sections(self) -> list[str]:
+        """Every leaf section (one that has a `source`), e.g. 'ios.privacy'."""
+        found: list[str] = []
+
+        def walk(prefix: str, node: dict[str, Any]) -> None:
+            if "source" in node:
+                found.append(prefix)
+            for name, child in node.items():
+                if isinstance(child, dict):
+                    walk(f"{prefix}.{name}" if prefix else name, child)
+
+        walk("", self._data)
+        return found

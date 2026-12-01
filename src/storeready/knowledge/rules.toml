@@ -2,14 +2,28 @@
 # Each rule names the page it came from and the day it was last read there.
 
 [android.target_api]
-# Google Play, phone and tablet apps. Wear OS, Automotive, TV and XR have lower levels.
+# Google Play target API level for new apps and app updates, per form factor.
+source = "https://support.google.com/googleplay/android-developer/answer/11926878"
+checked = 2026-11-30
+
+[android.target_api.phone]
 level = 36
-deadline = 2026-08-31          # new apps and app updates
+deadline = 2026-08-31
 extension_until = 2026-11-01   # developers could ask for this
 next_level = 37
 next_deadline = 2027-08-31     # announced as "anticipated" in the Jan 2025 blog post
-source = "https://support.google.com/googleplay/android-developer/answer/11926878"
-checked = 2026-11-30
+
+[android.target_api.wear]
+level = 35
+deadline = 2026-08-31
+
+[android.target_api.automotive]
+level = 35
+deadline = 2026-08-31
+
+[android.target_api.tv]
+level = 34
+deadline = 2025-08-31
 
 [android.page_size]
 # Apps that target API 35+ must support 16 KB pages on 64-bit devices.
@@ -18,6 +32,15 @@ abis = ["arm64-v8a", "x86_64"]
 alignment = 16384
 deadline = 2027-02-01          # updates without 16 KB support can't be released after this
 source = "https://developer.android.com/guide/practices/page-sizes"
+checked = 2026-11-30
+
+[android.edge_to_edge]
+# Apps targeting API 35+ are drawn edge to edge. The theme attribute
+# android:windowOptOutEdgeToEdgeEnforcement opts out, but it is ignored for apps that target
+# API 36+ ("the enforcement is applied regardless").
+enforced_from_target = 35
+opt_out_removed_at_target = 36
+source = "https://developer.android.com/reference/android/R.attr#windowOptOutEdgeToEdgeEnforcement"
 checked = 2026-11-30
 
 [android.large_screen]
@@ -45,9 +68,24 @@ source = "https://developer.apple.com/documentation/bundleresources/information-
 checked = 2026-11-30
 
 [ios.full_screen]
-# UIRequiresFullScreen (opting out of iPad multitasking and resizing) is deprecated in iOS 26.
+# UIRequiresFullScreen (opting out of iPad multitasking and resizing) is deprecated in iOS 26
+# and no longer opts out of resizing in apps built with the iOS 27 SDK (TN3192).
 deprecated_in = 26
-source = "https://developer.apple.com/documentation/bundleresources/information-property-list/uirequiresfullscreen"
+ignored_from_sdk = 27
+source = "https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key"
+checked = 2026-11-30
+
+[ios.upload]
+# Info.plist settings that slow down or complicate submission.
+launch_screen_required_from_sdk = 27   # "Starting in iOS 27 ... a launch screen is required"
+source = "https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key"
+encryption_source = "https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption"
+ats_source = "https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowsarbitraryloads"
+checked = 2026-11-30
+
+[ios.usage]
+# App Review rejects code that accesses protected resources without a purpose string.
+source = "https://developer.apple.com/documentation/uikit/requesting-access-to-protected-resources"
 checked = 2026-11-30
 
 [ios.privacy]
@@ -55,6 +93,7 @@ checked = 2026-11-30
 since = 2024-05-01
 source = "https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api"
 sdk_source = "https://developer.apple.com/support/third-party-SDK-requirements/"
+reasons_source = "https://developer.apple.com/documentation/technotes/tn3181-debugging-invalid-privacy-manifest"
 checked = 2026-11-30
 # SDKs that must ship their own privacy manifest (exact names from Apple's list).
 sdks = [
@@ -76,3 +115,11 @@ sdks = [
   "SVProgressHUD", "SwiftyGif", "SwiftyJSON", "Toast", "UnityFramework", "url_launcher",
   "url_launcher_ios", "video_player_avfoundation", "wakelock", "webview_flutter_wkwebview",
 ]
+
+[ios.privacy.reasons]
+# Approved reason codes per category (NSPrivacyAccessedAPIType, Apple's possible values).
+NSPrivacyAccessedAPICategoryFileTimestamp = ["DDA9.1", "C617.1", "3B52.1", "0A2A.1"]
+NSPrivacyAccessedAPICategorySystemBootTime = ["35F9.1", "8FFB.1", "3D61.1"]
+NSPrivacyAccessedAPICategoryDiskSpace = ["85F4.1", "E174.1", "7D9E.1", "B728.1"]
+NSPrivacyAccessedAPICategoryActiveKeyboards = ["3EC4.1", "54BD.1"]
+NSPrivacyAccessedAPICategoryUserDefaults = ["CA92.1", "1C8F.1", "C56D.1", "AC6B.1"]

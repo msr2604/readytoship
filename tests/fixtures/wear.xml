@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Wear OS app targeting 35: meets Play's Wear level. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.wear">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
+    <uses-feature android:name="android.hardware.type.watch" />
+    <application android:label="Wear" />
+</manifest>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themes for the edge-to-edge tests. Base opts out; Child inherits it; Reset turns it off. -->
+<resources>
+  <style name="Base" parent="android:Theme.Material.Light">
+    <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+  </style>
+  <style name="Child" parent="Base"/>
+  <style name="Reset" parent="Base">
+    <item name="android:windowOptOutEdgeToEdgeEnforcement">false</item>
+  </style>
+  <style name="Plain" parent="android:Theme.Material.Light"/>
+</resources>

@@ -1,224 +1,277 @@
 from __future__ import annotations
 
-import json
-import subprocess
-import sys
+from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from helpers import PAGE, Lib, apk, elf, manifest
-from storeready import rules
-from storeready.android import apk as apk_mod
-from storeready.android import checks
-from storeready.android import elf as elf_mod
-from storeready.android import manifest as manifest_mod
-from storeready.cli import main
-from storeready.finding import Finding, Level
+from helpers import PAGE, Lib, aab, apk, bundle_config, elf, fixture, manifest
+from storeready.android.checks import EdgeToEdge, LargeScreen, PageSize, TargetApi
+from storeready.android.formats import arsc, axml, bundle, protobuf
+from storeready.android.formats import elf as elf_mod
+from storeready.android.load import load
+from storeready.android.manifest import from_tree
+from storeready.android.model import AndroidApp, FormFactor, PageAlignment
+from storeready.core import Context, Finding, Level, LoadError
 
-RULES = rules.load()
-ANDROID = RULES["android"]
+Ctx = Callable[..., Context]
 BEFORE_16KB = date(2026, 12, 1)
 AFTER_16KB = date(2027, 2, 1)
 
 
-# --- reading the manifest (compiled by the real aapt2) -----------------------------
+def _apk(tmp_path: Path, name: str, *libs: Lib) -> AndroidApp:
+    return load([apk(tmp_path / f"{name}.apk", manifest(name), libs)])
 
 
-def test_reads_sdk_levels_and_activities() -> None:
-    m = manifest_mod.read(manifest("limits"))
+def _levels(findings: Sequence[Finding]) -> list[Level]:
+    return [f.level for f in findings]
+
+
+# --- Formats: binary XML and protobuf XML give the same manifest --------------------------
+
+
+def test_manifest_from_binary_xml() -> None:
+    m = from_tree(axml.parse(manifest("limits")))
     assert (m.package, m.min_sdk, m.target_sdk, m.split) == ("com.example.limits", 24, 35, None)
-    by_name = {a.name: a for a in m.activities}
-    assert set(by_name) == {
-        f"com.example.limits.{n}" for n in ("Main", "Fixed", "Ratio", "Sensor", "Free")
-    }
-    main_activity = by_name["com.example.limits.Main"]
-    assert main_activity.is_launcher and main_activity.orientation == "portrait"
-    assert by_name["com.example.limits.Fixed"].resizeable is False
-    ratio = by_name["com.example.limits.Ratio"]
-    assert (ratio.min_aspect, ratio.max_aspect) == pytest.approx((1.5, 2.4))
-    assert by_name["com.example.limits.Sensor"].orientation == "sensorLandscape"
-    assert by_name["com.example.limits.Free"].restrictions == []
+    by_name = {a.name.rsplit(".", 1)[1]: a for a in m.activities}
+    assert set(by_name) == {"Main", "Fixed", "Ratio", "Sensor", "Free"}
+    assert by_name["Main"].is_launcher and by_name["Main"].orientation == "portrait"
+    assert by_name["Fixed"].resizeable is False
+    assert (by_name["Ratio"].min_aspect, by_name["Ratio"].max_aspect) == pytest.approx((1.5, 2.4))
+    assert by_name["Free"].restrictions == ()
 
 
-def test_reads_opt_out_game_and_split() -> None:
-    optout = {a.name.rsplit(".", 1)[1]: a for a in manifest_mod.read(manifest("optout")).activities}
-    assert optout["Kept"].opts_out_of_resize and not optout["Lost"].opts_out_of_resize
-    assert manifest_mod.read(manifest("game")).is_game
-    assert manifest_mod.read(manifest("split")).split == "config.arm64_v8a"
+def test_protobuf_manifest_reads_the_same_as_binary() -> None:
+    assert from_tree(bundle.read_xml(fixture("limits.pb"))) == from_tree(
+        axml.parse(manifest("limits"))
+    )
+    themed = from_tree(bundle.read_xml(fixture("themed-manifest.pb")))
+    assert themed == from_tree(axml.parse(fixture("themed.axml")))
+    assert themed.version_name == "2.0" and themed.app_theme is not None
 
 
-# --- ELF ------------------------------------------------------------------------------
+def test_form_factor_from_uses_feature() -> None:
+    assert from_tree(axml.parse(manifest("wear"))).form_factor is FormFactor.WEAR
+    assert from_tree(axml.parse(manifest("limits"))).form_factor is FormFactor.PHONE
+
+
+def test_theme_opt_outs_follow_parents_in_both_table_formats() -> None:
+    expected = {"Base", "Child"}  # Reset turns it off again; Plain never sets it
+    binary = arsc.styles_with_flag(fixture("themed.arsc"), axml.ATTR_EDGE_TO_EDGE_OPT_OUT)
+    proto = bundle.styles_with_flag(fixture("themed-resources.pb"), axml.ATTR_EDGE_TO_EDGE_OPT_OUT)
+    assert set(binary.values()) == expected
+    assert binary == proto
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [
+        (bundle_config(True, 2), PageAlignment.K16),
+        (bundle_config(True, 1), PageAlignment.K4),
+        (bundle_config(True, None), PageAlignment.UNSPECIFIED),
+        (bundle_config(False, None), PageAlignment.COMPRESSED),
+        (b"", None),
+    ],
+)
+def test_bundle_page_alignment(config: bytes, expected: PageAlignment | None) -> None:
+    assert bundle.page_alignment(config) is expected
+
+
+def test_protobuf_rejects_garbage() -> None:
+    with pytest.raises(protobuf.ProtoError):
+        list(protobuf.fields(b"\x0a\x05ab"))  # length past the end
 
 
 @pytest.mark.parametrize("is_64", [True, False])
-def test_reads_load_alignment(is_64: bool) -> None:
+def test_elf_load_alignment(is_64: bool) -> None:
     parsed = elf_mod.parse(elf([PAGE, 4096], is_64=is_64))
-    assert parsed.is_64 is is_64
     assert [s.align for s in parsed.load_segments] == [PAGE, 4096]
-
-
-def test_rejects_non_elf() -> None:
     with pytest.raises(elf_mod.ElfError):
-        elf_mod.parse(b"not an elf file at all, just some bytes padding it out to length")
+        elf_mod.parse(b"not an elf file at all, padded out to the minimum header length......")
 
 
-# --- target API -------------------------------------------------------------------------
+# --- Loading --------------------------------------------------------------------------
+
+
+def test_native_code_in_a_split_is_checked(tmp_path: Path, ctx: Ctx) -> None:
+    base = apk(tmp_path / "base.apk", manifest("optout"))
+    split = apk(
+        tmp_path / "split.apk", manifest("split"), (Lib("lib/arm64-v8a/libold.so", elf([4096])),)
+    )
+    app = load([split, base])  # any order
+    assert app.manifest.package == "com.example.optout"
+    assert _levels(PageSize().run(app, ctx(BEFORE_16KB))) == [Level.DUE]
+
+
+def test_needs_exactly_one_base(tmp_path: Path) -> None:
+    with pytest.raises(LoadError, match="base APK too"):
+        load([apk(tmp_path / "s.apk", manifest("split"))])
+    with pytest.raises(LoadError, match="more than one base"):
+        load(
+            [
+                apk(tmp_path / "a.apk", manifest("limits")),
+                apk(tmp_path / "b.apk", manifest("optout")),
+            ]
+        )
+
+
+def test_loads_an_app_bundle(tmp_path: Path) -> None:
+    path = aab(
+        tmp_path / "app.aab",
+        fixture("themed-manifest.pb"),
+        libs={"arm64-v8a/libok.so": elf([PAGE])},
+        config=bundle_config(True, 2),
+        resources_pb=fixture("themed-resources.pb"),
+    )
+    app = load([path])
+    assert app.is_bundle and app.manifest.package == "com.example.themed"
+    assert [lib.path for lib in app.native_libs] == ["base/lib/arm64-v8a/libok.so"]
+    assert app.bundle_alignment is PageAlignment.K16
+    assert set((app.edge_to_edge_opt_outs or {}).values()) == {"Base", "Child"}
+
+
+def test_bundle_must_be_alone(tmp_path: Path) -> None:
+    path = aab(tmp_path / "app.aab", fixture("limits.pb"))
+    with pytest.raises(LoadError, match="on its own"):
+        load([path, apk(tmp_path / "a.apk", manifest("limits"))])
+
+
+# --- target-api -----------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
     ("today", "level"),
     [
-        (date(2026, 8, 1), Level.DUE),  # before the deadline
-        (date(2026, 9, 15), Level.DUE),  # extension window
-        (date(2026, 11, 1), Level.BLOCKER),  # extensions over
+        (date(2026, 8, 1), Level.DUE),
+        (date(2026, 9, 15), Level.DUE),
+        (date(2026, 11, 1), Level.BLOCKER),
     ],
 )
-def test_target_api_below_required(tmp_path: Path, today: date, level: Level) -> None:
-    app = apk_mod.open_apk(apk(tmp_path / "a.apk", manifest("limits")))
-    assert checks.target_api(app, ANDROID["target_api"], today).level is level
+def test_target_api_below_phone_level(tmp_path: Path, ctx: Ctx, today: date, level: Level) -> None:
+    assert _levels(TargetApi().run(_apk(tmp_path, "limits"), ctx(today))) == [level]
 
 
-def test_target_api_warns_after_next_expected_date(tmp_path: Path) -> None:
-    app = apk_mod.open_apk(apk(tmp_path / "a.apk", manifest("optout")))
-    finding = checks.target_api(app, ANDROID["target_api"], date(2027, 9, 1))
+def test_wear_apps_use_the_wear_level(tmp_path: Path, ctx: Ctx) -> None:
+    (finding,) = TargetApi().run(_apk(tmp_path, "wear"), ctx())
+    assert finding.level is Level.OK and "wear" in finding.title
+
+
+def test_target_api_warns_after_next_expected_date(tmp_path: Path, ctx: Ctx) -> None:
+    (finding,) = TargetApi().run(_apk(tmp_path, "optout"), ctx(date(2027, 9, 1)))
     assert finding.level is Level.DUE and "API 37" in finding.title
 
 
-def test_target_api_ok_names_next_level(tmp_path: Path) -> None:
-    app = apk_mod.open_apk(apk(tmp_path / "a.apk", manifest("optout")))
-    finding = checks.target_api(app, ANDROID["target_api"], BEFORE_16KB)
-    assert finding.level is Level.OK and "API 37" in finding.detail
+# --- 16kb-pages -----------------------------------------------------------------------
 
 
-# --- 16 KB pages ------------------------------------------------------------------------
+def _pages(tmp_path: Path, ctx: Ctx, *libs: Lib, today: date = BEFORE_16KB) -> list[Level]:
+    return _levels(PageSize().run(_apk(tmp_path, "optout", *libs), ctx(today)))
 
 
-def _page_finding(tmp_path: Path, *libs: Lib, today: date = BEFORE_16KB) -> Finding:
-    app = apk_mod.open_apk(apk(tmp_path / "a.apk", manifest("optout"), libs))
-    return checks.page_size(app, ANDROID["page_size"], today)
-
-
-def test_aligned_libraries_pass(tmp_path: Path) -> None:
-    finding = _page_finding(
+def test_aligned_libraries_pass(tmp_path: Path, ctx: Ctx) -> None:
+    assert _pages(
         tmp_path,
-        Lib("lib/arm64-v8a/libok.so", elf([PAGE, PAGE])),
-        Lib("lib/x86_64/libok.so", elf([PAGE]), stored=False),
+        ctx,
+        Lib("lib/arm64-v8a/a.so", elf([PAGE])),
+        Lib("lib/x86_64/a.so", elf([PAGE]), stored=False),
+    ) == [Level.OK]
+
+
+def test_each_failing_library_is_its_own_finding(tmp_path: Path, ctx: Ctx) -> None:
+    app = _apk(
+        tmp_path,
+        "optout",
+        Lib("lib/arm64-v8a/old.so", elf([4096])),
+        Lib("lib/arm64-v8a/zip.so", elf([PAGE]), aligned=False),
     )
-    assert finding.level is Level.OK
+    findings = PageSize().run(app, ctx(BEFORE_16KB))
+    kinds = {f.subject: {e.kind for e in f.evidence} for f in findings}
+    assert kinds == {"lib/arm64-v8a/old.so": {"elf"}, "lib/arm64-v8a/zip.so": {"zip"}}
+    assert _pages(tmp_path, ctx, Lib("lib/arm64-v8a/old.so", elf([4096])), today=AFTER_16KB) == [
+        Level.BLOCKER
+    ]
 
 
-def test_4kb_load_segment_is_due_then_blocks(tmp_path: Path) -> None:
-    bad = Lib("lib/arm64-v8a/libold.so", elf([4096, PAGE]))
-    due = _page_finding(tmp_path, bad)
-    assert due.level is Level.DUE and "aligned to 4096" in due.where[0]
-    assert _page_finding(tmp_path, bad, today=AFTER_16KB).level is Level.BLOCKER
-
-
-def test_stored_library_off_16kb_boundary(tmp_path: Path) -> None:
-    finding = _page_finding(tmp_path, Lib("lib/arm64-v8a/libz.so", elf([PAGE]), aligned=False))
-    assert finding.level is Level.DUE and "zip offset" in finding.where[0]
-
-
-def test_compressed_library_needs_no_zip_alignment(tmp_path: Path) -> None:
-    lib = Lib("lib/arm64-v8a/libz.so", elf([PAGE]), stored=False)
-    assert _page_finding(tmp_path, lib).level is Level.OK
-
-
-def test_32bit_only_is_a_note(tmp_path: Path) -> None:
-    lib = Lib("lib/armeabi-v7a/libold.so", elf([4096], is_64=False))
-    assert _page_finding(tmp_path, lib).level is Level.NOTE
-
-
-def test_broken_elf_is_reported(tmp_path: Path) -> None:
-    broken = b"\x7fELF\x02\x01" + b"\xff" * 94  # ELF magic, nonsense headers
-    finding = _page_finding(tmp_path, Lib("lib/arm64-v8a/libbad.so", broken))
-    assert finding.level is Level.DUE and "can't read" in finding.where[0]
-
-
-def test_non_elf_files_named_so_are_ignored(tmp_path: Path) -> None:
-    # Apps ship scripts and zips as lib*.so so Android unpacks them; they are never loaded.
+def test_compressed_and_non_elf_libraries(tmp_path: Path, ctx: Ctx) -> None:
+    assert _pages(tmp_path, ctx, Lib("lib/arm64-v8a/z.so", elf([PAGE]), stored=False)) == [Level.OK]
     script = Lib("lib/arm64-v8a/libpython.zip.so", b"PK\x03\x04" + b"\0" * 100)
-    assert _page_finding(tmp_path, script).level is Level.OK
+    assert _pages(tmp_path, ctx, script) == [Level.OK]
+    broken = Lib("lib/arm64-v8a/bad.so", b"\x7fELF\x02\x01" + b"\xff" * 94)
+    assert _pages(tmp_path, ctx, broken) == [Level.DUE]
+    assert _pages(tmp_path, ctx, Lib("lib/armeabi-v7a/x.so", elf([4096], is_64=False))) == [
+        Level.NOTE
+    ]
 
 
-# --- large screens ----------------------------------------------------------------------
-
-
-def test_limits_before_target_36(tmp_path: Path) -> None:
-    app = apk_mod.open_apk(apk(tmp_path / "a.apk", manifest("limits")))
-    finding = checks.large_screen(app, ANDROID["large_screen"])
-    assert finding.level is Level.BREAKS
-    assert len(finding.where) == 4  # Free uses fullSensor, which is allowed
-    assert any("(launcher)" in w and 'screenOrientation="portrait"' in w for w in finding.where)
-
-
-def test_opt_out_kept_until_37(tmp_path: Path) -> None:
-    app = apk_mod.open_apk(apk(tmp_path / "a.apk", manifest("optout")))
-    finding = checks.large_screen(app, ANDROID["large_screen"])
-    kept = next(w for w in finding.where if ".Kept" in w)
-    lost = next(w for w in finding.where if ".Lost" in w)
-    assert "until API 37" in kept and "ignored now" in lost
-
-
-def test_games_are_exempt(tmp_path: Path) -> None:
-    app = apk_mod.open_apk(apk(tmp_path / "a.apk", manifest("game")))
-    assert checks.large_screen(app, ANDROID["large_screen"]).level is Level.NOTE
-
-
-# --- base + split APKs ------------------------------------------------------------------
-
-
-def test_native_code_in_a_split_is_checked(tmp_path: Path) -> None:
-    base = apk(tmp_path / "base.apk", manifest("optout"))
-    split = apk(
-        tmp_path / "split.apk", manifest("split"), (Lib("lib/arm64-v8a/libold.so", elf([4096])),)
+@pytest.mark.parametrize(
+    ("config", "problem"),
+    [
+        (bundle_config(True, 2), False),
+        (bundle_config(True, 1), True),
+        (bundle_config(True, None), True),
+        (bundle_config(False, None), False),
+    ],
+)
+def test_bundle_alignment_setting(tmp_path: Path, ctx: Ctx, config: bytes, problem: bool) -> None:
+    app = load(
+        [
+            aab(
+                tmp_path / "a.aab",
+                fixture("limits.pb"),
+                libs={"arm64-v8a/x.so": elf([PAGE])},
+                config=config,
+            )
+        ]
     )
-    app = apk_mod.open_apk(split, base)  # any order
-    assert app.manifest.package == "com.example.optout"
-    assert checks.page_size(app, ANDROID["page_size"], BEFORE_16KB).level is Level.DUE
+    subjects = [f.subject for f in PageSize().run(app, ctx(BEFORE_16KB))]
+    assert ("BundleConfig.pb" in subjects) is problem
 
 
-def test_needs_exactly_one_base(tmp_path: Path) -> None:
-    split = apk(tmp_path / "split.apk", manifest("split"))
-    with pytest.raises(apk_mod.ApkError, match="base APK too"):
-        apk_mod.open_apk(split)
-    a = apk(tmp_path / "a.apk", manifest("limits"))
-    b = apk(tmp_path / "b.apk", manifest("optout"))
-    with pytest.raises(apk_mod.ApkError, match="more than one base"):
-        apk_mod.open_apk(a, b)
+# --- large-screens --------------------------------------------------------------------
 
 
-def test_aab_is_explained(tmp_path: Path) -> None:
-    bundle = tmp_path / "app.aab"
-    bundle.write_bytes(b"")
-    with pytest.raises(apk_mod.ApkError, match="bundletool"):
-        apk_mod.open_apk(bundle)
+def test_one_finding_per_limited_activity(tmp_path: Path, ctx: Ctx) -> None:
+    findings = LargeScreen().run(_apk(tmp_path, "limits"), ctx())
+    assert len(findings) == 4 and set(_levels(findings)) == {Level.BREAKS}
+    launcher = next(f for f in findings if "launcher" in f.tags)
+    assert launcher.subject == "com.example.limits.Main" and "target API 36" in launcher.detail
 
 
-# --- command line -----------------------------------------------------------------------
+def test_opt_out_kept_until_37(tmp_path: Path, ctx: Ctx) -> None:
+    detail = {
+        f.subject.rsplit(".", 1)[1]: f.detail
+        for f in LargeScreen().run(_apk(tmp_path, "optout"), ctx())
+    }
+    assert "stops working at API 37" in detail["Kept"] and "Ignored now" in detail["Lost"]
 
 
-def test_cli_exit_codes_and_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    good = apk(tmp_path / "good.apk", manifest("optout"))
-    old = apk(tmp_path / "old.apk", manifest("limits"))
-    assert main(["check", str(good), "--as-of", "2026-12-01"]) == 0
-    assert main(["check", str(old), "--as-of", "2026-12-01"]) == 1  # target 35 is refused
-    capsys.readouterr()
-    assert main(["check", str(good), "--json", "--as-of", "2026-12-01"]) == 0
-    data = json.loads(capsys.readouterr().out)
-    assert [f["check"] for f in data["findings"]] == ["target-api", "16kb-pages", "large-screens"]
-    assert main(["check", str(tmp_path / "missing.apk")]) == 2
+def test_games_are_exempt(tmp_path: Path, ctx: Ctx) -> None:
+    assert _levels(LargeScreen().run(_apk(tmp_path, "game"), ctx())) == [Level.NOTE]
 
 
-def test_runs_as_module(tmp_path: Path) -> None:
-    good = apk(tmp_path / "good.apk", manifest("optout"))
-    result = subprocess.run(
-        [sys.executable, "-m", "storeready", "check", str(good)],
-        capture_output=True,
-        text=True,
-        check=False,
+# --- edge-to-edge ---------------------------------------------------------------------
+
+
+def test_edge_to_edge_opt_out_in_use(tmp_path: Path, ctx: Ctx) -> None:
+    app = load(
+        [
+            aab(
+                tmp_path / "a.aab",
+                fixture("themed-manifest.pb"),
+                resources_pb=fixture("themed-resources.pb"),
+            )
+        ]
     )
-    assert result.returncode == 0, result.stderr
-    assert "com.example.optout" in result.stdout
+    findings = {f.subject: f for f in EdgeToEdge().run(app, ctx())}
+    assert set(findings) == {"style/Base", "style/Child"}
+    child = findings["style/Child"]
+    assert child.level is Level.BREAKS and "used by" in child.title  # the app's theme
+    assert findings["style/Base"].level is Level.NOTE  # only reached through Child
+
+
+def test_edge_to_edge_below_35_and_unreadable(tmp_path: Path, ctx: Ctx) -> None:
+    (old,) = EdgeToEdge().run(_apk(tmp_path, "game"), ctx())  # targets 34
+    assert old.level is Level.BREAKS and "API 35" in old.title
+    (unknown,) = EdgeToEdge().run(_apk(tmp_path, "limits"), ctx())  # no resources.arsc
+    assert unknown.level is Level.NOTE

@@ -1,0 +1,5 @@
+# Community calibration: how often each signal was right, merged from anonymous
+# `storeready learn export` files by `storeready learn merge`. Do not edit by hand.
+#
+# Empty until real outcomes are contributed. A signal is used only once at least three
+# distinct contributors back it (see storeready.learn.calibration).

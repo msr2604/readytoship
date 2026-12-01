@@ -1,44 +1,122 @@
-"""Each platform's code stays in its own package; shared code knows no platform."""
+"""The module boundaries, enforced. See docs/ARCHITECTURE.md.
+
+Each package may import only the packages listed for it. This is what keeps every part
+usable (and replaceable) on its own: a check sees its platform's model and core, never
+another check; platform-free modules never see a platform; only the CLI wires things up.
+"""
 
 from __future__ import annotations
 
 import ast
 from pathlib import Path
 
+import pytest
+
 SRC = Path(__file__).parent.parent / "src" / "storeready"
 
-# Shared modules: no platform imports. Only the command line wires platforms in.
-SHARED = ("finding.py", "report.py", "rules.py")
+# package -> storeready packages it may import ("storeready" is the root, for __version__)
+ALLOWED: dict[str, set[str]] = {
+    "core": {"core"},
+    "knowledge": set(),
+    "android.formats": {"android.formats", "android.model", "core"},
+    "android": {"android", "android.formats", "android.model", "android.checks", "core"},
+    "android.checks": {"android.checks", "android.model", "android.formats", "core"},
+    "ios.formats": {"ios.formats"},
+    "ios": {"ios", "ios.formats", "ios.model", "ios.privacy", "ios.checks", "core"},
+    "ios.checks": {"ios.checks", "ios.model", "ios.privacy", "core"},
+    "advice": {"core"},
+    "learn": {"learn", "core", "storeready"},
+    "report": {"core", "storeready"},
+    "cli": {"*"},
+    "storeready": {"storeready", "cli"},
+}
+
+
+def _package(path: Path) -> str:
+    rel = path.relative_to(SRC).with_suffix("")
+    parts = list(rel.parts)
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    if not parts or parts == ["__main__"]:
+        return "storeready"
+    if parts[0] in ("android", "ios") and len(parts) > 1 and parts[1] in ("formats", "checks"):
+        return ".".join(parts[:2])
+    return parts[0]
 
 
 def _imports(path: Path) -> set[str]:
-    names: set[str] = set()
+    """Every storeready module a file imports. `from storeready.ios import privacy` counts as
+    storeready.ios.privacy (a module), `from storeready.core import Level` as storeready.core."""
+    found: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text())):
-        if isinstance(node, ast.ImportFrom) and node.module:
-            names.add(node.module)
+        if (
+            isinstance(node, ast.ImportFrom)
+            and node.module
+            and node.module.startswith("storeready")
+        ):
+            for alias in node.names:
+                candidate = f"{node.module}.{alias.name}"
+                is_module = (
+                    SRC.joinpath(*candidate.split(".")[1:]).with_suffix(".py").exists()
+                    or SRC.joinpath(*candidate.split(".")[1:]).is_dir()
+                )
+                found.add(candidate if is_module else node.module)
         elif isinstance(node, ast.Import):
-            names.update(a.name for a in node.names)
-    return names
+            found |= {a.name for a in node.names if a.name.startswith("storeready")}
+    return found
 
 
-PLATFORMS = ("android", "ios")
+# Inside a platform, these get their own name: the formats and checks packages, and the two
+# modules checks share (the model, and iOS's privacy categories). Everything else inside a
+# platform (load, manifest) counts as the platform itself, which checks may not import.
+_OWN_NAME = {"formats", "checks", "model", "privacy"}
 
 
-def test_shared_code_imports_no_platform() -> None:
-    for name in SHARED:
-        bad = {
-            m
-            for m in _imports(SRC / name)
-            if m.startswith(("storeready.android", "storeready.ios"))
-        }
-        assert not bad, f"{name} imports {bad}"
+def _target(module: str) -> str:
+    parts = module.split(".")[1:]
+    if not parts:
+        return "storeready"
+    if parts[0] in ("android", "ios") and len(parts) > 1 and parts[1] in _OWN_NAME:
+        return ".".join(parts[:2])
+    return parts[0]
 
 
-def test_platform_code_imports_only_itself_and_shared_findings() -> None:
-    for platform in PLATFORMS:
-        for path in (SRC / platform).glob("*.py"):
+@pytest.mark.parametrize("path", sorted(SRC.rglob("*.py")), ids=lambda p: str(p.relative_to(SRC)))
+def test_imports_stay_inside_allowed_packages(path: Path) -> None:
+    package = _package(path)
+    allowed = ALLOWED[package]
+    if "*" in allowed:
+        return
+    for module in _imports(path):
+        target = _target(module)
+        assert target in allowed, f"{path.relative_to(SRC)} ({package}) imports {module}"
+
+
+def test_checks_do_not_import_each_other() -> None:
+    for platform in ("android", "ios"):
+        for path in (SRC / platform / "checks").glob("*.py"):
+            if path.stem == "__init__":
+                continue  # the registry imports them all, by design
             for module in _imports(path):
-                if module.startswith("storeready"):
-                    assert module.startswith(f"storeready.{platform}") or module == (
-                        "storeready.finding"
-                    ), f"{platform}/{path.name} imports {module}"
+                assert f"{platform}.checks." not in module, f"{path.name} imports {module}"
+
+
+def test_every_check_is_registered_once_with_a_unique_id() -> None:
+    from storeready.android import SUPPORT as ANDROID
+    from storeready.ios import SUPPORT as IOS
+
+    ids = [c.info.id for s in (ANDROID, IOS) for c in s.checks]
+    assert len(ids) == len(set(ids))
+    for support in (ANDROID, IOS):
+        modules = {
+            p.stem
+            for p in (SRC / support.platform.value / "checks").glob("*.py")
+            if p.stem != "__init__"
+        }
+        assert len(modules) == len(support.checks), "a check module is not registered"
+        for check in support.checks:
+            assert check.info.platform is support.platform
+            for rule in check.info.rules:
+                from storeready.core import RuleBook
+
+                RuleBook.load().rule(rule)  # every rule a check names exists

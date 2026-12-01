@@ -44,12 +44,25 @@ def fat(*slices: bytes) -> bytes:
     return (header + entries).ljust(offset, b"\0") + body
 
 
-def manifest(*categories: str) -> bytes:
+# A valid approved reason for each category, so manifests built here pass privacy-reasons.
+REASON = {
+    "NSPrivacyAccessedAPICategoryFileTimestamp": "C617.1",
+    "NSPrivacyAccessedAPICategorySystemBootTime": "35F9.1",
+    "NSPrivacyAccessedAPICategoryDiskSpace": "E174.1",
+    "NSPrivacyAccessedAPICategoryActiveKeyboards": "3EC4.1",
+    "NSPrivacyAccessedAPICategoryUserDefaults": "CA92.1",
+}
+
+
+def manifest(*categories: str, reasons: list[str] | None = None) -> bytes:
     return plistlib.dumps(
         {
             "NSPrivacyTracking": False,
             "NSPrivacyAccessedAPITypes": [
-                {"NSPrivacyAccessedAPIType": c, "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]}
+                {
+                    "NSPrivacyAccessedAPIType": c,
+                    "NSPrivacyAccessedAPITypeReasons": reasons or [REASON.get(c, "CA92.1")],
+                }
                 for c in categories
             ],
         }
@@ -65,6 +78,8 @@ def info(**overrides: Any) -> dict[str, Any]:
         "DTSDKName": "iphoneos26.0",
         "MinimumOSVersion": "15.0",
         "UIDeviceFamily": [1, 2],
+        "UILaunchStoryboardName": "LaunchScreen",
+        "ITSAppUsesNonExemptEncryption": False,
     }
     base.update(overrides)
     return {k: v for k, v in base.items() if v is not None}

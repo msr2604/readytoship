@@ -1,0 +1,149 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from storeready.core import (
+    SUPPRESSED,
+    CheckInfo,
+    Context,
+    Evidence,
+    Facts,
+    Finding,
+    Identity,
+    Level,
+    Platform,
+    RuleBook,
+    RuleError,
+    run,
+)
+
+RULES = """
+[demo]
+source = "https://example.com/rule"
+checked = 2026-11-01
+limit = 3
+"""
+
+
+@dataclass(frozen=True)
+class FakeApp:
+    @property
+    def identity(self) -> Identity:
+        return Identity(Platform.ANDROID, "com.example", "1.0", (Path("a.apk"),))
+
+    def facts(self) -> Facts:
+        return Facts()
+
+
+class Emits:
+    def __init__(self, check_id: str, *findings: Finding, boom: bool = False) -> None:
+        self.info = CheckInfo(check_id, Platform.ANDROID, f"{check_id} title", ("demo",))
+        self._findings = findings
+        self._boom = boom
+
+    def run(self, app: FakeApp, ctx: Context) -> list[Finding]:
+        if self._boom:
+            raise RuntimeError("kaput")
+        return list(self._findings)
+
+
+def ctx(today: date = date(2026, 11, 30)) -> Context:
+    return Context(today=today, rules=RuleBook.load(RULES))
+
+
+# --- Level and Finding ----------------------------------------------------------------
+
+
+def test_levels_are_ordered_and_parse() -> None:
+    assert Level.BLOCKER > Level.DUE > Level.BREAKS > Level.NOTE > Level.OK
+    assert Level.parse("Breaks") is Level.BREAKS
+    with pytest.raises(ValueError, match="use one of"):
+        Level.parse("fatal")
+
+
+def test_finding_id_depends_only_on_check_and_subject() -> None:
+    a = Finding("x", Level.NOTE, "lib/a.so", "one title")
+    b = Finding("x", Level.BLOCKER, "lib/a.so", "another title", detail="d")
+    assert a.id == b.id and a.id.startswith("x:")
+    assert a.id != Finding("x", Level.NOTE, "lib/b.so", "t").id
+
+
+def test_signal_names_check_and_evidence_kinds() -> None:
+    f = Finding(
+        "privacy-manifest",
+        Level.NOTE,
+        "s",
+        "t",
+        evidence=(
+            Evidence("symbol", "_stat"),
+            Evidence("selector", "x"),
+            Evidence("symbol", "_fstat"),
+        ),
+    )
+    assert f.signal == "privacy-manifest/selector+symbol"
+    assert Finding("c", Level.NOTE, "s", "t").signal == "c/none"
+
+
+# --- RuleBook -------------------------------------------------------------------------
+
+
+def test_rulebook_reads_sections_and_reports_staleness() -> None:
+    book = RuleBook.load(RULES)
+    rule = book.rule("demo")
+    assert rule["limit"] == 3 and rule.source == "https://example.com/rule"
+    assert not rule.stale(date(2026, 12, 1))
+    assert rule.stale(date(2027, 3, 1))
+    assert book.sections() == ["demo"]
+    with pytest.raises(RuleError):
+        book.rule("missing")
+    with pytest.raises(RuleError):
+        rule["missing"]
+
+
+def test_shipped_rules_all_name_a_source_and_check_date() -> None:
+    book = RuleBook.load()
+    for key in book.sections():
+        assert book.rule(key).source.startswith("https://"), key
+        assert book.rule(key).checked is not None, key
+
+
+# --- Engine ---------------------------------------------------------------------------
+
+
+def test_engine_sorts_worst_first_and_isolates_failures() -> None:
+    note = Finding("a", Level.NOTE, "s1", "note")
+    blocker = Finding("b", Level.BLOCKER, "s2", "blocker")
+    report = run(FakeApp(), [Emits("a", note), Emits("b", blocker), Emits("c", boom=True)], ctx())
+    assert [f.check for f in report.findings] == ["b", "a"]
+    assert report.worst() is Level.BLOCKER
+    assert [e.check for e in report.errors] == ["c"] and "kaput" in report.errors[0].message
+    assert [i.id for i in report.checks] == ["a", "b", "c"]
+
+
+def test_engine_applies_enrichers_in_order_and_separates_suppressed() -> None:
+    f1 = Finding("a", Level.BREAKS, "keep", "t")
+    f2 = Finding("a", Level.BREAKS, "hide", "t")
+
+    def owner(f: Finding) -> Finding:
+        return f.with_(owner="app")
+
+    def hide(f: Finding) -> Finding:
+        return f.with_(tags=(SUPPRESSED,)) if f.subject == "hide" and f.owner == "app" else f
+
+    report = run(FakeApp(), [Emits("a", f1, f2)], ctx(), [owner, hide])
+    assert [f.subject for f in report.findings] == ["keep"]
+    assert [f.subject for f in report.suppressed] == ["hide"]
+
+
+def test_engine_rejects_findings_for_another_check() -> None:
+    with pytest.raises(ValueError, match="returned a finding"):
+        run(FakeApp(), [Emits("a", Finding("b", Level.NOTE, "s", "t"))], ctx())
+
+
+def test_engine_lists_stale_rules() -> None:
+    report = run(FakeApp(), [Emits("a")], ctx(date(2027, 6, 1)))
+    assert report.stale_rules == ("demo",)

@@ -23,7 +23,7 @@ from elftools.elf.elffile import ELFFile  # type: ignore[import-untyped]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fdroid"))
 from scan import ABIS_64, ELF_PREFIX, REPO, RemoteZip  # noqa: E402
 
-from storeready.android import elf  # noqa: E402
+from storeready.android.formats import elf  # noqa: E402
 
 
 def theirs(data: bytes) -> int | None:
