@@ -188,7 +188,7 @@ def test_purpose_strings(tmp_path: Path, ctx: Ctx) -> None:
     ok = check.run(_app(tmp_path / "b", camera, NSCameraUsageDescription="Scan codes"), ctx())
     assert _levels(ok) == [Level.OK]
     blank = check.run(_app(tmp_path / "c", camera, NSCameraUsageDescription="  "), ctx())
-    assert _levels(blank) == [Level.BLOCKER]
+    assert _levels(blank) == [Level.NOTE]  # accepted on the App Store (Mlem 2.6.1)
 
 
 def test_purpose_string_selector_only_is_a_note(tmp_path: Path, ctx: Ctx) -> None:

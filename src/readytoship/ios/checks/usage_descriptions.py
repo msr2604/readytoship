@@ -212,6 +212,7 @@ class UsageDescriptions:
                 host_has_it = kind == "extension" and _has_purpose(app.info, resource.keys, devices)
                 only_localized = bool(localized.get(owner, frozenset()) & set(resource.keys))
                 legacy = bool(resource.legacy) and _has_purpose(info, resource.legacy, devices)
+                empty = any(isinstance(info.get(k), str) for k in resource.keys)
                 findings.append(
                     self._finding(
                         owner,
@@ -222,6 +223,7 @@ class UsageDescriptions:
                         host_has_it,
                         only_localized,
                         legacy,
+                        empty,
                     )
                 )
         findings += _unreadable(self.info.id, app, rule.source)
@@ -247,11 +249,19 @@ class UsageDescriptions:
         host_has_it: bool,
         only_localized: bool = False,
         legacy: bool = False,
+        empty: bool = False,
     ) -> Finding:
         key = resource.keys[0]
         plist = "Info.plist" if owner == "the app" else f"{owner}/Info.plist"
         level = Level.BLOCKER if strong else Level.NOTE
-        if only_localized:
+        if empty and not only_localized:
+            level = Level.NOTE
+            why = (
+                "The key is there but its text is empty. App Store Connect accepts this "
+                "(accepted App Store apps ship like it), but iOS shows the user no reason, and "
+                "App Review asks for a clear one."
+            )
+        elif only_localized:
             level = Level.NOTE
             why = (
                 "The key is only in a localized InfoPlist.strings, which is meant to translate "
@@ -290,7 +300,8 @@ class UsageDescriptions:
             self.info.id,
             level,
             subject=key if owner == "the app" else f"{owner}:{key}",
-            title=f"Code uses {resource.label} ({shown}) but {plist} has no {key}.",
+            title=f"Code uses {resource.label} ({shown}) but {plist} has "
+            + (f"an empty {key}." if empty and not only_localized else f"no {key}."),
             detail=why,
             evidence=evidence,
             fix=f"Add {key} to {plist} with a sentence saying why the app needs "

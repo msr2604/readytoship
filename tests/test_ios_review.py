@@ -185,3 +185,13 @@ def test_liquid_glass_names_the_nested_plist(tmp_path: Path, ctx: Ctx) -> None:
     assert f.level is Level.BREAKS
     assert [e.location for e in f.evidence] == ["AppClips/C.app/Info.plist"]
     assert "AppClips/C.app/Info.plist" in f.title
+
+
+def test_empty_purpose_string_is_a_note(tmp_path: Path, ctx: Ctx) -> None:
+    """Build study of 2026-12-01: Mlem 2.6.1 (App Store, 2026-10-19) sets
+    NSPhotoLibraryAddUsageDescription to an empty string through INFOPLIST_KEY_..."""
+    saves = {"Example": macho(["_OBJC_CLASS_$_PHPhotoLibrary"])}
+    found = UsageDescriptions().run(
+        _app(tmp_path, saves, NSPhotoLibraryAddUsageDescription=""), ctx()
+    )
+    assert [(f.level, "empty" in f.title) for f in found] == [(Level.NOTE, True)]

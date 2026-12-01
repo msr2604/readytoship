@@ -72,6 +72,12 @@ A separate run built 58 open-source App Store apps from source and checked them.
 version 2026.08 was released on 2026-11-12, so App Store Connect accepts a key that exists only
 in localized strings. readytoship now reports that case as a note.
 
+The same run flagged Mlem (mlemgroup/mlem) for the same key. Its project sets
+`INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = ""` in both configurations, also at the
+`release-2.6.1` tag, so the built Info.plist has the key with an empty value; App Store version
+2.6.1 was released on 2026-10-19. App Store Connect therefore accepts an empty purpose string
+too, and readytoship reports it as a note (after 0.5.1).
+
 ## Limits
 
 - 23 apps, all open source. They are not a sample of the App Store.
