@@ -11,4 +11,4 @@ type_cmd() { printf '\033[1;32m$\033[0m '; for ((i=0;i<${#1};i++)); do printf '%
 sleep 0.5
 type_cmd "readytoship check element.apk"
 readytoship check element.apk
-sleep 3
+sleep 12  # the finished report stays on screen; keep the final pause when re-rendering
