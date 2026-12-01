@@ -1,0 +1,12 @@
+{
+  "name": "readytoship",
+  "description": "readytoship: check mobile builds against Google Play and App Store rules",
+  "owner": { "name": "msr2604", "url": "https://github.com/msr2604" },
+  "plugins": [
+    {
+      "name": "readytoship",
+      "source": "./",
+      "description": "Skill that runs readytoship on a built .aab, .apk, .ipa or .app and acts on the findings"
+    }
+  ]
+}

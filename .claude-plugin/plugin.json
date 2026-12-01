@@ -1,0 +1,9 @@
+{
+  "name": "readytoship",
+  "description": "Check a built Android or iOS app against current Google Play and App Store rules before you submit it, with the readytoship CLI.",
+  "author": { "name": "msr2604", "url": "https://github.com/msr2604" },
+  "homepage": "https://github.com/msr2604/readytoship/blob/main/docs/agents.md",
+  "repository": "https://github.com/msr2604/readytoship",
+  "license": "Apache-2.0",
+  "keywords": ["android", "ios", "google-play", "app-store", "mobile", "release"]
+}

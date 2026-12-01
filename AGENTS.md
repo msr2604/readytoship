@@ -1,0 +1,45 @@
+# AGENTS.md
+
+Instructions for coding agents working on this repository. To use readytoship from an agent
+instead, see [docs/agents.md](docs/agents.md) and the skill in `skills/readytoship/`.
+
+## Setup
+
+Python 3.12 or newer; no runtime dependencies.
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+```
+
+## Before you finish a change
+
+All four must pass (CI runs them on Linux, macOS and Windows):
+
+```bash
+.venv/bin/pytest
+.venv/bin/ruff check src tests studies scripts
+.venv/bin/ruff format --check src tests studies scripts
+.venv/bin/mypy src tests scripts
+```
+
+## Rules of the codebase
+
+- Module boundaries are in [docs/architecture.md](docs/architecture.md) and enforced by
+  `tests/test_architecture.py`: checks read only the platform model and `Context`, never
+  import each other or the loader, and never `print`, `open` or `input`. `cli` is the only
+  module that wires the others. Use absolute imports.
+- Rules are data in `src/readytoship/knowledge/rules.toml`, each with an official `source`
+  and a `checked` date. Known fixes are in `fixes.toml`. No rule without a primary source
+  from Google, Apple or the SDK's maintainers.
+- Pages in `docs/checks/`, `docs/deadlines.md` and the deadlines table in `README.md` are
+  generated. After changing a check or the rule data, run `.venv/bin/python scripts/gen_docs.py`;
+  `tests/test_docs.py` fails if they are stale or a docs link is broken.
+- When you add a link to the rule data, run `python scripts/watch_rules.py` once to save a copy
+  of the page (this one uses the network).
+- Test new checks with synthetic apps from `tests/helpers.py` (Android) and
+  `tests/ios_helpers.py` (iOS).
+- Add a line to the `Unreleased` section of `CHANGELOG.md` for anything users will notice.
+- readytoship itself never connects to the network; keep it that way.
+
+More detail: [CONTRIBUTING.md](CONTRIBUTING.md).
