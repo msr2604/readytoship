@@ -6,6 +6,16 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.4.1 - 2026-12-01
+
+### Changed
+
+- The GitHub Action is listed on the GitHub Marketplace as "readytoship check" (the name
+  "readytoship" belongs to another GitHub account). Use it as before:
+  `uses: msr2604/readytoship@v0.4.1`.
+- The README leads with both stores and the frameworks readytoship recognises, and lists the
+  next store changes, generated from the rule data.
+
 ## 0.4.0 - 2026-12-01
 
 ### Changed

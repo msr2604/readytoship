@@ -1,4 +1,4 @@
-name: readytoship
+name: readytoship check
 description: Check an Android or iOS build against current Google Play and App Store rules
 author: msr2604
 branding:

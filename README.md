@@ -78,7 +78,7 @@ readytoship explain 16kb-pages
 In CI, the exit code is `1` when there is a blocker. On GitHub:
 
 ```yaml
-- uses: msr2604/readytoship@v0.4.0
+- uses: msr2604/readytoship@v0.4.1
   with:
     app: app-release.aab
 ```
