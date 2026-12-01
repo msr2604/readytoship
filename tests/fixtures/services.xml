@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Targets 35. Foreground services with and without their type permissions, and permissions
+     that Google Play restricts. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.services">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <application android:label="Services">
+        <service android:name=".Player" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".Sync" android:foregroundServiceType="dataSync|location" />
+        <service android:name=".Special" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="explained" />
+        </service>
+        <service android:name=".Plain" />
+        <service android:name=".Reader" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" />
+        <service android:name=".All" android:foregroundServiceType="dataSync|mediaPlayback|phoneCall|location|connectedDevice|mediaProjection|camera|microphone|health|remoteMessaging|systemExempted|shortService|mediaProcessing|specialUse" />
+    </application>
+</manifest>

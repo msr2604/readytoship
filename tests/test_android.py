@@ -2,13 +2,22 @@ from __future__ import annotations
 
 import zipfile
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
 import pytest
 
 from helpers import PAGE, Lib, aab, apk, bundle_config, elf, fixture, manifest
-from storeready.android.checks import EdgeToEdge, LargeScreen, PageSize, TargetApi
+from storeready.android.checks import (
+    EdgeToEdge,
+    ForegroundServices,
+    LargeScreen,
+    PageSize,
+    PlayPermissions,
+    TargetApi,
+)
+from storeready.android.checks.foreground_services import type_permission
 from storeready.android.checks.large_screen import OPT_OUT
 from storeready.android.formats import arsc, axml, bundle, protobuf
 from storeready.android.formats import elf as elf_mod
@@ -306,3 +315,99 @@ def test_edge_to_edge_below_35_and_unreadable(tmp_path: Path, ctx: Ctx) -> None:
     assert old.level is Level.BREAKS and "API 35" in old.title
     (unknown,) = EdgeToEdge().run(_apk(tmp_path, "limits"), ctx())  # no resources.arsc
     assert unknown.level is Level.NOTE
+
+
+# --- foreground-services ---------------------------------------------------------------
+
+
+def test_foreground_service_type_names_their_permissions() -> None:
+    assert type_permission("dataSync") == "android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+    assert type_permission("mediaPlayback").endswith("FOREGROUND_SERVICE_MEDIA_PLAYBACK")
+    assert type_permission("camera").endswith("FOREGROUND_SERVICE_CAMERA")
+
+
+def test_reads_foreground_service_types_as_aapt2_writes_them() -> None:
+    m = from_tree(axml.parse(manifest("services")))
+    types = {s.name.rsplit(".", 1)[1]: s.foreground_types for s in m.services}
+    assert types["Sync"] == ("dataSync", "location") and types["Plain"] is None
+    assert len(types["All"] or ()) == 14
+    assert m.requests("android.permission.QUERY_ALL_PACKAGES")
+    assert not m.requests("android.permission.READ_EXTERNAL_STORAGE")  # maxSdkVersion 32
+
+
+def test_missing_type_permissions_break(tmp_path: Path, ctx: Ctx) -> None:
+    findings = ForegroundServices().run(_apk(tmp_path, "services"), ctx())
+    sync = {f.subject.split(":", 1)[1]: f.level for f in findings if ".Sync:" in f.subject}
+    assert sync == {
+        "FOREGROUND_SERVICE_DATA_SYNC": Level.BREAKS,
+        "FOREGROUND_SERVICE_LOCATION": Level.BREAKS,
+        "location:prerequisite": Level.BREAKS,
+        "timeout": Level.NOTE,  # dataSync, target 35
+    }
+    # The player and the special-use service have everything they need.
+    assert not [f for f in findings if ".Player:" in f.subject or ".Special:" in f.subject]
+    # Prerequisites that can be met outside the manifest are only notes.
+    every = {f.subject.split(":", 1)[1]: f.level for f in findings if ".All:" in f.subject}
+    # .All also has types with everything they need (mediaPlayback, shortService...), so the
+    # app can start it with those alone: the gaps in its other types are notes.
+    assert every["camera:prerequisite"] is Level.NOTE
+    assert "FOREGROUND_SERVICE_SHORT_SERVICE" not in every  # shortService needs no permission
+    assert "play-declaration" in {f.subject for f in findings}
+
+
+def test_apps_without_foreground_service_types_pass(tmp_path: Path, ctx: Ctx) -> None:
+    assert _levels(ForegroundServices().run(_apk(tmp_path, "limits"), ctx())) == [Level.OK]
+
+
+# --- play-permissions ------------------------------------------------------------------
+
+
+def test_lists_permissions_google_play_restricts(tmp_path: Path, ctx: Ctx) -> None:
+    findings = PlayPermissions().run(_apk(tmp_path, "services"), ctx())
+    assert {f.subject for f in findings} == {
+        "exact-alarm",
+        "all-packages",
+        "photos-videos",
+        "accessibility",
+    }
+    assert set(_levels(findings)) == {Level.NOTE}
+    assert _levels(PlayPermissions().run(_apk(tmp_path, "limits"), ctx())) == [Level.OK]
+
+
+def test_every_restricted_permission_rule_cites_a_source(ctx: Ctx) -> None:
+    for entry in ctx().rule("android.play_permissions")["restricted"]:
+        assert entry["source"].startswith("https://") and entry["need"] and entry["fix"]
+        assert ("permissions" in entry) != ("bound_by" in entry), entry["id"]
+
+
+def test_library_services_are_notes_and_jobs_are_skipped(tmp_path: Path, ctx: Ctx) -> None:
+    """F-Droid calibration: plugins (geolocator, expo-location) declare typed services the app
+    may never start in the foreground; job services are never started that way."""
+    app = _apk(tmp_path, "services")
+    sync = next(s for s in app.manifest.services if s.name.endswith(".Sync"))
+    library = replace(sync, name="com.baseflow.geolocator.GeolocatorLocationService")
+    job = replace(
+        sync, name="com.example.services.Job", permission="android.permission.BIND_JOB_SERVICE"
+    )
+    manifest_ = replace(app.manifest, services=(library, job))
+    findings = ForegroundServices().run(replace(app, manifest=manifest_), ctx())
+    missing = [
+        f
+        for f in findings
+        if "GeolocatorLocationService:" in f.subject and "FOREGROUND" in f.subject
+    ]
+    assert missing and {f.level for f in missing} == {Level.NOTE}
+    assert not [f for f in findings if ".Job:" in f.subject]
+
+
+def test_a_usable_type_makes_gaps_in_other_types_notes(tmp_path: Path, ctx: Ctx) -> None:
+    """F-Droid calibration: Knit's mesh service declares connectedDevice|location and starts
+    with connectedDevice alone on API 34+, so the missing location permission isn't a crash."""
+    app = _apk(tmp_path, "services")
+    player = next(s for s in app.manifest.services if s.name.endswith(".Player"))
+    both = replace(player, foreground_types=("mediaPlayback", "location"))
+    findings = ForegroundServices().run(
+        replace(app, manifest=replace(app.manifest, services=(both,))), ctx()
+    )
+    location = [f for f in findings if ".Player:" in f.subject and "LOCATION" in f.subject]
+    assert location and {f.level for f in location} == {Level.NOTE}

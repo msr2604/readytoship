@@ -5,8 +5,9 @@ in GitHub code scanning.
 
 ## GitHub Actions
 
-This workflow builds an Android App Bundle, checks it, and uploads the findings to GitHub
-code scanning. The upload runs even when the check fails, so the findings are visible.
+This workflow builds an Android App Bundle, checks it with the
+[storeready action](https://github.com/msr2604/storeready-action), and uploads the findings to
+GitHub code scanning. The upload runs even when the check fails, so the findings are visible.
 
 ```yaml
 name: storeready
@@ -31,15 +32,10 @@ jobs:
           java-version: "21"
       - name: Build
         run: ./gradlew bundleRelease
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - name: Install storeready
-        run: pipx install storeready
       - name: Check
-        run: >
-          storeready check app/build/outputs/bundle/release/app-release.aab
-          --format sarif > storeready.sarif
+        uses: msr2604/storeready-action@v1
+        with:
+          app: app/build/outputs/bundle/release/app-release.aab
       - name: Upload findings
         if: always()
         uses: github/codeql-action/upload-sarif@v3
@@ -50,6 +46,17 @@ jobs:
 
 Code scanning is free for public repositories. Private repositories need GitHub Code Security;
 without it, drop the upload step and keep the SARIF file as a build artifact.
+
+The action installs storeready, prints the report in the step's log, writes
+`storeready.sarif`, and fails the step on blockers. Its inputs set `fail-on`, the SARIF path,
+extra options such as `--baseline`, and the storeready version; see its
+[README](https://github.com/msr2604/storeready-action#inputs). Without the action, install and
+run storeready yourself:
+
+```yaml
+      - run: pipx install storeready
+      - run: storeready check app-release.aab --format sarif > storeready.sarif
+```
 
 Pin actions to a commit SHA in production workflows; tags are shown here for readability.
 

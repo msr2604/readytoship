@@ -21,7 +21,7 @@ storeready check app.aab --format json > storeready.json
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/msr2604/storeready/main/docs/schemas/report-v1.schema.json",
-  "tool": { "name": "storeready", "version": "0.2.0" },
+  "tool": { "name": "storeready", "version": "0.3.0" },
   "app": {
     "platform": "android",
     "id": "org.openfoodfacts.scanner",

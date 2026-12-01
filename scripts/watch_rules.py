@@ -59,6 +59,10 @@ def _links(table: Mapping[str, Any], prefix: str = "") -> Iterator[tuple[str, st
     for key, value in table.items():
         if isinstance(value, Mapping):
             yield from _links(value, f"{prefix}{key}.")
+        elif isinstance(value, list):  # arrays of tables, such as play_permissions.restricted
+            for item in value:
+                if isinstance(item, Mapping):
+                    yield from _links(item, f"{prefix}{key}.")
         elif isinstance(value, str) and value.startswith("https://"):
             yield prefix.rstrip("."), value
 

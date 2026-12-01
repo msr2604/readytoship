@@ -11,6 +11,8 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`16kb-pages`](16kb-pages.md) | Android | Native code supports 16 KB memory pages | 0.1.0 |
 | [`large-screens`](large-screens.md) | Android | Screens work when large screens ignore orientation and size limits | 0.1.0 |
 | [`edge-to-edge`](edge-to-edge.md) | Android | Screens handle being drawn edge to edge | 0.2.0 |
+| [`foreground-services`](foreground-services.md) | Android | Foreground services have the permissions their types need | 0.3.0 |
+| [`play-permissions`](play-permissions.md) | Android | Permissions Google Play restricts are accounted for | 0.3.0 |
 | [`xcode-sdk`](xcode-sdk.md) | iOS | Built with the Xcode, SDK and minimum iOS that uploads need | 0.1.0 |
 | [`upload-settings`](upload-settings.md) | iOS | Info.plist has the keys App Store Connect asks about | 0.2.0 |
 | [`usage-descriptions`](usage-descriptions.md) | iOS | Protected resources the code uses have purpose strings | 0.2.0 |
@@ -28,6 +30,8 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`16kb-pages`](16kb-pages.md) | Native libraries, BundleConfig.pb |
 | [`large-screens`](large-screens.md) | Manifest |
 | [`edge-to-edge`](edge-to-edge.md) | Manifest, Resources |
+| [`foreground-services`](foreground-services.md) | Manifest |
+| [`play-permissions`](play-permissions.md) | Manifest |
 | [`xcode-sdk`](xcode-sdk.md) | Info.plist |
 | [`upload-settings`](upload-settings.md) | Info.plist |
 | [`usage-descriptions`](usage-descriptions.md) | Binaries, Info.plist |

@@ -37,13 +37,13 @@ is built with the iOS 27 SDK:
 ```mermaid
 flowchart LR
     build["Your build<br/>.apk, .aab, .ipa, .app"] --> read["Read manifest, binaries,<br/>resources, Info.plist"]
-    read --> checks["12 checks"]
+    read --> checks["14 checks"]
     rules[("Store rules<br/>with sources and dates")] --> checks
     checks --> report["Findings with fixes:<br/>text, JSON or SARIF"]
 ```
 
 The [checks](docs/checks/index.md) cover target API levels, 16 KB memory pages, large screens,
-edge-to-edge, Xcode and SDK versions, privacy manifests, purpose strings, required SDK manifests
+edge-to-edge, foreground service types, permissions Google Play restricts, Xcode and SDK versions, privacy manifests, purpose strings, required SDK manifests
 and the design and multitasking changes in iOS 26 and 27. Each rule records its source and the
 date it was last checked; the [deadlines](docs/deadlines.md) page lists them by date.
 
@@ -70,12 +70,14 @@ through a full report.
 
 ## Continuous integration
 
-storeready exits with `1` when a finding is a blocker, so the CI job fails. Upload the SARIF
-report to see findings in GitHub code scanning:
+storeready exits with `1` when a finding is a blocker, so the CI job fails. On GitHub, the
+[storeready action](https://github.com/msr2604/storeready-action) runs it in one step and
+writes a SARIF report for code scanning:
 
 ```yaml
-- name: Check
-  run: storeready check app-release.aab --format sarif > storeready.sarif
+- uses: msr2604/storeready-action@v1
+  with:
+    app: app-release.aab
 - name: Upload findings
   if: always()
   uses: github/codeql-action/upload-sarif@v3

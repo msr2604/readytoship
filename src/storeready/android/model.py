@@ -40,6 +40,22 @@ class FormFactor(StrEnum):
 
 
 @dataclass(frozen=True)
+class Permission:
+    name: str
+    max_sdk: int | None = None  # android:maxSdkVersion: only requested up to this level
+
+
+@dataclass(frozen=True)
+class Service:
+    name: str
+    # android:foregroundServiceType, as type names ("dataSync", "camera"...); None when the
+    # attribute is missing, () when it is "none".
+    foreground_types: tuple[str, ...] | None
+    special_use_subtype: bool = False  # has a PROPERTY_SPECIAL_USE_FGS_SUBTYPE property
+    permission: str | None = None  # android:permission: what a caller must hold to bind it
+
+
+@dataclass(frozen=True)
 class Activity:
     name: str
     is_launcher: bool
@@ -78,6 +94,17 @@ class Manifest:
     app_opts_out_of_resize: bool
     app_theme: int | None
     activities: tuple[Activity, ...]
+    permissions: tuple[Permission, ...] = ()
+    services: tuple[Service, ...] = ()
+
+    def requests(self, permission: str) -> bool:
+        """The app requests this permission on current Android versions (not capped by
+        maxSdkVersion below the app's target)."""
+        return any(
+            p.name == permission
+            and (p.max_sdk is None or self.target_sdk is None or p.max_sdk >= self.target_sdk)
+            for p in self.permissions
+        )
 
 
 @dataclass(frozen=True)

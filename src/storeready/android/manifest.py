@@ -4,7 +4,15 @@ into the model's Manifest."""
 from __future__ import annotations
 
 from storeready.android.formats import axml
-from storeready.android.model import REFERENCE, RESIZE_OPT_OUT, Activity, FormFactor, Manifest
+from storeready.android.model import (
+    REFERENCE,
+    RESIZE_OPT_OUT,
+    Activity,
+    FormFactor,
+    Manifest,
+    Permission,
+    Service,
+)
 
 # android:screenOrientation enum values (from the platform's attrs).
 ORIENTATIONS = {
@@ -25,6 +33,25 @@ ORIENTATIONS = {
     13: "fullUser",
     14: "locked",
 }
+
+# android:foregroundServiceType flag values, as aapt2 from build-tools 36 lists them.
+FOREGROUND_SERVICE_TYPES = {
+    0x1: "dataSync",
+    0x2: "mediaPlayback",
+    0x4: "phoneCall",
+    0x8: "location",
+    0x10: "connectedDevice",
+    0x20: "mediaProjection",
+    0x40: "camera",
+    0x80: "microphone",
+    0x100: "health",
+    0x200: "remoteMessaging",
+    0x400: "systemExempted",
+    0x800: "shortService",
+    0x2000: "mediaProcessing",
+    0x40000000: "specialUse",
+}
+SPECIAL_USE_SUBTYPE = "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
 
 # <uses-feature> names Google Play uses to tell form factors apart.
 FORM_FACTOR_FEATURES = {
@@ -71,6 +98,30 @@ def from_tree(root: axml.Element) -> Manifest:
         app_opts_out_of_resize=bool(app and _has_opt_out(app)),
         app_theme=app_theme,
         activities=activities,
+        permissions=tuple(
+            Permission(_str(el, "name") or "?", _int(el, "maxSdkVersion"))
+            for tag in ("uses-permission", "uses-permission-sdk-23")
+            for el in root.find_all(tag)
+        ),
+        services=tuple(_service(el, package) for el in (app.find_all("service") if app else [])),
+    )
+
+
+def _service(el: axml.Element, package: str) -> Service:
+    value = el.attrs.get("foregroundServiceType")
+    flags = value.as_int() if value is not None else None
+    types = (
+        None
+        if flags is None
+        else tuple(name for bit, name in FOREGROUND_SERVICE_TYPES.items() if flags & bit)
+    )
+    return Service(
+        name=_full(_str(el, "name") or "?", package),
+        foreground_types=types,
+        special_use_subtype=any(
+            _str(p, "name") == SPECIAL_USE_SUBTYPE for p in el.find_all("property")
+        ),
+        permission=_str(el, "permission"),
     )
 
 

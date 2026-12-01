@@ -13,11 +13,11 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from storeready.android import manifest as manifest_mod
 from storeready.android.formats import arsc, axml, bundle, elf
-from storeready.android.model import Activity, AndroidApp, Manifest, NativeLib
+from storeready.android.model import AndroidApp, Manifest, NativeLib
 from storeready.core import LoadError, freeze
 
 _LOCAL_HEADER = 30
@@ -46,7 +46,7 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
         raise LoadError("no APK given")
     base: Manifest | None = None
     libs: list[NativeLib] = []
-    feature_activities: list[Activity] = []
+    features: list[Manifest] = []
     opt_outs: Mapping[int, str] | None = None
     for path in paths:
         with _open_zip(path) as zf, path.open("rb") as raw:
@@ -58,11 +58,11 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
                     raise LoadError("more than one base APK given; pass one base and its splits")
                 base = manifest
                 opt_outs = _edge_to_edge(zf, _ARSC)
-            else:  # a feature split declares its own activities
-                feature_activities.extend(manifest.activities)
+            else:  # a feature split declares its own activities, services and permissions
+                features.append(manifest)
     if base is None:
         raise LoadError("only split APKs given; pass the base APK too")
-    base = _with_activities(base, feature_activities)
+    base = _with_features(base, features)
     return AndroidApp(tuple(paths), base, tuple(libs), edge_to_edge_opt_outs=opt_outs)
 
 
@@ -79,7 +79,7 @@ def load_bundle(path: Path) -> AndroidApp:
             and name.count("/") == 2
             and not name.startswith("base/")
         ]
-        manifest = _with_activities(manifest, [a for m in features for a in m.activities])
+        manifest = _with_features(manifest, features)
         # Native code can sit in any module: base/lib/... and <feature>/lib/<abi>/x.so.
         # Base libraries get the same path as in an APK, so a library keeps its finding id.
         libs = [
@@ -108,12 +108,31 @@ def load_bundle(path: Path) -> AndroidApp:
     )
 
 
-def _with_activities(base: Manifest, extra: Sequence[Activity]) -> Manifest:
-    """The base manifest plus activities from feature modules, each name once."""
-    merged = {a.name: a for a in reversed(extra)} | {a.name: a for a in base.activities}
-    if len(merged) == len(base.activities):
+def _with_features(base: Manifest, features: Sequence[Manifest]) -> Manifest:
+    """The base manifest plus the activities, services and permissions that feature modules
+    declare, each once; the installed app gets all of them."""
+    if not features:
         return base
-    return replace(base, activities=tuple(merged.values()))
+
+    def merged(items: Sequence[Any], key: Callable[[Any], object]) -> tuple[Any, ...]:
+        first: dict[object, Any] = {}  # the base's declaration wins
+        for item in items:
+            first.setdefault(key(item), item)
+        return tuple(first.values())
+
+    def by_name(x: Any) -> object:
+        return x.name
+
+    return replace(
+        base,
+        activities=merged(
+            [*base.activities, *(a for m in features for a in m.activities)], by_name
+        ),
+        services=merged([*base.services, *(s for m in features for s in m.services)], by_name),
+        permissions=merged(
+            [*base.permissions, *(p for m in features for p in m.permissions)], lambda p: p
+        ),
+    )
 
 
 def _manifest(path: Path, parse: Callable[[], axml.Element]) -> Manifest:

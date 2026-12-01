@@ -7,8 +7,8 @@ authors:
     given-names: Mayuresh
     orcid: "https://orcid.org/0009-0009-4209-4029"
     website: "https://github.com/msr2604"
-version: 0.2.0
-date-released: 2026-11-30
+version: 0.3.0
+date-released: 2026-12-01
 license: Apache-2.0
 repository-code: "https://github.com/msr2604/storeready"
 abstract: >-

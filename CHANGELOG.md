@@ -6,6 +6,23 @@ All notable changes to storeready are listed here. The format follows
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-01
+
+### Added
+
+- `foreground-services`: services whose foreground service type is missing its permission, or
+  the permission it depends on, which makes `startForeground()` throw on API 34+; the 6-hour
+  limit on `dataSync` and `mediaProcessing` services; the Play Console declaration.
+- `play-permissions`: permissions Google Play restricts or allows only with a Play Console
+  declaration, such as `QUERY_ALL_PACKAGES`, `USE_EXACT_ALARM`, photo and video access, All
+  files access, background location, SMS and Call Log.
+- Activities, services and permissions declared in feature modules are included.
+- A GitHub Action, [`msr2604/storeready-action`](https://github.com/msr2604/storeready-action).
+
+### Changed
+
+- The text report lists findings that share an explanation together and explains them once.
+
 ## 0.2.0 - 2026-11-30
 
 First public release, published on PyPI (`pipx install storeready`).
