@@ -1,5 +1,33 @@
 # FAQ
 
+## Why check a build before uploading?
+
+Both stores add required changes every year: a new target API level, 16 KB memory pages,
+privacy manifests, purpose strings, a new SDK minimum. A build can break one of them, often
+through an SDK, and nobody notices until the upload is refused or App Store Connect sends an
+email. Apple's [2025 App Store Transparency Report](https://www.apple.com/legal/app-store/transparency/2025/)
+counts 2,093,244 rejected submissions.
+
+## How does it compare with other tools?
+
+Android lint and Xcode check your source while you build, one platform each. Play Console and
+App Store Connect check after you upload. readytoship checks the finished build for both
+stores before you upload, including code that SDKs add, and it also reports rules that haven't
+started yet. Source-code scanners look for patterns in your code; readytoship reads the
+compiled manifest, binaries and `Info.plist`, which is what the store sees. Each check's page
+lists what it can't see ([limitations](checks/index.md)).
+
+## How far can I trust the findings?
+
+[studies/validation](../studies/validation/README.md) compares readytoship's results with
+pyelftools, `aapt2`, `zipalign` and `nm`, with 17 App Store Connect issue emails quoted in
+public GitHub issues (many are ITMS-91053 notices, not rejections), and with apps the App Store
+accepted. Where a rule turned out stricter than the stores, it became a note; the latest
+example is the [App Store cross-check](../studies/appstore-crosscheck/README.md) behind 0.5.2.
+Of 3,264 F-Droid apps updated in the year to 2026-11-30, 791 (24.2%) target an API level below
+36, which Google Play has refused for updates since 2026-11-01
+([study](../studies/fdroid/RESULTS-2026-11-30.md); many F-Droid apps aren't on Play).
+
 ## Does readytoship upload my app or collect data?
 
 No. It works offline and never runs the app; see [Files and network](usage.md#files-and-network).

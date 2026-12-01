@@ -118,6 +118,37 @@ readytoship check app-release.aab --baseline readytoship-baseline.json
 
 A baseline belongs to one app; readytoship refuses it for another.
 
+## More real reports
+
+Public builds of open-source apps, checked on 2026-11-30; store builds can differ.
+
+**iOS:** Mattermost 2.46.2 (React Native), from its GitHub releases. It sets
+`UIDesignRequiresCompatibility`, which Apple ignores once the app is built with the iOS 27 SDK.
+
+![readytoship report for Mattermost 2.46.2](images/mattermost.svg)
+
+**Android:** Element 1.6.62 from F-Droid. It targets API 35, below the API 36 Google Play has
+required since 2026-08-31. React Native is listed because the Jitsi Meet SDK inside the app is
+built with it. Element's Play build may differ.
+
+![readytoship report for Element 1.6.62](images/element.svg)
+
+<details>
+<summary>Open Food Facts 4.24.0 (Android, Flutter, from F-Droid): the launcher screen is locked to portrait</summary>
+
+![readytoship report for Open Food Facts 4.24.0](images/openfoodfacts.svg)
+
+</details>
+
+<details>
+<summary>DuckDuckGo 5.303.0 (Android, native, from F-Droid): 23 screens locked to portrait</summary>
+
+They rely on an opt-out property that stops working when the app targets API 37.
+
+![readytoship report for DuckDuckGo 5.303.0, trimmed](images/duckduckgo.svg)
+
+</details>
+
 ## Next steps
 
 - [Continuous integration](ci.md): run readytoship on every build and show findings in GitHub.

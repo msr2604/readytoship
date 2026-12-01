@@ -4,6 +4,13 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
+## Unreleased
+
+### Changed
+
+- A shorter README with a diagram; longer material moved to the getting-started guide and the
+  FAQ. CI tests macOS on one Python version (Linux and Windows still cover 3.12 to 3.14).
+
 ## 0.5.2 - 2026-12-01
 
 ### Fixed
