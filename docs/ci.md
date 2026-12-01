@@ -5,9 +5,8 @@ in GitHub code scanning.
 
 ## GitHub Actions
 
-This workflow builds an Android App Bundle, checks it with the
-[storeready action](https://github.com/msr2604/storeready-action), and uploads the findings to
-GitHub code scanning. The upload runs even when the check fails, so the findings are visible.
+This workflow builds an Android App Bundle, checks it with storeready's GitHub Action, and
+uploads the findings to GitHub code scanning. The upload runs even when the check fails, so the findings are visible.
 
 ```yaml
 name: storeready
@@ -33,7 +32,7 @@ jobs:
       - name: Build
         run: ./gradlew bundleRelease
       - name: Check
-        uses: msr2604/storeready-action@v1
+        uses: msr2604/storeready@v0.3.2
         with:
           app: app/build/outputs/bundle/release/app-release.aab
       - name: Upload findings
@@ -47,11 +46,29 @@ jobs:
 Code scanning is free for public repositories. Private repositories need GitHub Code Security;
 without it, drop the upload step and keep the SARIF file as a build artifact.
 
-The action installs storeready, prints the report in the step's log, writes
-`storeready.sarif`, and fails the step on blockers. Its inputs set `fail-on`, the SARIF path,
-extra options such as `--baseline`, and the storeready version; see its
-[README](https://github.com/msr2604/storeready-action#inputs). Without the action, install and
-run storeready yourself:
+### The action
+
+`msr2604/storeready@v0.3.2` installs storeready 0.3.2 (the action and the tool share their
+version) in its own environment, so the job's Python is not changed. It prints the report in
+the step's log, writes a SARIF file, and fails the step on blockers.
+
+| Input | Default | Meaning |
+|---|---|---|
+| `app` | (required) | The build: an `.aab`, an `.apk` with its split APKs (space-separated), an `.ipa` or a `.app` folder. Patterns such as `build/*.apk` are expanded; paths can't contain spaces. |
+| `fail-on` | `blocker` | Fail when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
+| `sarif` | `storeready.sarif` | Where to write the SARIF report. Empty to skip. |
+| `args` | | More options, such as `--only target-api,16kb-pages` or `--baseline storeready-baseline.json`. |
+| `version` | the action's version | The storeready version to install, if different. |
+
+| Output | Meaning |
+|---|---|
+| `sarif` | Path of the SARIF report, if one was written. |
+| `exit-code` | storeready's [exit code](usage.md#exit-codes): `0` to `4`. |
+
+The SARIF file is written only when the check ran (exit code `0` or `1`), which is why the
+upload step above checks that the file exists.
+
+Without the action, install and run storeready yourself:
 
 ```yaml
       - run: pipx install storeready

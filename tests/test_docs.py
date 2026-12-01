@@ -73,3 +73,16 @@ def _conforms(value: Any, node: dict[str, Any], schema: dict[str, Any]) -> None:
             _conforms(item, node["items"], schema)
     elif "enum" in node:
         assert value in node["enum"]
+
+
+def test_docs_use_the_current_action_version() -> None:
+    """The action installs the storeready version it is referenced at, so examples must name a
+    release that has the action: the current one."""
+    import re
+
+    from storeready import __version__
+
+    pages = [ROOT / "README.md", *(ROOT / "docs").glob("*.md")]
+    for page in [*pages, ROOT / ".github" / "workflows" / "action-test.yml"]:
+        for ref in re.findall(r"msr2604/storeready@v([0-9.]+)", page.read_text(encoding="utf-8")):
+            assert ref == __version__, f"{page.name} uses the action at v{ref}"

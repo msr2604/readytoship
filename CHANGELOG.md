@@ -6,6 +6,14 @@ All notable changes to storeready are listed here. The format follows
 
 ## Unreleased
 
+## 0.3.2 - 2026-12-01
+
+### Changed
+
+- The GitHub Action moved into this repository: use `msr2604/storeready@v0.3.2` (or a later
+  release) instead of `msr2604/storeready-action@v1`. The action installs the storeready
+  version it is referenced at.
+
 ## 0.3.1 - 2026-12-01
 
 ### Fixed
@@ -51,7 +59,7 @@ All notable changes to storeready are listed here. The format follows
   declaration, such as `QUERY_ALL_PACKAGES`, `USE_EXACT_ALARM`, photo and video access, All
   files access, background location, SMS and Call Log.
 - Activities, services and permissions declared in feature modules are included.
-- A GitHub Action, [`msr2604/storeready-action`](https://github.com/msr2604/storeready-action).
+- A GitHub Action (since 0.3.2 in this repository, as `msr2604/storeready`).
 
 ### Changed
 

@@ -75,12 +75,11 @@ through a full report.
 
 ## Continuous integration
 
-storeready exits with `1` when a finding is a blocker, so the CI job fails. On GitHub, the
-[storeready action](https://github.com/msr2604/storeready-action) runs it in one step and
-writes a SARIF report for code scanning:
+storeready exits with `1` when a finding is a blocker, so the CI job fails. On GitHub, its
+action runs it in one step and writes a SARIF report for code scanning:
 
 ```yaml
-- uses: msr2604/storeready-action@v1
+- uses: msr2604/storeready@v0.3.2
   with:
     app: app-release.aab
 - name: Upload findings

@@ -1,0 +1,90 @@
+name: storeready
+description: Check an Android or iOS build against current Google Play and App Store rules
+author: msr2604
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  app:
+    description: >-
+      The build to check: an .aab, an .apk (with its split APKs, space-separated), an .ipa or a
+      .app folder. Shell patterns such as build/*.apk are expanded.
+    required: true
+  fail-on:
+    description: Fail the step when a finding is at least this level (blocker, due, breaks, note).
+    default: blocker
+  sarif:
+    description: Where to write the SARIF report for code scanning. Empty to skip.
+    default: storeready.sarif
+  args:
+    description: More options for storeready check, such as --only, --skip or --baseline FILE.
+    default: ""
+  version:
+    description: >-
+      The storeready version to install, such as 0.3.1. Empty for the version the action was
+      referenced at (msr2604/storeready@v0.3.2 installs 0.3.1), or the latest otherwise.
+    default: ""
+
+outputs:
+  sarif:
+    description: Path of the SARIF report, if one was written.
+    value: ${{ steps.check.outputs.sarif }}
+  exit-code:
+    description: storeready's exit code (0 ok, 1 findings at or above fail-on, 2 usage, 3 a check failed, 4 internal error).
+    value: ${{ steps.check.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      id: python
+      with:
+        python-version: "3.13"
+        update-environment: false  # leave the caller's Python on PATH alone
+    - name: Install storeready
+      id: install
+      shell: bash
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: |
+        # By default, install the release the action was referenced at, so the action and the
+        # tool are always the same version.
+        if [ -z "$VERSION" ] && [[ "$ACTION_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          VERSION="${ACTION_REF#v}"
+        fi
+        # A private environment, so the caller's later steps see no change.
+        "$PYTHON" -m venv "$RUNNER_TEMP/storeready"
+        bin="$RUNNER_TEMP/storeready/bin"
+        [ "$RUNNER_OS" = Windows ] && bin="$RUNNER_TEMP/storeready/Scripts"
+        "$bin/python" -m pip install --quiet "storeready${VERSION:+==$VERSION}"
+        echo "path=$bin/storeready" >> "$GITHUB_OUTPUT"
+    - name: Check the build
+      id: check
+      shell: bash
+      env:
+        APP: ${{ inputs.app }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        SARIF: ${{ inputs.sarif }}
+        ARGS: ${{ inputs.args }}
+        STOREREADY: ${{ steps.install.outputs.path }}
+      run: |
+        # Inputs arrive as environment variables, never pasted into the script.
+        # shellcheck disable=SC2086  # APP and ARGS are lists: split them on purpose
+        set +e
+        storeready="$STOREREADY"
+        "$storeready" check $APP $ARGS --fail-on "$FAIL_ON"
+        code=$?
+        if [ -n "$SARIF" ] && [ "$code" -le 1 ]; then
+          # --format comes last so that nothing in ARGS can change it.
+          if "$storeready" check $APP $ARGS --fail-on blocker --format sarif > "$SARIF" \
+             || [ $? -eq 1 ]; then
+            echo "sarif=$SARIF" >> "$GITHUB_OUTPUT"
+          else
+            rm -f "$SARIF"
+          fi
+        fi
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit "$code"

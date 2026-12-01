@@ -1,10 +1,15 @@
 name: action-test
 
-# Runs msr2604/storeready-action@v1 on two small APKs built from the test fixtures: one that
+# Runs this repository's GitHub Action (action.yml) on two small APKs built from the test fixtures: one that
 # passes and one that Google Play would refuse, so the step must fail.
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [action.yml, .github/workflows/action-test.yml]
+  pull_request:
+    paths: [action.yml, .github/workflows/action-test.yml]
   # After a release is published to PyPI, test that version (the release workflow uploads it).
   workflow_run:
     workflows: [release]
@@ -15,10 +20,10 @@ permissions:
 
 jobs:
   action:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
-      # v0.3.1 -> 0.3.1 after a release; empty (the latest) when run by hand.
+      # v0.3.1 -> 0.3.1 after a release; empty (the latest on PyPI) otherwise.
       TAG: ${{ github.event.workflow_run.head_branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -40,14 +45,14 @@ jobs:
           echo "storeready $version did not appear on PyPI" && exit 1
       - name: A build the store accepts
         id: good
-        uses: msr2604/storeready-action@v1
+        uses: ./
         with:
           app: /tmp/good.apk
           version: ${{ steps.version.outputs.version }}
       - name: A build the store refuses
         id: old
         continue-on-error: true
-        uses: msr2604/storeready-action@v1
+        uses: ./
         with:
           app: /tmp/old.apk
           sarif: old.sarif
@@ -61,3 +66,25 @@ jobs:
           test "$GOOD" = 0 && test "$OLD" = 1 && test "$OUTCOME" = failure
           python -c "import json; assert json.load(open('old.sarif'))['version'] == '2.1.0'"
           echo "good=$GOOD old=$OLD ($OUTCOME), SARIF written"
+
+  by-tag:
+    # As users reference it, by release tag: the action must then install that same version.
+    # Runs only after a release, when the tag exists; tests/test_docs.py keeps the tag current.
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    needs: action
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Build a test APK
+        run: |
+          cd tests
+          python -c "from pathlib import Path; from helpers import apk, manifest; \
+            apk(Path('/tmp/good.apk'), manifest('optout'))"
+      - uses: msr2604/storeready@v0.3.2
+        with:
+          app: /tmp/good.apk
+      - name: The action installed the version it was referenced at
+        env:
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          "$RUNNER_TEMP/storeready/bin/storeready" --version | grep -x "storeready ${TAG#v}"
