@@ -1,0 +1,31 @@
+v3.4.0
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+Loading
+Sorry, something went wrong.
+Uh oh!
+There was an error while loading. Please reload this page.
+No results found
+View all tags
+oprisnik released this 14 Oct 18:07
+v3.4.0
+c6dd6d9
+Highlights
+Bump to AGP 8.5.2 and Gradle 8.7 (f5d7c99)
+Bump to NDK 27 + 16 KB page size (766a877)
+Native binaries are now 16KB page aligned and is still compatible with existing Android OS using 4KB page size
+This will enable Fresco to run on Android 15 devices that choose to use a page size of 16KB
+See here for more details: Android Developers - Support 16KB page size
+Full Changelog: v3.3.0...v3.4.0
+Assets 2
+Loading
+Uh oh!
+There was an error while loading. Please reload this page.
+👍 5 54binge, gizemdeliveroo, Jiayexu-coder, EricMcRay, and moonhee0507 reacted with thumbs up emoji 🎉 1 lambdapioneer reacted with hooray emoji ❤️ 1 androidmalin reacted with heart emoji
+All reactions
+👍 5 reactions
+🎉 1 reaction
+❤️ 1 reaction
+7 people reacted

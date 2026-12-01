@@ -29,7 +29,7 @@ jobs:
       - name: Lint
         run: ruff check src tests studies scripts && ruff format --check src tests studies scripts
       - name: Types
-        run: mypy src tests
+        run: mypy src tests scripts
       - name: Tests
         run: pytest
       - name: Package

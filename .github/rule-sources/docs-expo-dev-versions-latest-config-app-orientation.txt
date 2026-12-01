@@ -1,0 +1,3 @@
+orientation
+Type: enum • One of: default, portrait, landscape
+Locks your app to a specific orientation with portrait or landscape. Defaults to no lock. Valid values: default, portrait, landscape

@@ -51,6 +51,29 @@ Rules are data. When a deadline, level, reason code or SDK list changes:
 Every rule needs a primary source: a page from Google or Apple. Blog posts and forum answers
 are not enough.
 
+### How rule changes are noticed
+
+Once a week the [rule-watch workflow](.github/workflows/rule-watch.yml) runs
+[`scripts/watch_rules.py`](scripts/watch_rules.py). It fetches every page that `rules.toml` and
+`fixes.toml` link to, reduces each to its readable text, and compares it with the copy saved in
+[`.github/rule-sources/`](.github/rule-sources). When a page has changed or no longer exists,
+it opens an issue labelled `rule-watch` with a diff and the rule sections that cite the page,
+and commits the new copy so the next run compares against it. Pages that fail to load for
+other reasons are listed and retried the next week.
+
+To act on the issue, read each change. If a rule moved, update it as described above. Either
+way, set `checked` to today in every section whose source you re-read, then close the issue.
+
+When you add a link to the rule data, run the script once to save a copy of the new page;
+`tests/test_watch_rules.py` fails until you do:
+
+```bash
+python scripts/watch_rules.py
+```
+
+The watcher only tells maintainers that a page changed. storeready itself never connects to the
+network; users get updated rules by upgrading.
+
 ## Adding a check
 
 1. Write down the rule first: the official page, the sentence that states the rule, and the

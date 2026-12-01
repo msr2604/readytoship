@@ -1,0 +1,52 @@
+name: rule-watch
+
+# Once a week, fetch every page storeready's rule data cites and open an issue when one has
+# changed, with the diff. The saved page text is committed so next week compares against it.
+# See scripts/watch_rules.py.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"  # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write  # commit the updated page snapshots
+  issues: write  # open or comment on the rule-watch issue
+
+concurrency:
+  group: rule-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Fetch and compare the rule sources
+        run: python scripts/watch_rules.py --report "$RUNNER_TEMP/report.md"
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          report="$RUNNER_TEMP/report.md"
+          [ -f "$report" ] || { echo "No rule source changed."; exit 0; }
+          gh label create rule-watch --color FBCA04 \
+            --description "A page the rule data cites has changed" 2>/dev/null || true
+          open=$(gh issue list --label rule-watch --state open --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$report"
+          else
+            gh issue create --label rule-watch --body-file "$report" \
+              --title "Rule sources changed ($(date -u +%Y-%m-%d))"
+          fi
+      - name: Save the page snapshots
+        run: |
+          git add .github/rule-sources
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update rule source snapshots"
+          git push

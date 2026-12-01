@@ -49,9 +49,19 @@ Until then, a baseline keeps the finding from failing your builds.
 
 ## How current are the rules?
 
-Each rule section records the date it was last checked against its source; `storeready rules`
-lists them. Reports warn when a section is more than 90 days old. Upgrade storeready to get
-updated rules.
+storeready doesn't update itself, and never connects to the network. The rules are data in
+the package, and each rule section records its source and the date it was last checked against
+it; `storeready rules` lists them. Reports warn when a section hasn't been checked for more than
+90 days.
+
+To keep the data current, a weekly job in the repository fetches every page the rules cite and
+opens an issue when one changes, so a maintainer can update the rule and publish a release. See
+[How rule changes are noticed](../CONTRIBUTING.md#how-rule-changes-are-noticed). To get updated
+rules, upgrade storeready:
+
+```bash
+pipx upgrade storeready
+```
 
 ## A store changed a rule and storeready doesn't know yet
 
