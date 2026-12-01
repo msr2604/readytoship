@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import plistlib
+import re
 import zipfile
 import zlib
 from collections.abc import Mapping, Sequence
@@ -172,8 +173,21 @@ def _build(path: Path, source: _Source) -> IosApp:
                 own_info = _plist(_read(source, prefix + "Info.plist"))
             except ValueError:
                 own_info = None
+        localized = frozenset(
+            key
+            for n in own
+            if kind != "framework" and _is_info_strings(n[len(prefix) :])
+            for key in _strings_keys(_read(source, n))
+        )
         return CodeBundle(
-            prefix.rstrip("/"), name, kind, tuple(binaries), manifests, own_info, host_of(prefix)
+            prefix.rstrip("/"),
+            name,
+            kind,
+            tuple(binaries),
+            manifests,
+            own_info,
+            host_of(prefix),
+            localized,
         )
 
     bundles = [bundle("", str(info.get("CFBundleName", path.stem)), "app")]
@@ -226,6 +240,32 @@ def _in_resource_bundle(name: str, prefix: str) -> bool:
     """Static SDKs ship their manifest in a resource bundle, e.g. FirebaseCore_Privacy.bundle."""
     rest = PurePosixPath(name[len(prefix) :])
     return len(rest.parts) == 2 and rest.parts[0].endswith(".bundle")
+
+
+def _is_info_strings(rest: str) -> bool:
+    """A bundle's localized Info.plist values: <language>.lproj/InfoPlist.strings."""
+    parts = rest.split("/")
+    if len(parts) != 2:
+        return False
+    return parts[0].endswith(".lproj") and parts[1].lower() == "infoplist.strings"
+
+
+_STRINGS_ENTRY = re.compile(r'"((?:[^"\\]|\\.)+)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;')
+
+
+def _strings_keys(data: bytes) -> frozenset[str]:
+    """Keys with a non-empty value in a .strings file: Xcode compiles them to binary property
+    lists; source copies are text (UTF-8 or UTF-16). Unreadable files give no keys."""
+    try:
+        return frozenset(k for k, v in _plist(data).items() if isinstance(v, str) and v.strip())
+    except ValueError:
+        pass
+    encoding = "utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8"
+    try:
+        text = data.decode(encoding)
+    except UnicodeDecodeError:
+        return frozenset()
+    return frozenset(k for k, v in _STRINGS_ENTRY.findall(text) if v.strip())
 
 
 def _plist(data: bytes) -> Mapping[str, Any]:

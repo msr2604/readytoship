@@ -63,6 +63,7 @@ class CodeBundle:
     manifests: tuple[PrivacyManifest, ...]  # its own, plus its resource bundles' (static SDKs)
     info: Mapping[str, Any] | None = None  # its own Info.plist: extensions and nested apps
     host: str = ""  # the extension or nested app whose Info.plist governs this code ("" = app)
+    localized_keys: frozenset[str] = frozenset()  # keys with a value in *.lproj/InfoPlist.strings
 
     @property
     def label(self) -> str:

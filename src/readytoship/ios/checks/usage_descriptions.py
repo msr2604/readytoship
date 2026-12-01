@@ -156,6 +156,7 @@ class UsageDescriptions:
         rule = ctx.rule("ios.usage")
         findings = []
         devices = _devices(app)
+        localized = {b.label: b.localized_keys for b in app.bundles}
         for owner, info, bundles in _plists(app):
             for resource in RESOURCES:
                 if _has_purpose(info, resource, devices):
@@ -164,7 +165,12 @@ class UsageDescriptions:
                 if not evidence:
                     continue
                 host_has_it = owner != "the app" and _has_purpose(app.info, resource, devices)
-                findings.append(self._finding(owner, resource, evidence, rule.source, host_has_it))
+                only_localized = bool(localized.get(owner, frozenset()) & set(resource.keys))
+                findings.append(
+                    self._finding(
+                        owner, resource, evidence, rule.source, host_has_it, only_localized
+                    )
+                )
         findings += _unreadable(self.info.id, app, rule.source)
         if findings:
             return findings
@@ -185,9 +191,16 @@ class UsageDescriptions:
         evidence: tuple[Evidence, ...],
         source: str,
         host_has_it: bool,
+        only_localized: bool = False,
     ) -> Finding:
         strong = any(e.kind == "symbol" for e in evidence)
-        if host_has_it:
+        if only_localized:
+            why = (
+                "The key is only in a localized InfoPlist.strings, which is meant to translate "
+                "keys already in Info.plist. App Store Connect accepts this: accepted App Store "
+                "apps ship like it. Add the key to Info.plist too, to be safe."
+            )
+        elif host_has_it:
             why = (
                 "The app's Info.plist has this key but the extension's doesn't, so access from "
                 "the extension is denied. App Store Connect accepts this: accepted App Store "
@@ -205,7 +218,7 @@ class UsageDescriptions:
         plist = "Info.plist" if owner == "the app" else f"{owner}/Info.plist"
         return Finding(
             self.info.id,
-            Level.BLOCKER if strong and not host_has_it else Level.NOTE,
+            Level.BLOCKER if strong and not host_has_it and not only_localized else Level.NOTE,
             subject=key if owner == "the app" else f"{owner}:{key}",
             title=f"Code uses {resource.label} ({shown}) but {plist} has no {key}.",
             detail=why,

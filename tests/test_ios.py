@@ -461,3 +461,20 @@ def test_saving_photos_needs_only_the_add_only_key(tmp_path: Path, ctx: Ctx) -> 
     reads = {"Example": macho(["_OBJC_CLASS_$_PHPhotoLibrary", "_OBJC_CLASS_$_PHAsset"])}
     found = UsageDescriptions().run(_app(tmp_path / "b", reads, **add_only), ctx())
     assert [f.subject for f in found] == ["NSPhotoLibraryUsageDescription"]
+
+
+def test_purpose_key_only_in_localized_strings_is_a_note(tmp_path: Path, ctx: Ctx) -> None:
+    """Build study of 2026-12-01: Mastodon ships NSPhotoLibraryAddUsageDescription only in
+    Base.lproj/InfoPlist.strings and is accepted on the App Store."""
+    saves = macho(["_OBJC_CLASS_$_PHPhotoLibrary"])
+    key = "NSPhotoLibraryAddUsageDescription"
+    compiled = plistlib.dumps({key: "Save photos"}, fmt=plistlib.FMT_BINARY)
+    text = f'/* comment */\n"{key}" = "Save \\"photos\\"";\n'.encode("utf-16")
+    for i, strings in enumerate((compiled, text)):
+        files = app_files(info(), {"Example": saves, "Base.lproj/InfoPlist.strings": strings})
+        found = UsageDescriptions().run(load([write_app(tmp_path / f"{i}.app", files)]), ctx())
+        assert [(f.subject, f.level) for f in found] == [(key, Level.NOTE)]
+    empty = f'"{key}" = "";\n'.encode()
+    files = app_files(info(), {"Example": saves, "en.lproj/InfoPlist.strings": empty})
+    found = UsageDescriptions().run(load([write_app(tmp_path / "empty.app", files)]), ctx())
+    assert [f.level for f in found] == [Level.BLOCKER]

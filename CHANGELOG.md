@@ -17,6 +17,8 @@ All notable changes to readytoship are listed here. The format follows
 - `usage-descriptions` asked for the full photo library key when an app only imports
   `PHPhotoLibrary`, which is also how apps save images; either key now satisfies it, and
   reading photos (`PHAsset`) still needs the full key.
+- `usage-descriptions`: a purpose string that is only in a localized `InfoPlist.strings`
+  is now a note, not a blocker. Accepted App Store apps (Mastodon) ship like this.
 
 ## 0.5.0 - 2026-12-01
 
