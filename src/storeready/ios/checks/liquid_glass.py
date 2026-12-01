@@ -17,8 +17,7 @@ DOC = CheckDoc(
     "design from before Liquid Glass (iOS 26), and which SDK the app was built with.",
     why="Apple ignores the key in apps built with the iOS {ios.liquid_glass.ignored_from_sdk} "
     "SDK or later, so those builds always get the new design.",
-    fix="Update custom bars, tab bars, sheets and colours for the new design, test them, then "
-    "remove UIDesignRequiresCompatibility from Info.plist.",
+    fix=FIX,
     example="""[BREAKS] liquid-glass: Works without UIDesignRequiresCompatibility
   - (breaks) UIDesignRequiresCompatibility keeps the old look only until you build with the iOS 27 SDK.""",
 )
