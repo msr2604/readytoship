@@ -43,7 +43,7 @@ $ storeready check MyApp.ipa
 | `xcode-sdk` | Uploads need Xcode 26 and an iOS 26 SDK (since 2026-04-28) and iOS 13+ minimum (since 2026-09-09) | `DTXcode`, `DTSDKName`, `MinimumOSVersion` |
 | `liquid-glass` | `UIDesignRequiresCompatibility` is ignored in apps built for iOS 27+ | Info.plist, built SDK |
 | `ipad-multitasking` | `UIRequiresFullScreen` is deprecated since iOS 26 | Info.plist, `UIDeviceFamily` |
-| `privacy-manifest` | Each bundle whose code uses a required-reason API must declare it (since 2024-05-01) | imported symbols and selector names of every binary in the app, each framework and extension, against its `PrivacyInfo.xcprivacy` (and static SDKs' resource bundles) |
+| `privacy-manifest` | Code that uses a required-reason API must declare it (since 2024-05-01). Blocker when a category is used and declared nowhere in the app; per-framework gaps and selector-name-only hits are notes | imported symbols and selector names of every binary in the app, each framework and extension, against all `PrivacyInfo.xcprivacy` files (and static SDKs' resource bundles) |
 | `sdk-manifests` | SDKs on Apple's list must ship a privacy manifest | embedded frameworks and SDK resource bundles |
 
 Levels: **BLOCKER** (the store refuses it now), **DUE** (refused after a known date),
@@ -69,11 +69,19 @@ then unzip `app.apks` and check `universal.apk`. From a device: `adb shell pm pa
 and `adb pull` each path. iOS: check the `.ipa` you export for upload, or the `.app` from
 an archive (a simulator build works, and is flagged as one).
 
+## How well it is checked
+
+See [`studies/validation`](studies/validation/README.md): the Android readers agree with F-Droid's
+index, `aapt2`, `zipalign` and pyelftools on every app and library compared; the iOS checks were
+calibrated on six real release apps (native, Flutter, React Native, Compose Multiplatform).
+
 ## Limits
 
 - Required-reason API use is found from imported symbols and selector names, so code that
   reaches an API another way (for example through `dlsym`) is missed.
 - A static SDK on Apple's list is only seen if it ships a resource bundle named after it.
+- Apple does not publish how its upload scan detects API use; the privacy check was calibrated
+  on one App Store app, so treat its blockers as strong warnings, not Apple's verdict.
 - Not yet: reading `.aab` directly; the 16 KB GNU_RELRO rule; Android edge-to-edge; iOS
   SDK signatures and reason codes.
 
