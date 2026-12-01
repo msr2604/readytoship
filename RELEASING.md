@@ -29,6 +29,13 @@ until the first release creates the project):
    changelog entries as its notes, and tick **Publish this Action to the GitHub Marketplace**
    (categories: Mobile CI, Code Scanning Ready) so the Marketplace listing shows the new
    version.
+5. Approve the deployment: the `release` workflow waits on the `pypi` environment, which needs
+   the maintainer's approval (Actions → the run → **Review deployments**). Only `v*` tags and
+   `main` can deploy to it.
+
+Release tags (`v*`) can't be moved or deleted (a tag ruleset), and published releases can't be
+edited (immutable releases), so a mistake is fixed with a new version. Each published release
+is also archived on [Zenodo](https://zenodo.org), which gives it a DOI.
 
 The workflow checks the commit again, confirms the tag matches the version, builds the
 package, checks that the built package runs, and publishes it. When it finishes, the
