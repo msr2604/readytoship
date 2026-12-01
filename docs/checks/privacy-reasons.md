@@ -9,7 +9,7 @@ Privacy manifests are valid and use approved reasons.
 | Platform | iOS |
 | Reads | Privacy manifests |
 | Since | 0.2.0 |
-| Rule data | `[ios.privacy]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[ios.privacy]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -40,4 +40,4 @@ Correct the file using Apple's reason codes, then check it with `plutil -lint`.
 - <https://developer.apple.com/support/third-party-SDK-requirements/> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/technotes/tn3181-debugging-invalid-privacy-manifest> (checked 2026-11-30)
 
-Also: `storeready explain privacy-reasons`.
+Also: `readytoship explain privacy-reasons`.

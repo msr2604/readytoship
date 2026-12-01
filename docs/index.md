@@ -1,6 +1,6 @@
-# storeready documentation
+# readytoship documentation
 
-storeready checks a built Android or iOS app (`.apk`, `.aab`, `.ipa` or `.app`) against the
+readytoship checks a built Android or iOS app (`.apk`, `.aab`, `.ipa` or `.app`) against the
 current rules of Google Play and the App Store. It reports what the store will refuse or what
 will behave differently, with the source of each rule and how to fix it.
 
@@ -25,15 +25,15 @@ will behave differently, with the source of each rule and how to fix it.
 - [Python API](python-api.md)
 - [Contributing](../CONTRIBUTING.md) and [releasing](../RELEASING.md)
 
-## What storeready doesn't do
+## What readytoship doesn't do
 
 A clean report doesn't mean an app will be approved. App review also covers behaviour, content
 and metadata, which a build can't show.
 
-storeready doesn't run the app. Findings about layout, such as large screens and edge-to-edge
+readytoship doesn't run the app. Findings about layout, such as large screens and edge-to-edge
 display, report the limits an app declares; whether a screen copes without them can only be
 seen on a device.
 
-The rules are those in [`rules.toml`](../src/storeready/knowledge/rules.toml), each with the date
-it was last checked against its source. Stores change their rules, and storeready reports any
+The rules are those in [`rules.toml`](../src/readytoship/knowledge/rules.toml), each with the date
+it was last checked against its source. Stores change their rules, and readytoship reports any
 rule not checked for more than 90 days.

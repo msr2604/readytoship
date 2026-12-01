@@ -2,7 +2,7 @@
 
 # Deadlines
 
-The dated rules in storeready's rule data. storeready judges each app against them on
+The dated rules in readytoship's rule data. readytoship judges each app against them on
 the day it runs, or on the day given with `--as-of`, so a finding can move from **due**
 to **blocker** when a date passes.
 
@@ -36,4 +36,4 @@ date.
 | Targeting API 36 | Large screens ignore orientation and size limits (Google's pages disagree on whether the opt-out keeps them until API 37) | [`large-screens`](checks/large-screens.md) |
 | Targeting API 36 | The edge-to-edge opt-out is ignored | [`edge-to-edge`](checks/edge-to-edge.md) |
 
-Sources and the date each rule was last checked: `storeready rules`.
+Sources and the date each rule was last checked: `readytoship rules`.

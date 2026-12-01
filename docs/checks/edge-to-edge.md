@@ -9,7 +9,7 @@ Screens handle being drawn edge to edge.
 | Platform | Android |
 | Reads | Manifest, Resources |
 | Since | 0.2.0 |
-| Rule data | `[android.edge_to_edge]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[android.edge_to_edge]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -40,4 +40,4 @@ Handle window insets on every screen (status bar, navigation bar, display cutout
 - <https://developer.android.com/reference/android/R.attr#windowOptOutEdgeToEdgeEnforcement> (checked 2026-11-30)
 - <https://developer.android.com/about/versions/16/behavior-changes-16> (checked 2026-11-30)
 
-Also: `storeready explain edge-to-edge`.
+Also: `readytoship explain edge-to-edge`.

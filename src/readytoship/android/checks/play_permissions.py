@@ -1,0 +1,104 @@
+"""Google Play restricts some permissions to some kinds of app, and allows others only with a
+declaration in Play Console."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from fnmatch import fnmatchcase
+from typing import Any
+
+from readytoship.android.model import AndroidApp, Manifest
+from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
+
+DOC = CheckDoc(
+    since="0.3.0",
+    reads=("Manifest",),
+    what="Lists the permissions and services in the manifest that Google Play restricts or "
+    "allows only with a Play Console declaration: `USE_EXACT_ALARM`, photos and videos, all "
+    "installed apps, all files, background location, installing packages, SMS and Call Log, "
+    "full-screen intents, Health Connect, AccessibilityService and VpnService. Permissions "
+    "capped with `maxSdkVersion`, and rules that start at a higher target, are left out.",
+    why="Google Play reviews these permissions. An app that requests one without the matching "
+    "declaration, or without a use the policy allows, can have updates blocked or be removed. "
+    "SDKs often add such permissions to the merged manifest without the app's developers "
+    "noticing.",
+    fix="Remove the permission when the app doesn't need it (look for the SDK that adds it in "
+    "the merged manifest), or complete the declaration in Play Console.",
+    example="""[NOTE] play-permissions: Restricted permissions have a Play Console declaration
+  - (note) Requests QUERY_ALL_PACKAGES.
+      Google Play allows it only for apps that must see every installed app (device search,
+      antivirus, file managers, browsers), with a Permissions Declaration Form; other apps can
+      be removed.
+      Fix: Declare the specific apps the app talks to with <queries> and remove
+      QUERY_ALL_PACKAGES, or complete the Permissions Declaration Form in Play Console.""",
+    limitations=(
+        "readytoship can't see Play Console, so it can't tell whether a declaration was made "
+        "or approved. Every finding is a note, though Play can refuse or remove an app that "
+        "doesn't qualify.",
+        "Whether an app qualifies (for example, is a calendar app) is a judgement readytoship "
+        "leaves to you.",
+    ),
+)
+
+
+class PlayPermissions:
+    info = CheckInfo(
+        id="play-permissions",
+        platform=Platform.ANDROID,
+        title="Restricted permissions have a Play Console declaration",
+        rules=("android.play_permissions",),
+        doc=DOC,
+    )
+
+    def run(self, app: AndroidApp, ctx: Context) -> list[Finding]:
+        rule = ctx.rule("android.play_permissions")
+        m = app.manifest
+        # A target set through a resource reference is judged as if every rule applies.
+        target = m.target_or_assumed(max(e["from_target"] for e in rule["restricted"]))
+        findings = []
+        for entry in rule["restricted"]:
+            if target < entry["from_target"]:
+                continue
+            # One finding per permission or service, so a baseline doesn't hide one the app
+            # adds later; the text report still explains the group once.
+            for name in _found(m, entry):
+                short = name.rsplit(".", 1)[-1]
+                what = (
+                    f"{short} is bound by {entry['bound_by'].rsplit('.', 1)[-1]}"
+                    if "bound_by" in entry
+                    else f"Requests {short}"
+                )
+                findings.append(
+                    Finding(
+                        self.info.id,
+                        Level.NOTE,
+                        subject=f"{entry['id']}:{name}",
+                        title=f"{what}.",
+                        detail=entry["need"],
+                        evidence=(Evidence("manifest", name, "AndroidManifest.xml"),),
+                        fix=entry["fix"],
+                        source=entry["source"],
+                    )
+                )
+        return findings or [
+            Finding(
+                self.info.id,
+                Level.OK,
+                subject="app",
+                title="Requests no permission that Google Play restricts.",
+                source=rule.source,
+            )
+        ]
+
+
+def _found(m: Manifest, entry: Mapping[str, Any]) -> list[str]:
+    """The manifest entries this rule is about: requested permissions matching its patterns,
+    or services bound by its permission."""
+    if "bound_by" in entry:
+        return [s.name for s in m.services if s.permission == entry["bound_by"]]
+    names = dict.fromkeys(p.name for p in m.permissions)  # in manifest order, once each
+    return [
+        name
+        for name in names
+        if m.requests(name) and any(fnmatchcase(name, pattern) for pattern in entry["permissions"])
+    ]

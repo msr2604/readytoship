@@ -41,9 +41,9 @@ jobs:
           # the tests ran on the source tree: check that the built package runs too
           python -m venv /tmp/built
           /tmp/built/bin/pip install --quiet dist/*.whl
-          cd /tmp && /tmp/built/bin/storeready checks > /dev/null
-          cd /tmp && /tmp/built/bin/storeready rules > /dev/null
+          cd /tmp && /tmp/built/bin/readytoship checks > /dev/null
+          cd /tmp && /tmp/built/bin/readytoship rules > /dev/null
           # check loads all the rule and fix data the wheel must ship: run it on a small app.
           (cd "$GITHUB_WORKSPACE/tests" && python -c "from pathlib import Path; from helpers import apk, manifest; \
             apk(Path('/tmp/smoke.apk'), manifest('optout'))")
-          cd /tmp && /tmp/built/bin/storeready check smoke.apk --as-of 2026-12-01 > /dev/null
+          cd /tmp && /tmp/built/bin/readytoship check smoke.apk --as-of 2026-12-01 > /dev/null

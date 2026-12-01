@@ -1,6 +1,6 @@
-"""Draws a storeready text report as an SVG terminal window, for the README.
+"""Draws a readytoship text report as an SVG terminal window, for the README.
 
-    storeready check app.apk | python scripts/render_report_svg.py "storeready check app.apk" a.svg
+    readytoship check app.apk | python scripts/render_report_svg.py "readytoship check app.apk" x
 
 The first argument is the command shown on the prompt line. No dependencies: the SVG is plain
 monospace text, so GitHub renders it and the text stays selectable.

@@ -32,20 +32,20 @@ package may also import itself.
 
 | Package | Job | May import |
 |---|---|---|
-| `core` | The contracts: `Finding`, `Evidence`, `Level`, `Check`, `CheckInfo`, `CheckDoc`, `Context`, `RuleBook`, `Artifact`, `PlatformSupport`, and the `run` engine | nothing else in storeready |
+| `core` | The contracts: `Finding`, `Evidence`, `Level`, `Check`, `CheckInfo`, `CheckDoc`, `Context`, `RuleBook`, `Artifact`, `PlatformSupport`, and the `run` engine | nothing else in readytoship |
 | `knowledge` | Data only: rules with sources and check dates, known fixes, framework markers | nothing |
 | `android.model`, `ios.model` | The platform's app model | `core` |
 | `ios.privacy` | Apple's required-reason API categories and how their use shows in a binary, shared by the privacy checks | `ios.model`, `core` |
 | `android.formats` | Byte-level readers: binary XML, protobuf, resource tables, ELF | `android.model`, `core` |
-| `ios.formats` | Byte-level reader for Mach-O | nothing else in storeready |
+| `ios.formats` | Byte-level reader for Mach-O | nothing else in readytoship |
 | `android` | The loader and the platform's `SUPPORT` | `android.formats`, `android.model`, `android.checks`, `core` |
 | `ios` | The loader and the platform's `SUPPORT` | `ios.formats`, `ios.model`, `ios.privacy`, `ios.checks`, `core` |
 | `android.checks` | One module per store rule | `android.model`, `android.formats`, `core` |
 | `ios.checks` | One module per store rule | `ios.model`, `ios.privacy`, `core` |
 | `advice` | Recognises frameworks and attaches known, sourced fixes | `core` |
-| `report` | Text, JSON, SARIF, baselines and exit codes | `core`, and the `storeready` root for `__version__` |
+| `report` | Text, JSON, SARIF, baselines and exit codes | `core`, and the `readytoship` root for `__version__` |
 | `cli` | The composition root: the only module that wires the others | everything |
-| `storeready` (root) | `__init__` and `__main__` | `cli` |
+| `readytoship` (root) | `__init__` and `__main__` | `cli` |
 
 The same test also requires absolute imports (no relative `from . import`), keeps checks
 from importing one another or the loader, and fails if a check module calls `print`, `open`
@@ -92,7 +92,7 @@ def run(self, app: App, ctx: Context) -> Sequence[Finding]: ...
 
 A check reads only its inputs and returns findings; an empty result means the rule is met. It
 never prints, opens files or imports another check. `info.rules` names the rule sections it
-reads, and `info.doc` is its documentation, the single source for `storeready explain` and
+reads, and `info.doc` is its documentation, the single source for `readytoship explain` and
 for the generated pages in [`docs/checks/`](checks/index.md).
 
 ### Finding
@@ -130,7 +130,7 @@ checked for more than 90 days are reported as stale.
   the report shows the failure as `[ERROR]`, and the exit code is `3`.
 - A malformed privacy manifest or an unreadable resource table does not stop loading. The
   check that needs it reports a finding instead.
-- Anything else is a bug in storeready: exit `4`, with a trace to report.
+- Anything else is a bug in readytoship: exit `4`, with a trace to report.
 
 ## Immutability and limits
 

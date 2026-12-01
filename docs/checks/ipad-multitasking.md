@@ -9,7 +9,7 @@ Works when iPad windows are resized.
 | Platform | iOS |
 | Reads | Info.plist |
 | Since | 0.2.0 |
-| Rule data | `[ios.full_screen]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[ios.full_screen]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -34,4 +34,4 @@ Support any window size and every orientation on iPad, test resizing, then remov
 
 - <https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key> (checked 2026-11-30)
 
-Also: `storeready explain ipad-multitasking`.
+Also: `readytoship explain ipad-multitasking`.

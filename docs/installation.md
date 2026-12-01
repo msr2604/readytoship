@@ -1,6 +1,6 @@
 # Installation
 
-storeready needs Python 3.12 or later and has no other dependencies. It runs on macOS, Linux
+readytoship needs Python 3.12 or later and has no other dependencies. It runs on macOS, Linux
 and Windows.
 
 ## pipx
@@ -9,13 +9,13 @@ and Windows.
 `PATH`. This is the recommended way to install a command-line tool.
 
 ```bash
-pipx install storeready
+pipx install readytoship
 ```
 
 ## uv
 
 ```bash
-uv tool install storeready
+uv tool install readytoship
 ```
 
 ## pip
@@ -23,25 +23,25 @@ uv tool install storeready
 In a virtual environment:
 
 ```bash
-python -m pip install storeready
+python -m pip install readytoship
 ```
 
 ## Check the installation
 
 ```bash
-storeready --version
-storeready checks
+readytoship --version
+readytoship checks
 ```
 
-`storeready checks` lists every check. If the shell can't find `storeready`, the directory pipx
+`readytoship checks` lists every check. If the shell can't find `readytoship`, the directory pipx
 or uv installs commands into isn't on your `PATH`; `pipx ensurepath` adds it.
 
 ## Upgrade
 
 ```bash
-pipx upgrade storeready
-uv tool upgrade storeready
-python -m pip install --upgrade storeready
+pipx upgrade readytoship
+uv tool upgrade readytoship
+python -m pip install --upgrade readytoship
 ```
 
 The rule data ships with the package, so upgrading also updates the rules. See
@@ -49,5 +49,5 @@ The rule data ships with the package, so upgrading also updates the rules. See
 
 ## From source
 
-To work on storeready itself, see
+To work on readytoship itself, see
 [Development setup](../CONTRIBUTING.md#development-setup).

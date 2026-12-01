@@ -1,6 +1,6 @@
 # Study: F-Droid apps against the 2026 store rules
 
-How many actively maintained Android apps would hit storeready's three Android checks:
+How many actively maintained Android apps would hit readytoship's three Android checks:
 target API, 16 KB pages and large-screen limits?
 
 ## Method
@@ -12,7 +12,7 @@ target API, 16 KB pages and large-screen limits?
   else the universal one.
 - **What is read:** the zip directory, `AndroidManifest.xml`, and the first 16 KB of every
   `arm64-v8a` / `x86_64` `.so` (enough for the ELF program headers), with HTTP range requests.
-  The checks are storeready's own, judged as of 2026-11-30.
+  The checks are readytoship's own, judged as of 2026-11-30.
 - **Parser check:** each app's parsed `targetSdkVersion` is compared with F-Droid's own record.
 
 ```

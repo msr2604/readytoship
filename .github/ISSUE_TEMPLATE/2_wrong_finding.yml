@@ -1,12 +1,12 @@
 name: Wrong finding
-description: storeready flagged something the store accepted, or missed something it rejected.
+description: readytoship flagged something the store accepted, or missed something it rejected.
 labels: [wrong-finding]
 body:
   - type: input
     id: version
     attributes:
-      label: storeready version
-      description: The output of `storeready --version`.
+      label: readytoship version
+      description: The output of `readytoship --version`.
     validations:
       required: true
   - type: input
@@ -21,8 +21,8 @@ body:
     attributes:
       label: What went wrong
       options:
-        - storeready reported it, but the store accepted the build
-        - The store rejected the build, but storeready didn't report it
+        - readytoship reported it, but the store accepted the build
+        - The store rejected the build, but readytoship didn't report it
         - The level is wrong (for example blocker instead of note)
     validations:
       required: true

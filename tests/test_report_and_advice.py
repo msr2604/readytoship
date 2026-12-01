@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from helpers import Lib, apk, elf, manifest
-from storeready import advice
-from storeready.android import SUPPORT as ANDROID
-from storeready.core import (
+from readytoship import advice
+from readytoship.android import SUPPORT as ANDROID
+from readytoship.core import (
     SUPPRESSED,
     Context,
     Evidence,
@@ -21,7 +21,7 @@ from storeready.core import (
     UsageError,
     run,
 )
-from storeready.report import baseline, data, policy, sarif, text
+from readytoship.report import baseline, data, policy, sarif, text
 
 Ctx = Callable[..., Context]
 
@@ -103,7 +103,7 @@ def test_json_and_sarif(tmp_path: Path, ctx: Ctx) -> None:
     run_ = log["runs"][0]
     assert log["version"] == "2.1.0"
     assert {r["id"] for r in run_["tool"]["driver"]["rules"]} == {c.info.id for c in ANDROID.checks}
-    assert all(r["partialFingerprints"]["storeready/v1"] for r in run_["results"])
+    assert all(r["partialFingerprints"]["readytoship/v1"] for r in run_["results"])
     assert {r["level"] for r in run_["results"]} <= {"error", "warning", "note"}
 
 
@@ -141,7 +141,7 @@ def test_exit_codes(tmp_path: Path, ctx: Ctx) -> None:
 
 
 class _Boom:
-    from storeready.core import CheckInfo, Platform
+    from readytoship.core import CheckInfo, Platform
 
     info = CheckInfo("boom", Platform.ANDROID, "Always fails", ())
 

@@ -9,7 +9,7 @@ Works without UIDesignRequiresCompatibility.
 | Platform | iOS |
 | Reads | Info.plist |
 | Since | 0.2.0 |
-| Rule data | `[ios.liquid_glass]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[ios.liquid_glass]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -34,4 +34,4 @@ Update custom bars, tab bars, sheets and colours for the new design, test them, 
 
 - <https://developer.apple.com/documentation/bundleresources/information-property-list/uidesignrequirescompatibility> (checked 2026-11-30)
 
-Also: `storeready explain liquid-glass`.
+Also: `readytoship explain liquid-glass`.

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from helpers import apk, manifest
-from storeready.cli import main
+from readytoship.cli import main
 
 DAY = ("--as-of", "2026-12-01")  # results must not depend on the day the tests run
 
@@ -59,7 +59,7 @@ def test_baseline_for_another_app_is_refused(tmp_path: Path) -> None:
     assert main(["check", str(other), "--baseline", str(base)]) == 2
 
 
-def test_storeready_writes_nothing_it_was_not_asked_to(
+def test_readytoship_writes_nothing_it_was_not_asked_to(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """No history, no settings, no network: checking an app leaves the home folder, the
@@ -102,7 +102,7 @@ def test_listings(capsys: pytest.CaptureFixture[str]) -> None:
 def test_runs_as_module(tmp_path: Path) -> None:
     good = apk(tmp_path / "good.apk", manifest("optout"))
     result = subprocess.run(
-        [sys.executable, "-m", "storeready", "check", str(good), *DAY],
+        [sys.executable, "-m", "readytoship", "check", str(good), *DAY],
         capture_output=True,
         text=True,
         check=False,

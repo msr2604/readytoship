@@ -1,4 +1,4 @@
-# Publishes storeready to PyPI when a GitHub release is published.
+# Publishes readytoship to PyPI when a GitHub release is published.
 #
 # No password or token is stored: PyPI trusts this workflow in this repository ("trusted
 # publishing"). RELEASING.md has the one-time PyPI setup (workflow `release.yml`, environment
@@ -42,7 +42,7 @@ jobs:
           python-version: "3.13"
       - name: The tag matches the package version
         run: |
-          version="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/storeready/__init__.py)"
+          version="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/readytoship/__init__.py)"
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "::error::the release tag is $GITHUB_REF_NAME but the package says v$version"
             exit 1
@@ -55,12 +55,12 @@ jobs:
         run: |
           python -m venv /tmp/built
           /tmp/built/bin/pip install --quiet dist/*.whl
-          cd /tmp && /tmp/built/bin/storeready checks > /dev/null
-          cd /tmp && /tmp/built/bin/storeready rules > /dev/null
+          cd /tmp && /tmp/built/bin/readytoship checks > /dev/null
+          cd /tmp && /tmp/built/bin/readytoship rules > /dev/null
           # check loads all the rule and fix data the wheel must ship: run it on a small app.
           (cd "$GITHUB_WORKSPACE/tests" && python -c "from pathlib import Path; from helpers import apk, manifest; \
             apk(Path('/tmp/smoke.apk'), manifest('optout'))")
-          cd /tmp && /tmp/built/bin/storeready check smoke.apk --as-of 2026-12-01 > /dev/null
+          cd /tmp && /tmp/built/bin/readytoship check smoke.apk --as-of 2026-12-01 > /dev/null
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: dist

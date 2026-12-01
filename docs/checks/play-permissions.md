@@ -9,7 +9,7 @@ Restricted permissions have a Play Console declaration.
 | Platform | Android |
 | Reads | Manifest |
 | Since | 0.3.0 |
-| Rule data | `[android.play_permissions]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[android.play_permissions]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -37,8 +37,8 @@ Remove the permission when the app doesn't need it (look for the SDK that adds i
 
 ## Limitations
 
-- storeready can't see Play Console, so it can't tell whether a declaration was made or approved. Every finding is a note, though Play can refuse or remove an app that doesn't qualify.
-- Whether an app qualifies (for example, is a calendar app) is a judgement storeready leaves to you.
+- readytoship can't see Play Console, so it can't tell whether a declaration was made or approved. Every finding is a note, though Play can refuse or remove an app that doesn't qualify.
+- Whether an app qualifies (for example, is a calendar app) is a judgement readytoship leaves to you.
 
 ## References
 
@@ -54,4 +54,4 @@ Remove the permission when the app doesn't need it (look for the SDK that adds i
 - <https://support.google.com/googleplay/android-developer/answer/10964491> (checked 2026-11-30)
 - <https://support.google.com/googleplay/android-developer/answer/12564964> (checked 2026-11-30)
 
-Also: `storeready explain play-permissions`.
+Also: `readytoship explain play-permissions`.

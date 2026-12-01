@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/msr2604/storeready/main/docs/schemas/report-v1.schema.json",
-  "title": "storeready report, version 1",
-  "description": "The output of `storeready check --format json`. Fields are only added within version 1; removing or changing one makes a new version.",
+  "$id": "https://raw.githubusercontent.com/msr2604/readytoship/main/docs/schemas/report-v1.schema.json",
+  "title": "readytoship report, version 1",
+  "description": "The output of `readytoship check --format json`. Fields are only added within version 1; removing or changing one makes a new version.",
   "type": "object",
   "required": ["$schema", "tool", "app", "as_of", "checks", "findings", "suppressed", "errors", "stale_rules"],
   "properties": {
@@ -10,7 +10,7 @@
     "tool": {
       "type": "object",
       "required": ["name", "version"],
-      "properties": { "name": { "const": "storeready" }, "version": { "type": "string" } }
+      "properties": { "name": { "const": "readytoship" }, "version": { "type": "string" } }
     },
     "app": {
       "type": "object",

@@ -1,15 +1,15 @@
 # Continuous integration
 
-This page runs storeready on every pull request, fails the job on blockers, and shows findings
+This page runs readytoship on every pull request, fails the job on blockers, and shows findings
 in GitHub code scanning.
 
 ## GitHub Actions
 
-This workflow builds an Android App Bundle, checks it with storeready's GitHub Action, and
+This workflow builds an Android App Bundle, checks it with readytoship's GitHub Action, and
 uploads the findings to GitHub code scanning. The upload runs even when the check fails, so the findings are visible.
 
 ```yaml
-name: storeready
+name: readytoship
 
 on:
   pull_request:
@@ -21,7 +21,7 @@ permissions:
   security-events: write  # to upload SARIF
 
 jobs:
-  storeready:
+  readytoship:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -32,15 +32,15 @@ jobs:
       - name: Build
         run: ./gradlew bundleRelease
       - name: Check
-        uses: msr2604/storeready@v0.3.2
+        uses: msr2604/readytoship@v0.4.0
         with:
           app: app/build/outputs/bundle/release/app-release.aab
       - name: Upload findings
-        if: always() && hashFiles('storeready.sarif') != ''  # no file when the run failed
+        if: always() && hashFiles('readytoship.sarif') != ''  # no file when the run failed
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: storeready.sarif
-          category: storeready
+          sarif_file: readytoship.sarif
+          category: readytoship
 ```
 
 Code scanning is free for public repositories. Private repositories need GitHub Code Security;
@@ -48,7 +48,7 @@ without it, drop the upload step and keep the SARIF file as a build artifact.
 
 ### The action
 
-`msr2604/storeready@v0.3.2` installs storeready 0.3.2 (the action and the tool share their
+`msr2604/readytoship@v0.4.0` installs readytoship 0.4.0 (the action and the tool share their
 version) in its own environment, so the job's Python is not changed. It prints the report in
 the step's log, writes a SARIF file, and fails the step on blockers.
 
@@ -56,23 +56,23 @@ the step's log, writes a SARIF file, and fails the step on blockers.
 |---|---|---|
 | `app` | (required) | The build: an `.aab`, an `.apk` with its split APKs (space-separated), an `.ipa` or a `.app` folder. Patterns such as `build/*.apk` are expanded; paths can't contain spaces. |
 | `fail-on` | `blocker` | Fail when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
-| `sarif` | `storeready.sarif` | Where to write the SARIF report. Empty to skip. |
-| `args` | | More options, such as `--only target-api,16kb-pages` or `--baseline storeready-baseline.json`. |
-| `version` | the action's version | The storeready version to install, if different. |
+| `sarif` | `readytoship.sarif` | Where to write the SARIF report. Empty to skip. |
+| `args` | | More options, such as `--only target-api,16kb-pages` or `--baseline readytoship-baseline.json`. |
+| `version` | the action's version | The readytoship version to install, if different. |
 
 | Output | Meaning |
 |---|---|
 | `sarif` | Path of the SARIF report, if one was written. |
-| `exit-code` | storeready's [exit code](usage.md#exit-codes): `0` to `4`. |
+| `exit-code` | readytoship's [exit code](usage.md#exit-codes): `0` to `4`. |
 
 The SARIF file is written only when the check ran (exit code `0` or `1`), which is why the
 upload step above checks that the file exists.
 
-Without the action, install and run storeready yourself:
+Without the action, install and run readytoship yourself:
 
 ```yaml
-      - run: pipx install storeready
-      - run: storeready check app-release.aab --format sarif > storeready.sarif
+      - run: pipx install readytoship
+      - run: readytoship check app-release.aab --format sarif > readytoship.sarif
 ```
 
 Pin actions to a commit SHA in production workflows; tags are shown here for readability.
@@ -85,31 +85,31 @@ Build on `macos-latest`. To check the `.ipa` you would upload, archive and expor
 xcodebuild -scheme MyApp -archivePath build/MyApp.xcarchive archive
 xcodebuild -exportArchive -archivePath build/MyApp.xcarchive \
   -exportOptionsPlist ExportOptions.plist -exportPath build
-storeready check build/MyApp.ipa
+readytoship check build/MyApp.ipa
 ```
 
 Exporting needs signing set up on the runner. Without it, check the `.app` inside the
 archive instead:
 
 ```bash
-storeready check build/MyApp.xcarchive/Products/Applications/MyApp.app
+readytoship check build/MyApp.xcarchive/Products/Applications/MyApp.app
 ```
 
 ## Other CI systems
 
-storeready is a single command with [exit codes](usage.md#exit-codes) that any CI system
+readytoship is a single command with [exit codes](usage.md#exit-codes) that any CI system
 understands. Run it after the build step:
 
 ```bash
-pipx install storeready
-storeready check path/to/app-release.aab
+pipx install readytoship
+readytoship check path/to/app-release.aab
 ```
 
 To keep a report other tools can read, write JSON or SARIF to a file and save it as a build
 artifact:
 
 ```bash
-storeready check path/to/app-release.aab --format json > storeready.json
+readytoship check path/to/app-release.aab --format json > readytoship.json
 ```
 
 ## Existing apps: baselines
@@ -118,17 +118,17 @@ An existing app may have findings that can't all be fixed at once. Record them i
 and commit it:
 
 ```bash
-storeready check app-release.aab --write-baseline storeready-baseline.json
+readytoship check app-release.aab --write-baseline readytoship-baseline.json
 ```
 
 Later runs pass the baseline, and fail only on new findings or on recorded ones that got
 worse, for example a `due` finding that became a `blocker` when its deadline passed:
 
 ```bash
-storeready check app-release.aab --baseline storeready-baseline.json
+readytoship check app-release.aab --baseline readytoship-baseline.json
 ```
 
-A baseline belongs to one app; storeready refuses it for another. Write it again after you
+A baseline belongs to one app; readytoship refuses it for another. Write it again after you
 fix findings, so it doesn't keep hiding problems that come back.
 
 ## Choosing when to fail
@@ -144,13 +144,13 @@ To see a deadline before it arrives, add a second step that judges the app as of
 For example, Google Play's 16 KB page deadline of 2027-02-01:
 
 ```bash
-storeready check app-release.aab --as-of 2027-02-01 --fail-on due
+readytoship check app-release.aab --as-of 2027-02-01 --fail-on due
 ```
 
 ## Reproducible results
 
-storeready reads only the files it is given and keeps no history, so the same build checked
-with the same storeready version and the same `--as-of` date gives the same result on any
+readytoship reads only the files it is given and keeps no history, so the same build checked
+with the same readytoship version and the same `--as-of` date gives the same result on any
 machine. Without `--as-of`, the date is today, so a finding can move from `due` to `blocker`
-when a deadline passes. Results also change when you upgrade storeready, because the rule data
+when a deadline passes. Results also change when you upgrade readytoship, because the rule data
 ships with it; see [Versioning](versioning.md).

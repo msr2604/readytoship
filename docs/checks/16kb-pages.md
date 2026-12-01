@@ -9,7 +9,7 @@ Native code supports 16 KB memory pages.
 | Platform | Android |
 | Reads | Native libraries, BundleConfig.pb |
 | Since | 0.2.0 |
-| Rule data | `[android.page_size]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[android.page_size]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -30,7 +30,7 @@ On devices with 16 KB memory pages, libraries aligned to 4 KB may fail to load (
 
 ## How to fix
 
-Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=16384`. Update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When storeready recognises the library, the finding names the SDK version that fixes it.
+Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=16384`. Update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When readytoship recognises the library, the finding names the SDK version that fixes it.
 
 ## Limitations
 
@@ -41,4 +41,4 @@ Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=1638
 
 - <https://developer.android.com/guide/practices/page-sizes> (checked 2026-11-30)
 
-Also: `storeready explain 16kb-pages`.
+Also: `readytoship explain 16kb-pages`.

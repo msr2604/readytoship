@@ -9,7 +9,7 @@ Listed third-party SDKs ship privacy manifests.
 | Platform | iOS |
 | Reads | Frameworks and SDK bundles, Privacy manifests |
 | Since | 0.2.0 |
-| Rule data | `[ios.privacy]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[ios.privacy]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -41,4 +41,4 @@ Update the SDK to a version that includes `PrivacyInfo.xcprivacy`.
 - <https://developer.apple.com/support/third-party-SDK-requirements/> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/technotes/tn3181-debugging-invalid-privacy-manifest> (checked 2026-11-30)
 
-Also: `storeready explain sdk-manifests`.
+Also: `readytoship explain sdk-manifests`.

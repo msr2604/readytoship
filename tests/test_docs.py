@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Any
 
 from helpers import Lib, apk, elf, manifest
-from storeready.android import SUPPORT
-from storeready.core import Context, RuleBook, run
-from storeready.report import data
+from readytoship.android import SUPPORT
+from readytoship.core import Context, RuleBook, run
+from readytoship.report import data
 
 ROOT = Path(__file__).parent.parent
 
@@ -76,13 +76,13 @@ def _conforms(value: Any, node: dict[str, Any], schema: dict[str, Any]) -> None:
 
 
 def test_docs_use_the_current_action_version() -> None:
-    """The action installs the storeready version it is referenced at, so examples must name a
+    """The action installs the readytoship version it is referenced at, so examples must name a
     release that has the action: the current one."""
     import re
 
-    from storeready import __version__
+    from readytoship import __version__
 
     pages = [ROOT / "README.md", *(ROOT / "docs").glob("*.md")]
     for page in [*pages, ROOT / ".github" / "workflows" / "action-test.yml"]:
-        for ref in re.findall(r"msr2604/storeready@v([0-9.]+)", page.read_text(encoding="utf-8")):
+        for ref in re.findall(r"msr2604/readytoship@v([0-9.]+)", page.read_text(encoding="utf-8")):
             assert ref == __version__, f"{page.name} uses the action at v{ref}"

@@ -1,12 +1,12 @@
-# Contributing to storeready
+# Contributing to readytoship
 
 Thank you for helping. Bug reports, rule updates, new checks and documentation fixes are
 welcome.
 
 ## Ways to help
 
-- If storeready flags something the store accepted, or misses something it rejected,
-  [open an issue](https://github.com/msr2604/storeready/issues/new/choose). These reports are
+- If readytoship flags something the store accepted, or misses something it rejected,
+  [open an issue](https://github.com/msr2604/readytoship/issues/new/choose). These reports are
   the most useful, because they show where the rules and the stores' behaviour differ.
 - Stores change deadlines and requirements every year. To report a change, use the
   "Rule changed or missing" issue form and link the official page.
@@ -17,11 +17,11 @@ For security problems, follow [SECURITY.md](SECURITY.md) instead of opening an i
 
 ## Development setup
 
-storeready needs Python 3.12 or newer and has no runtime dependencies.
+readytoship needs Python 3.12 or newer and has no runtime dependencies.
 
 ```bash
-git clone https://github.com/msr2604/storeready
-cd storeready
+git clone https://github.com/msr2604/readytoship
+cd readytoship
 python -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 ```
@@ -44,7 +44,7 @@ generated documentation is current and that every link in the docs resolves.
 
 Rules are data. When a deadline, level, reason code or SDK list changes:
 
-1. Edit [`src/storeready/knowledge/rules.toml`](src/storeready/knowledge/rules.toml).
+1. Edit [`src/readytoship/knowledge/rules.toml`](src/readytoship/knowledge/rules.toml).
 2. Update the section's `source` if the page moved, and set `checked` to today's date.
 3. Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md).
 
@@ -79,7 +79,7 @@ When you add a link to the rule data, run the script once to save a copy of the 
 python scripts/watch_rules.py
 ```
 
-The watcher only tells maintainers that a page changed. storeready itself never connects to the
+The watcher only tells maintainers that a page changed. readytoship itself never connects to the
 network; users get updated rules by upgrading.
 
 ## Adding a check
@@ -87,7 +87,7 @@ network; users get updated rules by upgrading.
 1. Write down the rule first: the official page, the sentence that states the rule, and the
    date. A check without a primary source is not merged.
 2. Add the rule data to `rules.toml`, with `source` and `checked`.
-3. Add a module under `src/storeready/<platform>/checks/`. It defines a class that implements
+3. Add a module under `src/readytoship/<platform>/checks/`. It defines a class that implements
    `core.Check`: an `info = CheckInfo(...)` attribute and a
    `run(self, app, ctx: Context) -> Sequence[Finding]` method. Give the `CheckInfo` a
    `CheckDoc` that documents the check (what it does, why it matters, an example, how to fix,
@@ -108,7 +108,7 @@ network; users get updated rules by upgrading.
 ## Adding a known fix
 
 When the fix for a finding depends on a specific SDK or tool version, add an entry to
-[`src/storeready/knowledge/fixes.toml`](src/storeready/knowledge/fixes.toml) with its source.
+[`src/readytoship/knowledge/fixes.toml`](src/readytoship/knowledge/fixes.toml) with its source.
 Mark it `inferred = true` when the source implies the fix without stating it.
 
 ## Pull requests

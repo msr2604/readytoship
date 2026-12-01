@@ -39,10 +39,10 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           [ -z "$version" ] && exit 0
           for _ in $(seq 20); do
-            python -m pip index versions storeready 2>/dev/null | grep -q "$version" && exit 0
+            python -m pip index versions readytoship 2>/dev/null | grep -q "$version" && exit 0
             sleep 15
           done
-          echo "storeready $version did not appear on PyPI" && exit 1
+          echo "readytoship $version did not appear on PyPI" && exit 1
       - name: A build the store accepts
         id: good
         uses: ./
@@ -80,11 +80,11 @@ jobs:
           cd tests
           python -c "from pathlib import Path; from helpers import apk, manifest; \
             apk(Path('/tmp/good.apk'), manifest('optout'))"
-      - uses: msr2604/storeready@v0.3.2
+      - uses: msr2604/readytoship@v0.4.0
         with:
           app: /tmp/good.apk
       - name: The action installed the version it was referenced at
         env:
           TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
-          "$RUNNER_TEMP/storeready/bin/storeready" --version | grep -x "storeready ${TAG#v}"
+          "$RUNNER_TEMP/readytoship/bin/readytoship" --version | grep -x "readytoship ${TAG#v}"

@@ -1,6 +1,6 @@
 name: rule-watch
 
-# Once a week, fetch every page storeready's rule data cites. When one has changed, open a pull
+# Once a week, fetch every page readytoship's rule data cites. When one has changed, open a pull
 # request (branch rule-watch) that updates the saved page text, with the diff in its
 # description, so a maintainer can update the rules in the same pull request. Nothing is merged
 # automatically. See scripts/watch_rules.py and CONTRIBUTING.md.

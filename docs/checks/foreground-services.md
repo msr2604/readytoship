@@ -9,7 +9,7 @@ Foreground services have the permissions their types need.
 | Platform | Android |
 | Reads | Manifest |
 | Since | 0.3.0 |
-| Rule data | `[android.foreground_services]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[android.foreground_services]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -41,7 +41,7 @@ Add the missing `<uses-permission>` elements, or remove a type the service doesn
 ## Limitations
 
 - Services without `foregroundServiceType` aren't checked: the manifest doesn't say which services are started in the foreground.
-- Runtime permissions such as `CAMERA` must also be granted by the user; storeready checks only that the app requests them.
+- Runtime permissions such as `CAMERA` must also be granted by the user; readytoship checks only that the app requests them.
 - A missing permission is a note, not a break, when the service comes from a library (a class outside the app's own namespace), which may never be started in the foreground, or when the service has another type with everything it needs, since the app can start it with that type alone. Job services are skipped.
 
 ## References
@@ -50,4 +50,4 @@ Add the missing `<uses-permission>` elements, or remove a type the service doesn
 - <https://developer.android.com/develop/background-work/services/fgs/timeout> (checked 2026-11-30)
 - <https://support.google.com/googleplay/android-developer/answer/13392821> (checked 2026-11-30)
 
-Also: `storeready explain foreground-services`.
+Also: `readytoship explain foreground-services`.

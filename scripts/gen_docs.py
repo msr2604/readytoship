@@ -17,9 +17,9 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from storeready.android import SUPPORT as ANDROID
-from storeready.core import CheckInfo, RuleBook
-from storeready.ios import SUPPORT as IOS
+from readytoship.android import SUPPORT as ANDROID
+from readytoship.core import CheckInfo, RuleBook
+from readytoship.ios import SUPPORT as IOS
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "checks"
 PLATFORM = {"android": "Android", "ios": "iOS"}
@@ -46,7 +46,7 @@ def page(info: CheckInfo, book: RuleBook) -> str:
         f"| Reads | {', '.join(doc.reads)} |",
         f"| Since | {doc.since} |",
         f"| Rule data | {', '.join(f'`[{key}]`' for key in info.rules)} in "
-        "[`rules.toml`](../../src/storeready/knowledge/rules.toml) |",
+        "[`rules.toml`](../../src/readytoship/knowledge/rules.toml) |",
         "",
         "## What it does",
         "",
@@ -71,7 +71,7 @@ def page(info: CheckInfo, book: RuleBook) -> str:
         extra = dict.fromkeys(_urls(rule.data))
         extra.pop(rule.source, None)
         lines += [f"- <{url}> (checked {rule.checked})" for url in extra]
-    lines += ["", f"Also: `storeready explain {info.id}`.", ""]
+    lines += ["", f"Also: `readytoship explain {info.id}`.", ""]
     return "\n".join(lines)
 
 
@@ -91,7 +91,7 @@ def index(infos: list[CheckInfo]) -> str:
         HEADER,
         "# Checks",
         "",
-        "storeready runs every check for the platform of the app you give it. Each check has a",
+        "readytoship runs every check for the platform of the app you give it. Each check has a",
         "permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.",
         "",
         "| Check | Platform | What it checks | Since |",
@@ -215,7 +215,7 @@ def deadlines(book: RuleBook) -> str:
         HEADER.replace("check's code", "rule data in rules.toml"),
         "# Deadlines",
         "",
-        "The dated rules in storeready's rule data. storeready judges each app against them on",
+        "The dated rules in readytoship's rule data. readytoship judges each app against them on",
         "the day it runs, or on the day given with `--as-of`, so a finding can move from **due**",
         "to **blocker** when a date passes.",
         "",
@@ -251,7 +251,7 @@ def deadlines(book: RuleBook) -> str:
         "| Targeting API 36 | The edge-to-edge opt-out is ignored | "
         "[`edge-to-edge`](checks/edge-to-edge.md) |",
         "",
-        "Sources and the date each rule was last checked: `storeready rules`.",
+        "Sources and the date each rule was last checked: `readytoship rules`.",
         "",
     ]
     return "\n".join(lines)

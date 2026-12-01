@@ -1,10 +1,10 @@
-"""Cross-checks storeready's ELF reader against pyelftools on real F-Droid libraries.
+"""Cross-checks readytoship's ELF reader against pyelftools on real F-Droid libraries.
 
     python -I studies/validation/elf_crosscheck.py DATA_DIR [--passing N]
 
 Takes every app the F-Droid scan flagged for 16 KB, plus N apps it passed, re-reads the
 first bytes of each 64-bit library and compares the smallest LOAD alignment both readers see.
-Needs pyelftools (pip install pyelftools); storeready itself does not.
+Needs pyelftools (pip install pyelftools); readytoship itself does not.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from elftools.elf.elffile import ELFFile  # type: ignore[import-untyped]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fdroid"))
 from scan import ABIS_64, ELF_PREFIX, REPO, RemoteZip  # noqa: E402
 
-from storeready.android.formats import elf  # noqa: E402
+from readytoship.android.formats import elf  # noqa: E402
 
 
 def theirs(data: bytes) -> int | None:

@@ -1,0 +1,215 @@
+"""Turns a parsed manifest element tree (binary XML from an APK, or protobuf XML from an AAB)
+into the model's Manifest."""
+
+from __future__ import annotations
+
+from readytoship.android.formats import axml
+from readytoship.android.model import (
+    REFERENCE,
+    RESIZE_OPT_OUT,
+    Activity,
+    FormFactor,
+    Manifest,
+    Permission,
+    Service,
+)
+
+# android:screenOrientation enum values (from the platform's attrs).
+ORIENTATIONS = {
+    -1: "unspecified",
+    0: "landscape",
+    1: "portrait",
+    2: "user",
+    3: "behind",
+    4: "sensor",
+    5: "nosensor",
+    6: "sensorLandscape",
+    7: "sensorPortrait",
+    8: "reverseLandscape",
+    9: "reversePortrait",
+    10: "fullSensor",
+    11: "userLandscape",
+    12: "userPortrait",
+    13: "fullUser",
+    14: "locked",
+}
+
+# android:foregroundServiceType flag values, as aapt2 from build-tools 36 lists them.
+FOREGROUND_SERVICE_TYPES = {
+    0x1: "dataSync",
+    0x2: "mediaPlayback",
+    0x4: "phoneCall",
+    0x8: "location",
+    0x10: "connectedDevice",
+    0x20: "mediaProjection",
+    0x40: "camera",
+    0x80: "microphone",
+    0x100: "health",
+    0x200: "remoteMessaging",
+    0x400: "systemExempted",
+    0x800: "shortService",
+    0x2000: "mediaProcessing",
+    0x40000000: "specialUse",
+}
+SPECIAL_USE_SUBTYPE = "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+
+# <uses-feature> names Google Play uses to tell form factors apart.
+FORM_FACTOR_FEATURES = {
+    "android.hardware.type.watch": FormFactor.WEAR,
+    "android.software.leanback": FormFactor.TV,
+    "android.hardware.type.automotive": FormFactor.AUTOMOTIVE,
+    # Apps for the Android XR track require one of these (developer.android.com/develop/xr).
+    "android.software.xr.api.spatial": FormFactor.XR,
+    "android.software.xr.api.openxr": FormFactor.XR,
+}
+
+
+def from_tree(root: axml.Element) -> Manifest:
+    if root.tag != "manifest":
+        raise axml.AxmlError(f"root is <{root.tag}>, not <manifest>")
+    package = _str(root, "package") or "?"
+    uses_sdk = root.find("uses-sdk")
+    min_sdk = _int(uses_sdk, "minSdkVersion")
+    target_value = _value(uses_sdk, "targetSdkVersion")
+    target_is_reference = target_value is not None and target_value.is_reference
+    target_sdk = None if target_is_reference else _int(uses_sdk, "targetSdkVersion")
+    if target_sdk is None and not target_is_reference:
+        target_sdk = min_sdk  # Android's own default
+
+    app = root.find("application")
+    category = app.attrs.get("appCategory") if app else None
+    app_theme = _ref(app, "theme")
+    # A launcher can be declared on an <activity-alias> that points at the real activity.
+    alias_launchers = {
+        _full(_str(alias, "targetActivity") or "", package)
+        for alias in (app.find_all("activity-alias") if app else [])
+        if _is_launcher(alias)
+    }
+    activities = tuple(
+        _activity(el, package, _bool(app, "resizeableActivity"), alias_launchers)
+        for el in (app.find_all("activity") if app else [])
+    )
+    return Manifest(
+        package=package,
+        version_name=_str(root, "versionName") or "",
+        split=_str(root, "split"),
+        min_sdk=min_sdk,
+        target_sdk=target_sdk,
+        target_sdk_is_reference=target_is_reference,
+        is_game=category is not None and category.as_int() == axml.APP_CATEGORY_GAME,
+        form_factor=_form_factor(root),
+        app_opts_out_of_resize=bool(app and _has_opt_out(app)),
+        app_theme=app_theme,
+        activities=activities,
+        permissions=tuple(
+            Permission(_str(el, "name") or "?", _int(el, "maxSdkVersion"))
+            for tag in ("uses-permission", "uses-permission-sdk-23")
+            for el in root.find_all(tag)
+        ),
+        services=tuple(_service(el, package) for el in (app.find_all("service") if app else [])),
+        app_class=_full(name, package) if app and (name := _str(app, "name")) else None,
+    )
+
+
+def _service(el: axml.Element, package: str) -> Service:
+    value = el.attrs.get("foregroundServiceType")
+    flags = value.as_int() if value is not None and not value.is_reference else None
+    types = (
+        None
+        if flags is None
+        else tuple(name for bit, name in FOREGROUND_SERVICE_TYPES.items() if flags & bit)
+    )
+    return Service(
+        name=_full(_str(el, "name") or "?", package),
+        foreground_types=types,
+        special_use_subtype=any(
+            _str(p, "name") == SPECIAL_USE_SUBTYPE for p in el.find_all("property")
+        ),
+        permission=_str(el, "permission"),
+        types_by_reference=value is not None and value.is_reference,
+    )
+
+
+def _form_factor(root: axml.Element) -> FormFactor:
+    for feature in root.find_all("uses-feature"):
+        name = _str(feature, "name")
+        if name in FORM_FACTOR_FEATURES and _bool(feature, "required") is not False:
+            return FORM_FACTOR_FEATURES[name]
+    return FormFactor.PHONE
+
+
+def _full(name: str, package: str) -> str:
+    return package + name if name.startswith(".") else name
+
+
+def _activity(
+    el: axml.Element, package: str, app_resizeable: bool | None, alias_launchers: set[str]
+) -> Activity:
+    name = _full(_str(el, "name") or "?", package)
+    orientation = None
+    value = el.attrs.get("screenOrientation")
+    if value is not None:
+        code = value.as_int()
+        if code is not None:
+            orientation = ORIENTATIONS.get(code, str(code))
+        elif value.is_reference:
+            orientation = REFERENCE
+    resizeable = _bool(el, "resizeableActivity")
+    return Activity(
+        name=name,
+        is_launcher=_is_launcher(el) or name in alias_launchers,
+        orientation=orientation,
+        resizeable=resizeable if resizeable is not None else app_resizeable,
+        min_aspect=_float(el, "minAspectRatio"),
+        max_aspect=_float(el, "maxAspectRatio"),
+        opts_out_of_resize=_has_opt_out(el),
+        theme=_ref(el, "theme"),
+    )
+
+
+def _is_launcher(el: axml.Element) -> bool:
+    for intent in el.find_all("intent-filter"):
+        actions = {_str(a, "name") for a in intent.find_all("action")}
+        categories = {_str(c, "name") for c in intent.find_all("category")}
+        if (
+            "android.intent.action.MAIN" in actions
+            and "android.intent.category.LAUNCHER" in categories
+        ):
+            return True
+    return False
+
+
+def _has_opt_out(el: axml.Element) -> bool:
+    return any(
+        _str(p, "name") == RESIZE_OPT_OUT and _bool(p, "value") is True
+        for p in el.find_all("property")
+    )
+
+
+def _value(el: axml.Element | None, name: str) -> axml.Value | None:
+    return el.attrs.get(name) if el is not None else None
+
+
+def _str(el: axml.Element | None, name: str) -> str | None:
+    value = _value(el, name)
+    return value.as_str() if value else None
+
+
+def _int(el: axml.Element | None, name: str) -> int | None:
+    value = _value(el, name)
+    return value.as_int() if value else None
+
+
+def _bool(el: axml.Element | None, name: str) -> bool | None:
+    value = _value(el, name)
+    return value.as_bool() if value else None
+
+
+def _float(el: axml.Element | None, name: str) -> float | None:
+    value = _value(el, name)
+    return value.as_float() if value else None
+
+
+def _ref(el: axml.Element | None, name: str) -> int | None:
+    value = _value(el, name)
+    return value.data if value is not None and value.is_reference else None

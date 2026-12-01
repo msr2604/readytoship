@@ -1,0 +1,213 @@
+"""Every privacy manifest must be valid: App Store Connect rejects invalid ones (ITMS-91056).
+The rules are Apple's TN3181: key types, approved reason codes per category, and the tracking
+combinations.
+
+Not every rule in TN3181 is enforced the same way. Unreadable files, wrong types, unknown
+categories and unapproved reasons are blockers. Popular SDKs inside App Store apps ship empty
+NSPrivacyAccessedAPITypes arrays (seen in Mattermost 2.46: Starscream, SwiftyJSON,
+SQLite.swift), so the structural rules are notes.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from readytoship.core import (
+    CheckDoc,
+    CheckInfo,
+    Context,
+    Evidence,
+    Finding,
+    Level,
+    Platform,
+    is_array,
+)
+from readytoship.ios.model import IosApp, PrivacyManifest
+
+PREFIX = "NSPrivacyAccessedAPICategory"
+DOCUMENTED_ONLY = "Apple's TN3181 lists this as invalid, but accepted App Store apps contain it."
+
+
+DOC = CheckDoc(
+    reads=("Privacy manifests",),
+    what="Validates every privacy manifest in the app: that it is a readable property list, that "
+    "its keys have the right types, that its categories exist, and that every reason code is "
+    "one Apple approves for its category.",
+    why="App Store Connect rejects apps with invalid privacy manifests (ITMS-91056).",
+    fix="Correct the file using Apple's reason codes, then check it with `plutil -lint`.",
+    example="""[BLOCKER] privacy-reasons: Privacy manifests are valid and use approved reasons
+  - (blocker) PrivacyInfo.xcprivacy: UserDefaults reason 'C617.1' isn't approved""",
+    limitations=(
+        "Some rules in Apple's TN3181 are broken by accepted App Store apps, such as an empty "
+        "`NSPrivacyAccessedAPITypes` array and some tracking-domain combinations. Those are "
+        "reported as notes.",
+    ),
+    since="0.2.0",
+)
+
+
+@dataclass(frozen=True)
+class Problem:
+    key: str  # stable within the manifest, used for the finding's subject
+    what: str
+    fix: str
+    enforced: bool = True  # False: documented by Apple but seen in accepted apps
+
+
+class PrivacyReasons:
+    info = CheckInfo(
+        id="privacy-reasons",
+        platform=Platform.IOS,
+        title="Privacy manifests are valid and use approved reasons",
+        rules=("ios.privacy",),
+        doc=DOC,
+    )
+
+    def run(self, app: IosApp, ctx: Context) -> list[Finding]:
+        rule = ctx.rule("ios.privacy")
+        approved: Mapping[str, Sequence[str]] = rule["reasons"]
+        source: str = rule["reasons_source"]
+        manifests = [m for b in app.bundles for m in b.manifests]
+        findings = [
+            _finding(self.info.id, m, p, source)
+            for m in manifests
+            for p in _unique(problems(m, approved))
+        ]
+        if findings:
+            return findings
+        n = len(manifests)
+        title = (
+            f"{n} privacy manifest{'s' if n != 1 else ''} valid." if n else "No privacy manifests."
+        )
+        return [Finding(self.info.id, Level.OK, "app", title, source=source)]
+
+
+def _finding(check: str, m: PrivacyManifest, p: Problem, source: str) -> Finding:
+    return Finding(
+        check,
+        Level.BLOCKER if p.enforced else Level.NOTE,
+        subject=f"{m.path}:{p.key}",
+        title=f"{m.path}: {p.what}",
+        detail="App Store Connect rejects apps whose privacy manifests are invalid (ITMS-91056)."
+        if p.enforced
+        else DOCUMENTED_ONLY,
+        evidence=(Evidence("manifest", p.what, m.path),),
+        fix=p.fix,
+        source=source,
+    )
+
+
+def _unique(found: Iterator[Problem]) -> list[Problem]:
+    """One finding per problem: a manifest can repeat a broken entry."""
+    return list({p.key: p for p in found}.values())
+
+
+def problems(m: PrivacyManifest, approved: Mapping[str, Sequence[str]]) -> Iterator[Problem]:
+    if m.content is None:
+        yield Problem(
+            "unreadable",
+            f"not a readable property list ({m.error})",
+            "Recreate it from Xcode's App Privacy file template; check it with `plutil -lint`.",
+        )
+        return
+    yield from _tracking(m.content)
+    yield from _api_types(m.content, approved)
+    collected = m.content.get("NSPrivacyCollectedDataTypes")
+    if collected is not None and not is_array(collected):
+        yield Problem(
+            "NSPrivacyCollectedDataTypes",
+            "NSPrivacyCollectedDataTypes must be an array",
+            "Make it an array of dictionaries.",
+        )
+
+
+def _tracking(c: Mapping[str, Any]) -> Iterator[Problem]:
+    tracking = c.get("NSPrivacyTracking")
+    domains = c.get("NSPrivacyTrackingDomains")
+    if tracking is not None and not isinstance(tracking, bool):
+        yield Problem(
+            "NSPrivacyTracking", "NSPrivacyTracking must be a Boolean", "Set it to YES or NO."
+        )
+    if domains is not None:
+        if not is_array(domains) or not all(isinstance(d, str) for d in domains):
+            yield Problem(
+                "NSPrivacyTrackingDomains",
+                "NSPrivacyTrackingDomains must be an array of strings",
+                "List host names only.",
+            )
+            return
+        for d in domains:
+            if "/" in d or "?" in d:
+                yield Problem(
+                    f"domain:{d}",
+                    f"tracking domain {d!r} has a path, query or trailing slash",
+                    "Use the host name only, e.g. ads.example.com.",
+                    enforced=False,
+                )
+    has_domains = is_array(domains) and len(domains) > 0
+    if tracking is True and not has_domains:
+        yield Problem(
+            "tracking-without-domains",
+            "NSPrivacyTracking is YES but no tracking domains are listed",
+            "List the domains used for tracking.",
+            enforced=False,
+        )
+    if tracking is False and has_domains:
+        yield Problem(
+            "domains-without-tracking",
+            "tracking domains are listed but NSPrivacyTracking is NO",
+            "Set NSPrivacyTracking to YES or remove the domains.",
+            enforced=False,
+        )
+
+
+def _api_types(c: Mapping[str, Any], approved: Mapping[str, Sequence[str]]) -> Iterator[Problem]:
+    entries = c.get("NSPrivacyAccessedAPITypes")
+    if entries is None:
+        return
+    if not is_array(entries):
+        yield Problem(
+            "NSPrivacyAccessedAPITypes",
+            "NSPrivacyAccessedAPITypes must be an array of dictionaries",
+            "Fix its type.",
+        )
+        return
+    if not entries:
+        yield Problem(
+            "NSPrivacyAccessedAPITypes:empty",
+            "NSPrivacyAccessedAPITypes is empty",
+            "Remove the empty array.",
+            enforced=False,
+        )
+    for i, entry in enumerate(entries):
+        if not isinstance(entry, Mapping):
+            yield Problem(f"entry{i}", f"API entry {i + 1} is not a dictionary", "Fix the entry.")
+            continue
+        category = entry.get("NSPrivacyAccessedAPIType")
+        if not isinstance(category, str) or category not in approved:
+            shown = category if isinstance(category, str) else type(category).__name__
+            yield Problem(
+                f"type:{shown}",
+                f"unknown API category {shown!r}",
+                "Use one of Apple's NSPrivacyAccessedAPIType values.",
+            )
+            continue
+        short = category.removeprefix(PREFIX)
+        codes = approved[category]
+        reasons = entry.get("NSPrivacyAccessedAPITypeReasons")
+        if not is_array(reasons) or not reasons:
+            yield Problem(
+                f"{short}:none",
+                f"{short} has no reasons",
+                f"Add an approved reason: {', '.join(codes)}.",
+            )
+            continue
+        for reason in reasons:
+            if not isinstance(reason, str) or reason not in codes:
+                yield Problem(
+                    f"{short}:{reason}",
+                    f"{short} reason {reason!r} isn't approved",
+                    f"Use one of {', '.join(codes)}.",
+                )

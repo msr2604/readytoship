@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "storeready"
+name = "readytoship"
 dynamic = ["version"]
 description = "Find what the app stores will refuse in your Android or iOS build, before you upload it."
 readme = "docs/pypi.md"  # PyPI can't render the README's diagrams or relative links
@@ -30,26 +30,26 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/msr2604/storeready"
-Documentation = "https://github.com/msr2604/storeready/tree/main/docs"
-Source = "https://github.com/msr2604/storeready"
-Issues = "https://github.com/msr2604/storeready/issues"
-Changelog = "https://github.com/msr2604/storeready/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/msr2604/readytoship"
+Documentation = "https://github.com/msr2604/readytoship/tree/main/docs"
+Source = "https://github.com/msr2604/readytoship"
+Issues = "https://github.com/msr2604/readytoship/issues"
+Changelog = "https://github.com/msr2604/readytoship/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff==0.17.6", "mypy==2.4.1"]  # pinned: new lint rules should land in a PR, not break CI
 
 [project.scripts]
-storeready = "storeready.cli:main"
+readytoship = "readytoship.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-storeready = ["knowledge/*.toml", "py.typed"]
+readytoship = ["knowledge/*.toml", "py.typed"]
 
 [tool.setuptools.dynamic]
-version = { attr = "storeready.__version__" }
+version = { attr = "readytoship.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -65,7 +65,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
 # Each check's documentation quotes real report output, whose lines are longer than code lines.
-"src/storeready/*/checks/*.py" = ["E501"]
+"src/readytoship/*/checks/*.py" = ["E501"]
 
 [tool.mypy]
 strict = true

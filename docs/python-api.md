@@ -11,8 +11,8 @@ The readers need nothing outside the standard library. Each raises its own error
 import zipfile
 from pathlib import Path
 
-from storeready.android.formats import axml, bundle, elf
-from storeready.ios.formats import macho
+from readytoship.android.formats import axml, bundle, elf
+from readytoship.ios.formats import macho
 
 apk = zipfile.ZipFile("app.apk")
 apk_manifest = axml.parse(apk.read("AndroidManifest.xml"))  # binary XML
@@ -30,8 +30,8 @@ symbols = macho.imported_symbols(Path("MyApp").read_bytes())  # thin or universa
 ```python
 from pathlib import Path
 
-from storeready.android.load import load as load_android
-from storeready.ios.load import load as load_ios
+from readytoship.android.load import load as load_android
+from readytoship.ios.load import load as load_ios
 
 app = load_android([Path("base.apk"), Path("split_config.arm64_v8a.apk")])
 print(app.manifest.target_sdk, app.manifest.form_factor, len(app.native_libs))
@@ -45,8 +45,8 @@ print(ios_app.identity.app_id, ios_app.sdk)
 ```python
 from datetime import date
 
-from storeready.android.checks import PageSize
-from storeready.core import Context, RuleBook
+from readytoship.android.checks import PageSize
+from readytoship.core import Context, RuleBook
 
 # app from the section above
 ctx = Context(today=date.today(), rules=RuleBook.load())
@@ -57,10 +57,10 @@ for finding in PageSize().run(app, ctx):
 ## Running every check with the engine
 
 ```python
-from storeready import advice
-from storeready.android import SUPPORT
-from storeready.core import run
-from storeready.report import data, text
+from readytoship import advice
+from readytoship.android import SUPPORT
+from readytoship.core import run
+from readytoship.report import data, text
 
 # app and ctx from the sections above
 frameworks = advice.frameworks(SUPPORT.platform, app.facts())

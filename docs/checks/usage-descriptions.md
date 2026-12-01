@@ -9,7 +9,7 @@ Protected resources the code uses have purpose strings.
 | Platform | iOS |
 | Reads | Binaries, Info.plist |
 | Since | 0.2.0 |
-| Rule data | `[ios.usage]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[ios.usage]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -38,4 +38,4 @@ Add the purpose string with a sentence that explains why the app needs access, o
 
 - <https://developer.apple.com/documentation/uikit/requesting-access-to-protected-resources> (checked 2026-11-30)
 
-Also: `storeready explain usage-descriptions`.
+Also: `readytoship explain usage-descriptions`.

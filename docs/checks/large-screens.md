@@ -9,7 +9,7 @@ Screens work when large screens ignore orientation and size limits.
 | Platform | Android |
 | Reads | Manifest |
 | Since | 0.2.0 |
-| Rule data | `[android.large_screen]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[android.large_screen]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -46,4 +46,4 @@ Make each listed screen work in landscape and in resized windows and keep its st
 - <https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability> (checked 2026-11-30)
 - <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-11-30)
 
-Also: `storeready explain large-screens`.
+Also: `readytoship explain large-screens`.

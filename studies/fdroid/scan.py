@@ -1,4 +1,4 @@
-"""Scans every F-Droid app updated in the last year with storeready's Android checks.
+"""Scans every F-Droid app updated in the last year with readytoship's Android checks.
 
 It downloads only what the checks read: each APK's zip directory, its manifest and the first
 bytes of each 64-bit native library (HTTP range requests), not whole APKs.
@@ -26,11 +26,11 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from storeready.android.checks import CHECKS
-from storeready.android.formats import axml, elf
-from storeready.android.manifest import from_tree
-from storeready.android.model import AndroidApp, NativeLib
-from storeready.core import Context, RuleBook, run
+from readytoship.android.checks import CHECKS
+from readytoship.android.formats import axml, elf
+from readytoship.android.manifest import from_tree
+from readytoship.android.model import AndroidApp, NativeLib
+from readytoship.core import Context, RuleBook, run
 
 REPO = "https://f-droid.org/repo"
 AS_OF = date(2026, 11, 30)
@@ -39,7 +39,7 @@ ABIS_64 = ("arm64-v8a", "x86_64")
 ELF_PREFIX = 16384  # program headers sit at the start of the file
 MANY_LIBS = 100  # above this, download the whole APK once
 EXTRA_MAX = 16384 + 64  # zipalign pads the local extra field up to a page
-USER_AGENT = "storeready-scan/0.1"
+USER_AGENT = "readytoship-scan/0.1"
 # python.org builds on macOS ship without CA certificates; fall back to the system's.
 _CAFILE = os.environ.get("SSL_CERT_FILE") or (
     "/etc/ssl/cert.pem" if Path("/etc/ssl/cert.pem").exists() else None

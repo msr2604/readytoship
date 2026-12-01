@@ -1,4 +1,4 @@
-"""Watches the official pages storeready's rules come from, and reports the ones that changed.
+"""Watches the official pages readytoship's rules come from, and reports the ones that changed.
 
     python scripts/watch_rules.py [--report report.md]
 
@@ -8,7 +8,7 @@ Changed pages are saved and listed in the report with a diff, so a maintainer ca
 and update the rule data. The weekly workflow .github/workflows/rule-watch.yml runs this and
 opens a pull request with the new copies and the report.
 
-This is maintainer tooling: storeready itself never connects to the network.
+This is maintainer tooling: readytoship itself never connects to the network.
 """
 
 from __future__ import annotations
@@ -30,9 +30,9 @@ from typing import Any
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
-KNOWLEDGE = ROOT / "src" / "storeready" / "knowledge"
+KNOWLEDGE = ROOT / "src" / "readytoship" / "knowledge"
 SNAPSHOTS = ROOT / ".github" / "rule-sources"
-USER_AGENT = "storeready-rule-watch (+https://github.com/msr2604/storeready)"
+USER_AGENT = "readytoship-rule-watch (+https://github.com/msr2604/readytoship)"
 DIFF_LINES = 80  # per page in the report; the saved snapshot has the rest
 
 
@@ -251,7 +251,7 @@ def compare(url: str, text: str, result: Result) -> None:
 
 
 def report(result: Result, cited: Mapping[str, list[str]]) -> str:
-    out = ["Pages that storeready's rule data cites have changed since the last check.", ""]
+    out = ["Pages that readytoship's rule data cites have changed since the last check.", ""]
     if result.gone:
         out += ["## Pages that no longer exist", ""]
         out += [f"- {url} ({error}), used by {', '.join(cited[url])}" for url, error in result.gone]
@@ -272,7 +272,7 @@ def report(result: Result, cited: Mapping[str, list[str]]) -> str:
         "re-read. If nothing in the rules changed, merging just saves the new page copies.",
         "GitHub holds CI on pull requests opened by Actions until a maintainer clicks",
         '"Approve and run workflows" on this pull request; the checks must pass to merge. See',
-        "[CONTRIBUTING.md](https://github.com/msr2604/storeready/blob/main/CONTRIBUTING.md).",
+        "[CONTRIBUTING.md](https://github.com/msr2604/readytoship/blob/main/CONTRIBUTING.md).",
     ]
     return "\n".join(out) + "\n"
 

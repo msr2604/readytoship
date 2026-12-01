@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from ios_helpers import app_files, fat, info, macho, manifest, write_app, write_ipa
-from storeready.core import Context, Finding, Level, LoadError
-from storeready.ios.checks import (
+from readytoship.core import Context, Finding, Level, LoadError
+from readytoship.ios.checks import (
     IpadMultitasking,
     LiquidGlass,
     PrivacyManifest,
@@ -20,9 +20,9 @@ from storeready.ios.checks import (
     UsageDescriptions,
     XcodeSdk,
 )
-from storeready.ios.formats import macho as macho_mod
-from storeready.ios.load import load
-from storeready.ios.model import IosApp
+from readytoship.ios.formats import macho as macho_mod
+from readytoship.ios.load import load
+from readytoship.ios.model import IosApp
 
 Ctx = Callable[..., Context]
 FILE_TIME = "NSPrivacyAccessedAPICategoryFileTimestamp"

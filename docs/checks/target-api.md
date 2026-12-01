@@ -9,7 +9,7 @@ Targets the API level Google Play requires.
 | Platform | Android |
 | Reads | Manifest |
 | Since | 0.2.0 |
-| Rule data | `[android.target_api]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[android.target_api]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -41,4 +41,4 @@ Raise `targetSdk` to the required level and test the behaviour changes of each l
 - <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-11-30)
 - <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-11-30)
 
-Also: `storeready explain target-api`.
+Also: `readytoship explain target-api`.

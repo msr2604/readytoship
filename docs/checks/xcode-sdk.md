@@ -9,7 +9,7 @@ Built with the Xcode, SDK and minimum iOS that uploads need.
 | Platform | iOS |
 | Reads | Info.plist |
 | Since | 0.2.0 |
-| Rule data | `[ios.sdk]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[ios.sdk]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -40,4 +40,4 @@ Build with the required Xcode and SDK, and raise the deployment target if it is 
 
 - <https://developer.apple.com/news/upcoming-requirements/> (checked 2026-11-30)
 
-Also: `storeready explain xcode-sdk`.
+Also: `readytoship explain xcode-sdk`.

@@ -1,6 +1,6 @@
 # Validation (2026-11-30)
 
-How far storeready's results can be trusted, checked against independent tools and real apps.
+How far readytoship's results can be trusted, checked against independent tools and real apps.
 
 ## Android
 
@@ -9,15 +9,15 @@ How far storeready's results can be trusted, checked against independent tools a
 | Manifest reading (`targetSdkVersion`) | F-Droid's own index, 3,264 apps | 3,264 / 3,264 equal |
 | Manifest reading (all attributes) | `aapt2 dump xmltree` on Open Food Facts and test manifests | equal |
 | Zip offset of stored `.so` (16 KB) | `zipalign -c -P 16` on a passing and a failing APK, and Open Food Facts | equal both ways |
-| ELF LOAD alignment (16 KB) | pyelftools, 2,252 libraries from 267 F-Droid apps (all 167 flagged apps plus 100 passing) | 527 / 527 equal where pyelftools could read the first 16 KB; it needs whole files, so 100 of the other 1,725 were downloaded whole: 100 / 100 equal. storeready never failed to read one. |
+| ELF LOAD alignment (16 KB) | pyelftools, 2,252 libraries from 267 F-Droid apps (all 167 flagged apps plus 100 passing) | 527 / 527 equal where pyelftools could read the first 16 KB; it needs whole files, so 100 of the other 1,725 were downloaded whole: 100 / 100 equal. readytoship never failed to read one. |
 
 Scripts: `elf_crosscheck.py`, `elf_fullfile.py` (need pyelftools).
 
 Found and fixed: scripts and zip archives that apps ship as `lib*.so` (so Android unpacks
 them) were reported as unreadable libraries. They are never loaded, so they are now ignored.
 
-Not checked: that a screen storeready lists for large screens actually looks wrong on a
-tablet. storeready reports the declared limits; whether the layout copes is a runtime question.
+Not checked: that a screen readytoship lists for large screens actually looks wrong on a
+tablet. readytoship reports the declared limits; whether the layout copes is a runtime question.
 
 ## iOS
 
@@ -33,15 +33,15 @@ Six release `.ipa` files from GitHub releases, read only, never installed:
 | SideStore 0.7.0 | Swift (native) | no |
 
 - **Release builds keep the symbols the check needs.** Imported symbols were found in every
-  release binary. On a debug build, storeready's symbol list equals `nm -u` (1,303 / 1,303).
+  release binary. On a debug build, readytoship's symbol list equals `nm -u` (1,303 / 1,303).
 - **Detected API use against SDKs' own manifests.** In the 17 embedded frameworks that ship a
-  privacy manifest, every category the SDK's authors declared was also found by storeready
-  (7 / 7 from imported symbols; 2 more only from selector names). storeready found one
+  privacy manifest, every category the SDK's authors declared was also found by readytoship
+  (7 / 7 from imported symbols; 2 more only from selector names). readytoship found one
   category an SDK didn't declare (SideStore's OpenSSL build uses `stat`/`fstat`).
 - **Calibrated on an App Store app.** At first every app was a blocker, including Mattermost,
   which the App Store accepted. Two causes:
   - Apple documents that each framework declares its own use, but Mattermost's
-    `hermesvm.framework` has no manifest and the app's manifest covers it. storeready now
+    `hermesvm.framework` has no manifest and the app's manifest covers it. readytoship now
     blocks only when a category is used and declared *nowhere* in the app; per-framework
     gaps are notes.
   - A selector name in a binary (`activeInputModes` in Intune) is weak evidence. Alone, it is
@@ -65,11 +65,11 @@ official releases; read, never run).
   wording: "-Your" with no space, an en dash, a no-break space before the dash, SDKs named
   inside another framework ("…Stipop.framework…, which includes OneSignalOutcomes, an SDK"),
   and bare codes in subject lines (now ignored instead of matching everything).
-- **Detection.** On the two SDK binaries, everything storeready flagged was in Apple's email
+- **Detection.** On the two SDK binaries, everything readytoship flagged was in Apple's email
   (3 of 3 categories), but it found 3 of Apple's 6: the rest came from the apps' own
   executables, which can't be rebuilt from public sources. For 91061, 8 of 9 named SDKs were
   flagged; the miss is an SDK merged inside another framework.
-- **Matching.** Apple names the executable (the app or an extension); storeready names the
+- **Matching.** Apple names the executable (the app or an extension); readytoship names the
   framework where it found the API. Matching required the same bundle, so emails confirmed
   nothing. Matching is now by category, preferring the same bundle.
 

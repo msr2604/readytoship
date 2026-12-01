@@ -1,19 +1,19 @@
 name: Bug report
-description: storeready crashed, or reported something wrong about an app.
+description: readytoship crashed, or reported something wrong about an app.
 labels: [bug]
 body:
   - type: input
     id: version
     attributes:
-      label: storeready version
-      description: The output of `storeready --version`.
+      label: readytoship version
+      description: The output of `readytoship --version`.
     validations:
       required: true
   - type: input
     id: command
     attributes:
       label: Command
-      placeholder: storeready check app.aab --format json
+      placeholder: readytoship check app.aab --format json
     validations:
       required: true
   - type: textarea

@@ -1,8 +1,8 @@
-# storeready
+# readytoship
 
 [![PyPI][pypi-badge]][pypi] [![CI][ci-badge]][ci] [![Python][python-badge]][python] [![License][license-badge]](LICENSE)
 
-storeready checks a built Android or iOS app (`.apk`, `.aab`, `.ipa` or `.app`) against the
+readytoship checks a built Android or iOS app (`.apk`, `.aab`, `.ipa` or `.app`) against the
 current rules of Google Play and the App Store. It reports what the store will refuse and what
 will behave differently under new rules, with the official source for each rule and how to fix
 the problem.
@@ -20,17 +20,17 @@ the same apps can differ.
 Element 1.6.62 targets an API level that Google Play no longer accepts for updates, and one
 screen is locked to portrait:
 
-![storeready report for Element 1.6.62](docs/images/element.svg)
+![readytoship report for Element 1.6.62](docs/images/element.svg)
 
 DuckDuckGo 5.303.0 has 23 screens locked to portrait. They rely on an opt-out property that
 stops working when the app targets API 37:
 
-![storeready report for DuckDuckGo 5.303.0, trimmed](docs/images/duckduckgo.svg)
+![readytoship report for DuckDuckGo 5.303.0, trimmed](docs/images/duckduckgo.svg)
 
 Mattermost 2.46.2 keeps the pre-Liquid Glass design with a key that Apple ignores once the app
 is built with the iOS 27 SDK:
 
-![storeready report for Mattermost 2.46.2](docs/images/mattermost.svg)
+![readytoship report for Mattermost 2.46.2](docs/images/mattermost.svg)
 
 ## How it works
 
@@ -55,18 +55,18 @@ Each rule records its source and the date it was last checked; the
 ## Installation
 
 ```bash
-pipx install storeready
+pipx install readytoship
 ```
 
-storeready needs Python 3.12 or newer and has no other dependencies. For uv, pip and other
+readytoship needs Python 3.12 or newer and has no other dependencies. For uv, pip and other
 options, see [Installation](docs/installation.md).
 
 ## Quick start
 
 ```bash
-storeready check app-release.aab
-storeready check MyApp.ipa
-storeready explain 16kb-pages
+readytoship check app-release.aab
+readytoship check MyApp.ipa
+readytoship explain 16kb-pages
 ```
 
 Each finding has a level: `blocker` (refused now), `due` (refused from a known date), `breaks`
@@ -75,22 +75,22 @@ through a full report.
 
 ## Continuous integration
 
-storeready exits with `1` when a finding is a blocker, so the CI job fails. On GitHub, its
+readytoship exits with `1` when a finding is a blocker, so the CI job fails. On GitHub, its
 action runs it in one step and writes a SARIF report for code scanning:
 
 ```yaml
-- uses: msr2604/storeready@v0.3.2
+- uses: msr2604/readytoship@v0.4.0
   with:
     app: app-release.aab
 - name: Upload findings
-  if: always() && hashFiles('storeready.sarif') != ''
+  if: always() && hashFiles('readytoship.sarif') != ''
   uses: github/codeql-action/upload-sarif@v4
   with:
-    sarif_file: storeready.sarif
+    sarif_file: readytoship.sarif
 ```
 
 [Continuous integration](docs/ci.md) has a complete workflow, other CI systems, and baselines
-for adopting storeready on an existing app.
+for adopting readytoship on an existing app.
 
 ## Documentation
 
@@ -107,10 +107,10 @@ for adopting storeready on an existing app.
 
 - A clean report doesn't mean the app will be approved. App review also covers behaviour,
   content and metadata.
-- storeready finds API use from the symbols in the binaries. Code that reaches an API another
+- readytoship finds API use from the symbols in the binaries. Code that reaches an API another
   way can be missed. Each check's page lists its limitations.
 - Apple doesn't publish how its upload checks work. When accepted App Store apps break a rule
-  Apple documents, storeready reports that rule as a note.
+  Apple documents, readytoship reports that rule as a note.
 
 ## Contributing
 
@@ -120,14 +120,14 @@ security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-storeready is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for
+readytoship is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for
 attribution. "Android" and "Google Play" are trademarks of Google LLC; "Apple", "App Store",
-"iOS" and "Xcode" are trademarks of Apple Inc. storeready is not affiliated with either.
+"iOS" and "Xcode" are trademarks of Apple Inc. readytoship is not affiliated with either.
 
-[pypi-badge]: https://img.shields.io/pypi/v/storeready?color=blue
-[pypi]: https://pypi.org/project/storeready/
-[ci-badge]: https://github.com/msr2604/storeready/actions/workflows/ci.yml/badge.svg?branch=main
-[ci]: https://github.com/msr2604/storeready/actions/workflows/ci.yml
+[pypi-badge]: https://img.shields.io/pypi/v/readytoship?color=blue
+[pypi]: https://pypi.org/project/readytoship/
+[ci-badge]: https://github.com/msr2604/readytoship/actions/workflows/ci.yml/badge.svg?branch=main
+[ci]: https://github.com/msr2604/readytoship/actions/workflows/ci.yml
 [python-badge]: https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue
 [python]: https://www.python.org
 [license-badge]: https://img.shields.io/badge/license-Apache--2.0-blue

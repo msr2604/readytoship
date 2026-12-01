@@ -14,12 +14,12 @@ import pytest
 
 from helpers import PAGE, aab, apk, bundle_config, elf, fixture, manifest
 from ios_helpers import app_files, fat, info, macho, write_app, write_ipa
-from storeready.android.formats import arsc, axml, bundle
-from storeready.android.formats import elf as elf_mod
-from storeready.android.load import load as load_android
-from storeready.core import LoadError
-from storeready.ios.formats import macho as macho_mod
-from storeready.ios.load import load as load_ios
+from readytoship.android.formats import arsc, axml, bundle
+from readytoship.android.formats import elf as elf_mod
+from readytoship.android.load import load as load_android
+from readytoship.core import LoadError
+from readytoship.ios.formats import macho as macho_mod
+from readytoship.ios.load import load as load_ios
 
 SEEDS = range(40)
 
@@ -124,8 +124,8 @@ def test_truncated_info_plist_is_a_load_error(tmp_path: Path) -> None:
 def test_odd_privacy_manifest_types_do_not_crash(tmp_path: Path, value: object) -> None:
     from datetime import date
 
-    from storeready.core import Context, RuleBook
-    from storeready.ios.checks import PrivacyManifest, PrivacyReasons
+    from readytoship.core import Context, RuleBook
+    from readytoship.ios.checks import PrivacyManifest, PrivacyReasons
 
     files = {"PrivacyInfo.xcprivacy": plistlib.dumps({"NSPrivacyAccessedAPITypes": value})}
     app = load_ios([write_app(tmp_path / "X.app", app_files(info(), files))])
@@ -209,7 +209,7 @@ def test_deeply_nested_plists_are_unreadable_not_a_crash(tmp_path: Path) -> None
 
 
 def test_deeply_nested_protobuf_manifest_is_a_load_error(tmp_path: Path) -> None:
-    from storeready.android.formats import protobuf
+    from readytoship.android.formats import protobuf
 
     def length(n: int) -> bytes:
         out = bytearray()
@@ -248,7 +248,7 @@ def test_every_manifest_attribute_read_has_a_fallback_id() -> None:
     """Shrinkers can strip attribute names; the reader then falls back to resource ids."""
     import re
 
-    source = (Path(__file__).parent.parent / "src/storeready/android/manifest.py").read_text()
+    source = (Path(__file__).parent.parent / "src/readytoship/android/manifest.py").read_text()
     read = set(re.findall(r'_(?:str|int|bool|float|ref|value)\([^,()]+, "(\w+)"\)', source))
     read |= set(re.findall(r'attrs\.get\("(\w+)"\)', source))
     read -= {"package", "split"}  # attributes of <manifest> itself, not android: ones

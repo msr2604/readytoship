@@ -1,5 +1,5 @@
 name: Rule changed or missing
-description: A store changed a deadline or a requirement, or storeready doesn't check one yet.
+description: A store changed a deadline or a requirement, or readytoship doesn't check one yet.
 labels: [rules]
 body:
   - type: textarea

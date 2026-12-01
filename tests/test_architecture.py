@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-SRC = Path(__file__).parent.parent / "src" / "storeready"
+SRC = Path(__file__).parent.parent / "src" / "readytoship"
 
-# package -> storeready packages it may import ("storeready" is the root, for __version__)
+# package -> readytoship packages it may import ("readytoship" is the root, for __version__)
 ALLOWED: dict[str, set[str]] = {
     "core": {"core"},
     "knowledge": set(),
@@ -28,9 +28,9 @@ ALLOWED: dict[str, set[str]] = {
     "ios": {"ios", "ios.formats", "ios.model", "ios.privacy", "ios.checks", "core"},
     "ios.checks": {"ios.checks", "ios.model", "ios.privacy", "core"},
     "advice": {"core"},
-    "report": {"core", "storeready"},
+    "report": {"core", "readytoship"},
     "cli": {"*"},
-    "storeready": {"storeready", "cli"},
+    "readytoship": {"readytoship", "cli"},
 }
 
 
@@ -40,15 +40,15 @@ def _package(path: Path) -> str:
     if parts[-1] == "__init__":
         parts = parts[:-1]
     if not parts or parts == ["__main__"]:
-        return "storeready"
+        return "readytoship"
     if parts[0] in ("android", "ios") and len(parts) > 1 and parts[1] in _OWN_NAME:
         return ".".join(parts[:2])
     return parts[0]
 
 
 def _imports(path: Path) -> set[str]:
-    """Every storeready module a file imports. `from storeready.ios import privacy` counts as
-    storeready.ios.privacy (a module), `from storeready.core import Level` as storeready.core."""
+    """Every readytoship module a file imports. `from readytoship.ios import privacy` counts as
+    readytoship.ios.privacy (a module), `from readytoship.core import Level` as readytoship.core."""
     found: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.ImportFrom) and node.level:
@@ -56,7 +56,7 @@ def _imports(path: Path) -> set[str]:
         if (
             isinstance(node, ast.ImportFrom)
             and node.module
-            and node.module.startswith("storeready")
+            and node.module.startswith("readytoship")
         ):
             for alias in node.names:
                 candidate = f"{node.module}.{alias.name}"
@@ -66,7 +66,7 @@ def _imports(path: Path) -> set[str]:
                 )
                 found.add(candidate if is_module else node.module)
         elif isinstance(node, ast.Import):
-            found |= {a.name for a in node.names if a.name.startswith("storeready")}
+            found |= {a.name for a in node.names if a.name.startswith("readytoship")}
     return found
 
 
@@ -79,7 +79,7 @@ _OWN_NAME = {"formats", "checks", "model", "privacy"}
 def _target(module: str) -> str:
     parts = module.split(".")[1:]
     if not parts:
-        return "storeready"
+        return "readytoship"
     if parts[0] in ("android", "ios") and len(parts) > 1 and parts[1] in _OWN_NAME:
         return ".".join(parts[:2])
     return parts[0]
@@ -116,8 +116,8 @@ def test_checks_do_not_import_each_other() -> None:
 
 
 def test_every_check_is_registered_once_with_a_unique_id() -> None:
-    from storeready.android import SUPPORT as ANDROID
-    from storeready.ios import SUPPORT as IOS
+    from readytoship.android import SUPPORT as ANDROID
+    from readytoship.ios import SUPPORT as IOS
 
     ids = [c.info.id for s in (ANDROID, IOS) for c in s.checks]
     assert len(ids) == len(set(ids))
@@ -131,6 +131,6 @@ def test_every_check_is_registered_once_with_a_unique_id() -> None:
         for check in support.checks:
             assert check.info.platform is support.platform
             for rule in check.info.rules:
-                from storeready.core import RuleBook
+                from readytoship.core import RuleBook
 
                 RuleBook.load().rule(rule)  # every rule a check names exists

@@ -2,7 +2,7 @@
 
 # Checks
 
-storeready runs every check for the platform of the app you give it. Each check has a
+readytoship runs every check for the platform of the app you give it. Each check has a
 permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 
 | Check | Platform | What it checks | Since |

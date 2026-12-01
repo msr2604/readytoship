@@ -4,7 +4,7 @@ Choose a format with `--format`. Every format describes the same findings.
 
 ## Text
 
-The default, for reading in a terminal. The header names the app, the frameworks storeready
+The default, for reading in a terminal. The header names the app, the frameworks readytoship
 recognised (`Frameworks found:`) and a count of findings by level. Then comes one block per
 check, worst first, with each finding's level, title, explanation and fix. `--verbose` adds
 the evidence, the rule's source and the finding id. See
@@ -15,13 +15,13 @@ The text format may change in any release. Programs should read JSON or SARIF.
 ## JSON
 
 ```bash
-storeready check app.aab --format json > storeready.json
+readytoship check app.aab --format json > readytoship.json
 ```
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/msr2604/storeready/main/docs/schemas/report-v1.schema.json",
-  "tool": { "name": "storeready", "version": "0.3.2" },
+  "$schema": "https://raw.githubusercontent.com/msr2604/readytoship/main/docs/schemas/report-v1.schema.json",
+  "tool": { "name": "readytoship", "version": "0.4.0" },
   "app": {
     "platform": "android",
     "id": "org.openfoodfacts.scanner",
@@ -63,7 +63,7 @@ added; see [Versioning](versioning.md).
 |---|---|
 | `findings[].id` | The finding id, made from the check and the subject, so it stays the same across builds. Used by baselines and SARIF. |
 | `findings[].level` | `ok`, `note`, `breaks`, `due` or `blocker`. |
-| `findings[].owner` | Who has to act: `app`, `ndk`, or `sdk:<name>` when storeready recognises the SDK. |
+| `findings[].owner` | Who has to act: `app`, `ndk`, or `sdk:<name>` when readytoship recognises the SDK. |
 | `findings[].source` | The official page the rule comes from. |
 | `suppressed` | Findings hidden by `--baseline`, in the same form as `findings`. |
 | `errors` | Checks that failed. When this isn't empty, the exit code is `3`. |
@@ -72,20 +72,20 @@ added; see [Versioning](versioning.md).
 ## SARIF
 
 ```bash
-storeready check app.aab --format sarif > storeready.sarif
+readytoship check app.aab --format sarif > readytoship.sarif
 ```
 
 [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) is the format
-GitHub code scanning and other CI viewers read. storeready maps its report like this:
+GitHub code scanning and other CI viewers read. readytoship maps its report like this:
 
-| storeready | SARIF |
+| readytoship | SARIF |
 |---|---|
 | Check | `rule`, with the check id and title |
 | Finding | `result`, located at the app file, with the subject as a logical location |
 | `blocker` | `level: error` |
 | `due`, `breaks` | `level: warning` |
 | `note` | `level: note` |
-| Finding id | `partialFingerprints["storeready/v1"]`, so viewers track a finding across runs |
+| Finding id | `partialFingerprints["readytoship/v1"]`, so viewers track a finding across runs |
 | Baselined finding | A result with a `suppressions` entry (justification `baseline`) |
 | Failed check | `invocations[0].executionSuccessful: false`, with the error as a notification |
 

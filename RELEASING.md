@@ -1,6 +1,6 @@
 # Releasing
 
-Releases are published to [PyPI](https://pypi.org/project/storeready/) by the
+Releases are published to [PyPI](https://pypi.org/project/readytoship/) by the
 [`release`](.github/workflows/release.yml) workflow when a GitHub release is published. No
 password or token is stored anywhere: PyPI trusts that workflow in this repository.
 
@@ -11,16 +11,16 @@ until the first release creates the project):
 
 | Field | Value |
 |---|---|
-| PyPI project name | `storeready` |
+| PyPI project name | `readytoship` |
 | Owner | `msr2604` |
-| Repository name | `storeready` |
+| Repository name | `readytoship` |
 | Workflow name | `release.yml` |
 | Environment name | `pypi` |
 
 ## Making a release
 
-1. Update `__version__` in `src/storeready/__init__.py` and `version` in `CITATION.cff`, and
-   the action examples (`msr2604/storeready@vX.Y.Z`) in `README.md` and `docs/`;
+1. Update `__version__` in `src/readytoship/__init__.py` and `version` in `CITATION.cff`, and
+   the action examples (`msr2604/readytoship@vX.Y.Z`) in `README.md` and `docs/`;
    `tests/test_docs.py` fails until they match.
 2. Move the `Unreleased` entries in `CHANGELOG.md` under a heading for the new version and
    date.
@@ -31,6 +31,6 @@ until the first release creates the project):
 The workflow checks the commit again, confirms the tag matches the version, builds the
 package, checks that the built package runs, and publishes it. When it finishes, the
 [`action-test`](.github/workflows/action-test.yml) workflow runs the GitHub Action
-(`action.yml`, which installs the storeready version it is referenced at) against the new
+(`action.yml`, which installs the readytoship version it is referenced at) against the new
 version. A published version can't be
 replaced on PyPI, so a mistake is fixed with a new version.

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from storeready.core import (
+from readytoship.core import (
     SUPPRESSED,
     CheckInfo,
     Context,

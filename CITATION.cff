@@ -1,18 +1,18 @@
 cff-version: 1.2.0
-message: "If you use storeready, please cite it as below."
-title: "storeready: checking built mobile apps against app store rules"
+message: "If you use readytoship, please cite it as below."
+title: "readytoship: checking built mobile apps against app store rules"
 type: software
 authors:
   - family-names: Raut
     given-names: Mayuresh
     orcid: "https://orcid.org/0009-0009-4209-4029"
     website: "https://github.com/msr2604"
-version: 0.3.2
+version: 0.4.0
 date-released: 2026-12-01
 license: Apache-2.0
-repository-code: "https://github.com/msr2604/storeready"
+repository-code: "https://github.com/msr2604/readytoship"
 abstract: >-
-  storeready reads a built Android or iOS app (APK, App Bundle, IPA) and reports what Google
+  readytoship reads a built Android or iOS app (APK, App Bundle, IPA) and reports what Google
   Play or the App Store will refuse, or what will break under their current platform rules,
   with the source of each rule and the specific fix. It works the same for native, Flutter,
   React Native and Kotlin Multiplatform apps, needs no SDK or device, and runs offline.

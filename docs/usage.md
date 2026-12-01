@@ -1,16 +1,16 @@
 # Command line
 
 ```text
-storeready check APP... [options]
-storeready checks
-storeready explain CHECK
-storeready rules [--as-of YYYY-MM-DD]
-storeready --version
+readytoship check APP... [options]
+readytoship checks
+readytoship explain CHECK
+readytoship rules [--as-of YYYY-MM-DD]
+readytoship --version
 ```
 
-`storeready COMMAND --help` lists a command's options.
+`readytoship COMMAND --help` lists a command's options.
 
-## `storeready check`
+## `readytoship check`
 
 Checks a built app and prints a report.
 
@@ -47,19 +47,19 @@ changes.
 
 With `--baseline`, a recorded finding is hidden while its level stays the same or drops. If it
 gets worse, for example from `due` to `blocker` once a deadline passes, it is reported again.
-The baseline also records the platform and app id, and storeready refuses a baseline written
+The baseline also records the platform and app id, and readytoship refuses a baseline written
 for another app.
 
-## `storeready checks`
+## `readytoship checks`
 
 Lists every check: platform, id and title.
 
-## `storeready explain CHECK`
+## `readytoship explain CHECK`
 
 Prints what a check looks at, why it matters, how to fix what it finds, its limitations and
 its official source.
 
-## `storeready rules`
+## `readytoship rules`
 
 Lists each section of the rule data with its source and the date it was last checked.
 Sections not checked for more than 90 days are marked `STALE`.
@@ -72,12 +72,12 @@ Sections not checked for more than 90 days are marked `STALE`.
 | `1` | At least one finding at or above `--fail-on`. |
 | `2` | Usage error. For example, a file that is missing or corrupt, a wrong mix of files, an unknown option or check, `--only` and `--skip` that leave no check to run, a baseline for another app, or a baseline that can't be read or written. |
 | `3` | A check failed. The report is incomplete and lists the failure. |
-| `4` | Internal error in storeready. Please [report it](https://github.com/msr2604/storeready/issues). |
+| `4` | Internal error in readytoship. Please [report it](https://github.com/msr2604/readytoship/issues). |
 
 Codes `2`, `3` and `4` are failures, so a CI step that fails on any non-zero exit is correct.
 
 ## Files and network
 
-storeready reads only the files you pass. It writes only the report (to standard output) and,
+readytoship reads only the files you pass. It writes only the report (to standard output) and,
 with `--write-baseline`, the baseline file. It never connects to the network and keeps no
 history or settings.

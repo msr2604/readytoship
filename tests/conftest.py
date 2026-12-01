@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from storeready.core import Context, RuleBook
+from readytoship.core import Context, RuleBook
 
 TODAY = date(2026, 11, 30)
 RULES = RuleBook.load()

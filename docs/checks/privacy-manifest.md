@@ -9,7 +9,7 @@ Required-reason API use is declared.
 | Platform | iOS |
 | Reads | Binaries, Privacy manifests |
 | Since | 0.2.0 |
-| Rule data | `[ios.privacy]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[ios.privacy]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -34,7 +34,7 @@ Declare the category and an approved reason in the app's privacy manifest, or up
 
 - Use is found from imported symbols and selector names, so code that reaches an API another way, such as `dlsym`, is missed.
 - Apple's documentation asks each framework to declare its own use, but App Store apps are accepted when the app's manifest covers it. Per-framework gaps are therefore notes.
-- Apple doesn't publish how its upload scan works. On the two SDK binaries named in public rejection emails, every category storeready reported was also in Apple's email (3 of 3); Apple found 3 more in the apps' own code.
+- Apple doesn't publish how its upload scan works. On the two SDK binaries named in public rejection emails, every category readytoship reported was also in Apple's email (3 of 3); Apple found 3 more in the apps' own code.
 
 ## References
 
@@ -42,4 +42,4 @@ Declare the category and an approved reason in the app's privacy manifest, or up
 - <https://developer.apple.com/support/third-party-SDK-requirements/> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/technotes/tn3181-debugging-invalid-privacy-manifest> (checked 2026-11-30)
 
-Also: `storeready explain privacy-manifest`.
+Also: `readytoship explain privacy-manifest`.

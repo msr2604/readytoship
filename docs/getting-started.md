@@ -1,18 +1,18 @@
 # Getting started
 
 This guide checks one app, explains the report, and shows how to act on it. You need
-storeready [installed](installation.md) and a built app.
+readytoship [installed](installation.md) and a built app.
 
 ## 1. Check an app
 
-Give storeready the file you would upload to the store:
+Give readytoship the file you would upload to the store:
 
 ```bash
 # An Android App Bundle
-storeready check app/build/outputs/bundle/release/app-release.aab
+readytoship check app/build/outputs/bundle/release/app-release.aab
 
 # An iOS app
-storeready check build/MyApp.ipa
+readytoship check build/MyApp.ipa
 ```
 
 For iOS, export an `.ipa` from Xcode (Product > Archive, then Distribute App), or pass the
@@ -26,7 +26,7 @@ order:
 adb shell pm path com.example.app
 adb pull /data/app/.../base.apk
 adb pull /data/app/.../split_config.arm64_v8a.apk
-storeready check base.apk split_config.arm64_v8a.apk
+readytoship check base.apk split_config.arm64_v8a.apk
 ```
 
 ## 2. Read the report
@@ -53,7 +53,7 @@ Result: breaks 1.
 ```
 
 The header names the app and version, the files read, and the date the rules were applied.
-`Frameworks found` appears when storeready recognises a framework, and `Result` counts the
+`Frameworks found` appears when readytoship recognises a framework, and `Result` counts the
 findings by level. Below that, each check appears once, worst first. A check that passes is a
 single `[OK]` line. A check whose findings are all hidden by a baseline shows as one
 `[BASELINED]` line. When several findings share an explanation and fix, the report lists them
@@ -66,7 +66,7 @@ Every finding has a level that says what happens if you upload the build as it i
 | **blocker** | The store refuses the app or update now. |
 | **due** | The store will refuse it from a known date. |
 | **breaks** | It works today, but behaves differently under a new platform rule. Test it. |
-| **note** | storeready can't tell from the build whether this is a problem, or it is a smaller one; review it once. For example, a permission that needs a Play Console declaration (storeready can't see Play Console), or a blanket ATS exception. |
+| **note** | readytoship can't tell from the build whether this is a problem, or it is a smaller one; review it once. For example, a permission that needs a Play Console declaration (readytoship can't see Play Console), or a blanket ATS exception. |
 | **ok** | The rule is met. |
 
 The `Fix` line says what to change. When the change belongs to someone else, the owner is in
@@ -76,13 +76,13 @@ in your app.
 Add `--verbose` to see the evidence behind each finding, the rule's source and the finding id:
 
 ```bash
-storeready check app-release.aab --verbose
+readytoship check app-release.aab --verbose
 ```
 
 ## 3. Learn more about a check
 
 ```bash
-storeready explain large-screens
+readytoship explain large-screens
 ```
 
 This prints what the check looks at, why it matters, how to fix what it finds, its limitations
@@ -94,32 +94,32 @@ A finding can move from **due** to **blocker** when a deadline passes. To see th
 will be on a given day, set the date:
 
 ```bash
-storeready check app-release.aab --as-of 2027-09-01
+readytoship check app-release.aab --as-of 2027-09-01
 ```
 
 The [deadlines](deadlines.md) page lists the dates in the rule data.
 
 ## 5. Use the exit code
 
-storeready exits with `1` when a finding is a blocker, so a CI job fails. To fail on findings
+readytoship exits with `1` when a finding is a blocker, so a CI job fails. To fail on findings
 that will be refused later as well, lower the threshold:
 
 ```bash
-storeready check app-release.aab --fail-on due
+readytoship check app-release.aab --fail-on due
 ```
 
 An existing app may already have findings you can't fix at once. Save them as a baseline, and
 later runs hide them and fail only on new ones:
 
 ```bash
-storeready check app-release.aab --write-baseline storeready-baseline.json
-storeready check app-release.aab --baseline storeready-baseline.json
+readytoship check app-release.aab --write-baseline readytoship-baseline.json
+readytoship check app-release.aab --baseline readytoship-baseline.json
 ```
 
-A baseline belongs to one app; storeready refuses it for another.
+A baseline belongs to one app; readytoship refuses it for another.
 
 ## Next steps
 
-- [Continuous integration](ci.md): run storeready on every build and show findings in GitHub.
+- [Continuous integration](ci.md): run readytoship on every build and show findings in GitHub.
 - [Command line](usage.md): every option and exit code.
 - [Checks](checks/index.md): what each check looks for.

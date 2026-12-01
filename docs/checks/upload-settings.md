@@ -9,7 +9,7 @@ Info.plist has the keys App Store Connect asks about.
 | Platform | iOS |
 | Reads | Info.plist |
 | Since | 0.2.0 |
-| Rule data | `[ios.upload]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
+| Rule data | `[ios.upload]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -37,4 +37,4 @@ Add a launch storyboard or a `UILaunchScreen` dictionary, set `ITSAppUsesNonExem
 - <https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowsarbitraryloads> (checked 2026-11-30)
 
-Also: `storeready explain upload-settings`.
+Also: `readytoship explain upload-settings`.

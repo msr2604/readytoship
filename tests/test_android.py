@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from helpers import PAGE, Lib, aab, apk, bundle_config, elf, fixture, manifest
-from storeready.android.checks import (
+from readytoship.android.checks import (
     EdgeToEdge,
     ForegroundServices,
     LargeScreen,
@@ -18,14 +18,14 @@ from storeready.android.checks import (
     PlayPermissions,
     TargetApi,
 )
-from storeready.android.checks.foreground_services import type_permission
-from storeready.android.checks.large_screen import OPT_OUT
-from storeready.android.formats import arsc, axml, bundle, protobuf
-from storeready.android.formats import elf as elf_mod
-from storeready.android.load import _with_features, load
-from storeready.android.manifest import from_tree
-from storeready.android.model import AndroidApp, FormFactor, PageAlignment, Permission, Service
-from storeready.core import Context, Finding, Level, LoadError
+from readytoship.android.checks.foreground_services import type_permission
+from readytoship.android.checks.large_screen import OPT_OUT
+from readytoship.android.formats import arsc, axml, bundle, protobuf
+from readytoship.android.formats import elf as elf_mod
+from readytoship.android.load import _with_features, load
+from readytoship.android.manifest import from_tree
+from readytoship.android.model import AndroidApp, FormFactor, PageAlignment, Permission, Service
+from readytoship.core import Context, Finding, Level, LoadError
 
 Ctx = Callable[..., Context]
 BEFORE_16KB = date(2026, 12, 1)
