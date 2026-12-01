@@ -215,6 +215,34 @@ def _events(book: RuleBook) -> list[Event]:
     return events
 
 
+def _sdk_changes(book: RuleBook) -> list[tuple[str, str, str, str]]:
+    """Changes that come with a new SDK or target level, whatever the date:
+    (when, store, change, check)."""
+    ios = f"Built with the iOS {book.value('ios.liquid_glass.ignored_from_sdk')} SDK"
+    fgs, screens = book.rule("android.foreground_services"), book.rule("android.large_screen")
+    edge = book.rule("android.edge_to_edge")
+    return [
+        (ios, "App Store", "`UIDesignRequiresCompatibility` is ignored; the app gets the new "
+         "design", "liquid-glass"),
+        (f"Built with the iOS {book.value('ios.full_screen.ignored_from_sdk')} SDK", "App Store",
+         "`UIRequiresFullScreen` no longer opts the app out of resizing, on iPhone and iPad",
+         "ipad-multitasking"),
+        (f"Built with the iOS {book.value('ios.upload.launch_screen_required_from_sdk')} SDK",
+         "App Store", "A launch screen is required for submission", "upload-settings"),
+        (f"Targeting API {fgs['types_required_from_target']}", "Google Play",
+         "Each foreground service needs a type and its permissions", "foreground-services"),
+        (f"Targeting API {fgs['timeout_from_target']}", "Google Play",
+         "`dataSync` and `mediaProcessing` services may run 6 hours in 24 in the background",
+         "foreground-services"),
+        (f"Targeting API {screens['applies_from_target']}", "Google Play",
+         "Large screens ignore orientation and size limits (Google's pages disagree on whether "
+         f"the opt-out keeps them until API {screens['opt_out_removed_at_target']})",
+         "large-screens"),
+        (f"Targeting API {edge['opt_out_removed_at_target']}", "Google Play",
+         "The edge-to-edge opt-out is ignored", "edge-to-edge"),
+    ]  # fmt: skip
+
+
 def deadlines(book: RuleBook) -> str:
     """The dated rules as a table, straight from rules.toml."""
     events = _events(book)
@@ -244,21 +272,10 @@ def deadlines(book: RuleBook) -> str:
         "",
         "| When | Change | Check |",
         "|---|---|---|",
-        "| Built with the iOS 27 SDK | `UIDesignRequiresCompatibility` is ignored; the app gets "
-        "the new design | [`liquid-glass`](checks/liquid-glass.md) |",
-        "| Built with the iOS 27 SDK | `UIRequiresFullScreen` no longer opts the app out of "
-        "resizing, on iPhone and iPad | [`ipad-multitasking`](checks/ipad-multitasking.md) |",
-        "| Built with the iOS 27 SDK | A launch screen is required for submission | "
-        "[`upload-settings`](checks/upload-settings.md) |",
-        "| Targeting API 34 | Each foreground service needs a type and its permissions | "
-        "[`foreground-services`](checks/foreground-services.md) |",
-        "| Targeting API 35 | `dataSync` and `mediaProcessing` services may run 6 hours in 24 "
-        "in the background | [`foreground-services`](checks/foreground-services.md) |",
-        "| Targeting API 36 | Large screens ignore orientation and size limits (Google's pages "
-        "disagree on whether the opt-out keeps them until API 37) | "
-        "[`large-screens`](checks/large-screens.md) |",
-        "| Targeting API 36 | The edge-to-edge opt-out is ignored | "
-        "[`edge-to-edge`](checks/edge-to-edge.md) |",
+        *(
+            f"| {when} | {change} | [`{check}`](checks/{check}.md) |"
+            for when, _, change, check in _sdk_changes(book)
+        ),  # fmt: skip
         "",
         "Sources and the date each rule was last checked: `readytoship rules`.",
         "",
@@ -275,6 +292,7 @@ def readme(book: RuleBook) -> str:
     rule data was last checked against its sources."""
     checked = max(c for k in book.sections() if (c := book.rule(k).checked) is not None)
     upcoming = [e for e in _events(book) if e[0] > checked]
+    # Both stores: Google's dated rules, then Apple's changes that come with its next SDK.
     rows = [
         "| When | Store | Change | Check |",
         "|---|---|---|---|",
@@ -283,6 +301,11 @@ def readme(book: RuleBook) -> str:
             if len(e) > 4
             else f"| {e[0]} | {e[1]} | {e[2]} | [`{e[3]}`](docs/checks/{e[3]}.md) |"
             for e in upcoming
+        ),
+        *(
+            f"| {when} | {store} | {change} | [`{check}`](docs/checks/{check}.md) |"
+            for when, store, change, check in _sdk_changes(book)
+            if store == "App Store"
         ),
     ]
     text = README.read_text(encoding="utf-8")

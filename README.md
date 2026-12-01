@@ -8,22 +8,33 @@
 
 Tells you which Google Play and App Store rules your built app breaks, and from when.
 
+**Android** `.aab` `.apk` · **iOS** `.ipa` `.app` · native, Flutter, React Native, Kotlin
+Multiplatform, Unity, .NET MAUI, Capacitor
+
+**Google Play:** Element 1.6.62 (Android), the F-Droid build
+
 ![readytoship report for Element 1.6.62](docs/images/element.svg)
 
-<sup>Checking Element 1.6.62, the F-Droid build, on 2026-11-30.</sup>
+**App Store:** Mattermost 2.46.2 (iOS, React Native), from its GitHub releases
 
-- Reads the `.aab`, `.apk`, `.ipa` or `.app` you upload, so it sees what SDKs add and works the
-  same for native, Flutter, React Native and Kotlin Multiplatform apps.
+![readytoship report for Mattermost 2.46.2](docs/images/mattermost.svg)
+
+<sup>Both checked on 2026-11-30. Store builds of the same apps can differ.</sup>
+
+- One tool for both stores: it reads the `.aab`, `.apk`, `.ipa` or `.app` you upload, so it
+  sees what SDKs add and works the same whatever the app is written in.
+- Recognises Flutter, React Native and other frameworks, and when a problem comes from one,
+  names the version that fixes it (for example, "Upgrade to React Native 0.77").
 - [14 checks](docs/checks/index.md), each rule linked to the Google or Apple page it comes from.
   A [weekly job](CONTRIBUTING.md#how-rule-changes-are-noticed) watches those 35 pages for
   changes.
 - Knows the dates: a rule that starts next year is reported as `due`, not ignored.
-- In a census of 3,264 maintained F-Droid apps, [35.8% had a target-API, 16 KB or
+- In a census of 3,264 maintained Android apps on F-Droid, [35.8% had a target-API, 16 KB or
   large-screen problem](studies/fdroid/RESULTS-2026-11-30.md).
 - Offline: no SDK, Xcode or device, never runs the app, never connects to the network.
 - Text, JSON or SARIF, baselines for existing apps, and a GitHub Action.
 
-## Next store deadlines
+## Next store changes
 
 <!-- deadlines:start -->
 | When | Store | Change | Check |
@@ -32,6 +43,9 @@ Tells you which Google Play and App Store rules your built app breaks, and from 
 | April 2027 | Google Play | New apps and updates must meet adaptive quality Tier 3 on foldables (no letterboxing), with 3 foldable screenshots | [`large-screens`](docs/checks/large-screens.md) |
 | August 2027 | Google Play | The same for games | [`large-screens`](docs/checks/large-screens.md) |
 | August 2027 | Google Play | New apps and updates must target API 37 | [`target-api`](docs/checks/target-api.md) |
+| Built with the iOS 27 SDK | App Store | `UIDesignRequiresCompatibility` is ignored; the app gets the new design | [`liquid-glass`](docs/checks/liquid-glass.md) |
+| Built with the iOS 27 SDK | App Store | `UIRequiresFullScreen` no longer opts the app out of resizing, on iPhone and iPad | [`ipad-multitasking`](docs/checks/ipad-multitasking.md) |
+| Built with the iOS 27 SDK | App Store | A launch screen is required for submission | [`upload-settings`](docs/checks/upload-settings.md) |
 <!-- deadlines:end -->
 
 Every date and its source: [deadlines](docs/deadlines.md).
@@ -73,11 +87,17 @@ In CI, the exit code is `1` when there is a blocker. On GitHub:
 
 ## More real findings
 
-These are public builds of open-source apps, checked on 2026-11-30. The Android builds come from
-F-Droid and the iOS build from the project's GitHub releases; store builds can differ.
+Public builds of open-source apps, checked on 2026-11-30, from F-Droid; store builds can differ.
 
 <details>
-<summary>DuckDuckGo 5.303.0: 23 screens locked to portrait</summary>
+<summary>Open Food Facts 4.24.0 (Android, Flutter): the launcher screen is locked to portrait</summary>
+
+![readytoship report for Open Food Facts 4.24.0](docs/images/openfoodfacts.svg)
+
+</details>
+
+<details>
+<summary>DuckDuckGo 5.303.0 (Android, native): 23 screens locked to portrait</summary>
 
 They rely on an opt-out property that stops working when the app targets API 37.
 
@@ -85,12 +105,6 @@ They rely on an opt-out property that stops working when the app targets API 37.
 
 </details>
 
-<details>
-<summary>Mattermost 2.46.2: the old iOS design, kept by a key Apple ignores from the iOS 27 SDK</summary>
-
-![readytoship report for Mattermost 2.46.2](docs/images/mattermost.svg)
-
-</details>
 
 ## How it compares
 
