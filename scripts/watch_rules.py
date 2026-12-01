@@ -6,7 +6,7 @@ Every link in the rule data (knowledge/rules.toml and knowledge/fixes.toml) is f
 to its readable text, and compared with the copy saved in .github/rule-sources/ the last time.
 Changed pages are saved and listed in the report with a diff, so a maintainer can see what moved
 and update the rule data. The weekly workflow .github/workflows/rule-watch.yml runs this and
-opens an issue with the report.
+opens a pull request with the new copies and the report.
 
 This is maintainer tooling: storeready itself never connects to the network.
 """
@@ -260,8 +260,9 @@ def report(result: Result, cited: Mapping[str, list[str]]) -> str:
         out += [f"- {url}: {error}" for url, error in result.failed]
         out.append("")
     out += [
-        "To close this issue: read each change, update the rule data and checks if a rule moved,",
-        "and set `checked` to today in every rules.toml section whose source you re-read. See",
+        "Before merging: read each change, update the rule data and checks on this branch if a",
+        "rule moved, and set `checked` to today in every rules.toml section whose source you",
+        "re-read. If nothing in the rules changed, merging just saves the new page copies. See",
         "[CONTRIBUTING.md](https://github.com/msr2604/storeready/blob/main/CONTRIBUTING.md).",
     ]
     return "\n".join(out) + "\n"

@@ -1,8 +1,9 @@
 name: rule-watch
 
-# Once a week, fetch every page storeready's rule data cites and open an issue when one has
-# changed, with the diff. The saved page text is committed so next week compares against it.
-# See scripts/watch_rules.py.
+# Once a week, fetch every page storeready's rule data cites. When one has changed, open a pull
+# request (branch rule-watch) that updates the saved page text, with the diff in its
+# description, so a maintainer can update the rules in the same pull request. Nothing is merged
+# automatically. See scripts/watch_rules.py and CONTRIBUTING.md.
 
 on:
   schedule:
@@ -10,12 +11,16 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write  # commit the updated page snapshots
-  issues: write  # open or comment on the rule-watch issue
+  contents: write  # push the rule-watch branch
+  pull-requests: write  # open or update the pull request
+  actions: write  # start CI on the pull request (pushes by this workflow don't trigger it)
 
 concurrency:
   group: rule-watch
   cancel-in-progress: false
+
+env:
+  BRANCH: rule-watch
 
 jobs:
   watch:
@@ -27,26 +32,28 @@ jobs:
           python-version: "3.13"
       - name: Fetch and compare the rule sources
         run: python scripts/watch_rules.py --report "$RUNNER_TEMP/report.md"
-      - name: Open or update the issue
+      - name: Open or update the pull request
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           report="$RUNNER_TEMP/report.md"
           [ -f "$report" ] || { echo "No rule source changed."; exit 0; }
-          gh label create rule-watch --color FBCA04 \
-            --description "A page the rule data cites has changed" 2>/dev/null || true
-          open=$(gh issue list --label rule-watch --state open --json number --jq '.[0].number')
-          if [ -n "$open" ]; then
-            gh issue comment "$open" --body-file "$report"
-          else
-            gh issue create --label rule-watch --body-file "$report" \
-              --title "Rule sources changed ($(date -u +%Y-%m-%d))"
-          fi
-      - name: Save the page snapshots
-        run: |
-          git add .github/rule-sources
-          git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update rule source snapshots"
-          git push
+          # The branch always starts from main, so the pull request shows every change since
+          # the copies on main were last updated.
+          git switch -C "$BRANCH"
+          git add .github/rule-sources
+          git commit -m "Update rule source snapshots ($(date -u +%Y-%m-%d))"
+          git push --force origin "$BRANCH"
+          gh label create rule-watch --color FBCA04 \
+            --description "A page the rule data cites has changed" 2>/dev/null || true
+          open=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --body-file "$report"
+            gh pr comment "$open" --body "Updated with this week's changes."
+          else
+            gh pr create --base main --head "$BRANCH" --label rule-watch \
+              --title "Rule sources changed ($(date -u +%Y-%m-%d))" --body-file "$report"
+          fi
+          gh workflow run ci.yml --ref "$BRANCH"

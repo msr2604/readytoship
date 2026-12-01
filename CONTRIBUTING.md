@@ -57,12 +57,15 @@ Once a week the [rule-watch workflow](.github/workflows/rule-watch.yml) runs
 [`scripts/watch_rules.py`](scripts/watch_rules.py). It fetches every page that `rules.toml` and
 `fixes.toml` link to, reduces each to its readable text, and compares it with the copy saved in
 [`.github/rule-sources/`](.github/rule-sources). When a page has changed or no longer exists,
-it opens an issue labelled `rule-watch` with a diff and the rule sections that cite the page,
-and commits the new copy so the next run compares against it. Pages that fail to load for
-other reasons are listed and retried the next week.
+it opens a pull request labelled `rule-watch` from the `rule-watch` branch. The pull request
+updates the saved copies, and its description shows the diff and the rule sections that cite
+each page. If the pull request is still open the next week, the workflow updates it. Pages
+that fail to load for other reasons are listed and retried the next week. Nothing is merged
+automatically.
 
-To act on the issue, read each change. If a rule moved, update it as described above. Either
-way, set `checked` to today in every section whose source you re-read, then close the issue.
+To act on the pull request, read each change. If a rule moved, push the rule update to the
+`rule-watch` branch as described above. Either way, set `checked` to today in every section
+whose source you re-read, then merge.
 
 When you add a link to the rule data, run the script once to save a copy of the new page;
 `tests/test_watch_rules.py` fails until you do:
@@ -104,6 +107,9 @@ When the fix for a finding depends on a specific SDK or tool version, add an ent
 Mark it `inferred = true` when the source implies the fix without stating it.
 
 ## Pull requests
+
+Every change to `main` goes through a pull request: direct pushes, force pushes and deleting
+the branch are blocked. A pull request can be merged once the CI checks pass.
 
 - Keep each pull request to one change, with tests.
 - Describe what changed and why; link the issue.

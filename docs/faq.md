@@ -55,7 +55,8 @@ it; `storeready rules` lists them. Reports warn when a section hasn't been check
 90 days.
 
 To keep the data current, a weekly job in the repository fetches every page the rules cite and
-opens an issue when one changes, so a maintainer can update the rule and publish a release. See
+opens a pull request when one changes, so a maintainer can update the rule and publish a
+release. See
 [How rule changes are noticed](../CONTRIBUTING.md#how-rule-changes-are-noticed). To get updated
 rules, upgrade storeready:
 
