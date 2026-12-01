@@ -9,6 +9,7 @@ will behave differently, with the source of each rule and how to fix it.
 - [Installation](installation.md)
 - [Getting started](getting-started.md): check an app and read the report
 - [Continuous integration](ci.md): fail builds on new problems and show findings in GitHub
+- [Coding agents](agents.md): the skill for Claude Code, Codex and other agents
 
 ## Reference
 
