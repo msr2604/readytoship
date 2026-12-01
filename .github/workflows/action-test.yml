@@ -23,7 +23,7 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
-      # After a release, v0.5.1 -> 0.5.1, installed from PyPI. Otherwise empty: `uses: ./` then
+      # After a release, v0.5.2 -> 0.5.2, installed from PyPI. Otherwise empty: `uses: ./` then
       # installs readytoship from this checkout, so a pull request tests its own code.
       TAG: ${{ github.event.workflow_run.head_branch }}
     steps:
@@ -85,7 +85,7 @@ jobs:
           cd tests
           python -c "from pathlib import Path; from helpers import apk, manifest; \
             apk(Path('/tmp/good.apk'), manifest('optout'))"
-      - uses: msr2604/readytoship@v0.5.1
+      - uses: msr2604/readytoship@v0.5.2
         with:
           app: /tmp/good.apk
       - name: The action installed the version it was referenced at

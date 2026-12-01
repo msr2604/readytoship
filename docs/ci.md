@@ -33,7 +33,7 @@ jobs:
       - name: Build
         run: ./gradlew bundleRelease
       - name: Check
-        uses: msr2604/readytoship@v0.5.1
+        uses: msr2604/readytoship@v0.5.2
         with:
           app: app/build/outputs/bundle/release/app-release.aab
       - name: Upload findings
@@ -52,7 +52,7 @@ without it, drop the upload step and keep the SARIF file as a build artifact.
 The action is listed on the GitHub Marketplace as
 [readytoship check](https://github.com/marketplace/actions/readytoship-check).
 
-`msr2604/readytoship@v0.5.1` installs readytoship 0.5.1 from PyPI (the action and the tool
+`msr2604/readytoship@v0.5.2` installs readytoship 0.5.2 from PyPI (the action and the tool
 share their version) in its own environment, so the job's Python is not changed. Referenced
 by a branch or a commit SHA instead, it installs readytoship from that same commit. It prints the report in
 the step's log, writes a SARIF file, and fails the step on blockers.

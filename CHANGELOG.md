@@ -4,13 +4,18 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
-## Unreleased
+## 0.5.2 - 2026-12-01
 
 ### Fixed
 
 - `usage-descriptions`: a purpose string that is present but empty is a note, not a blocker.
   App Store apps ship like this (Mlem 2.6.1 sets `NSPhotoLibraryAddUsageDescription` to an
   empty string); the title now says the key is empty instead of missing.
+
+### Changed
+
+- The README and `CITATION.cff` carry the Zenodo DOI. The F-Droid study (`studies/fdroid`)
+  was re-run with all six Android checks through readytoship's own loader.
 
 ## 0.5.1 - 2026-12-01
 

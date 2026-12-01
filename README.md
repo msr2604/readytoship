@@ -64,7 +64,7 @@ with pyelftools, `aapt2`, `zipalign` and `nm`, with 17 App Store Connect issue e
 public GitHub issues (many are ITMS-91053 notices, not rejections), and with apps the App Store
 accepted. Where a rule turned out stricter
 than the stores, it became a note; the latest example is the
-[App Store cross-check](studies/appstore-crosscheck/README.md) behind 0.5.1. Of 3,264 F-Droid
+[App Store cross-check](studies/appstore-crosscheck/README.md) behind 0.5.2. Of 3,264 F-Droid
 apps updated in the year to 2026-11-30, 791 (24.2%) target an API level below 36, which Google Play has
 refused for updates since 2026-11-01 ([study](studies/fdroid/RESULTS-2026-11-30.md); many
 F-Droid apps aren't on Play).
@@ -121,7 +121,7 @@ release pull request. See [Review checklist](docs/checklist.md).
 In CI, the exit code is `1` when there is a blocker. On GitHub:
 
 ```yaml
-- uses: msr2604/readytoship@v0.5.1
+- uses: msr2604/readytoship@v0.5.2
   with:
     app: app-release.aab
 ```
