@@ -6,11 +6,34 @@ from datetime import date
 
 from storeready.android.formats import elf
 from storeready.android.model import AndroidApp, NativeLib, PageAlignment
-from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
+from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 
 FIX = (
     "Rebuild with NDK r28+ (or link with -Wl,-z,max-page-size=16384), update prebuilt "
     "libraries from SDKs, and package with AGP 8.5.1+."
+)
+
+
+DOC = CheckDoc(
+    what="Reads the ELF program headers of every 64-bit native library (`arm64-v8a`, `x86_64`) "
+    "and checks that each LOAD segment is aligned to 16 KB. For libraries stored uncompressed "
+    "in an APK, it also checks that their data starts on a 16 KB boundary in the zip. For an "
+    "App Bundle, it checks the alignment `BundleConfig.pb` asks bundletool to use.",
+    why="Devices with 16 KB memory pages can't load libraries aligned to 4 KB. Google Play "
+    "requires 16 KB support for apps that target API 35 or higher, and stops accepting updates "
+    "without it on the date in the rule data.",
+    fix="Build native code with NDK r28 or newer (or link with `-Wl,-z,max-page-size=16384`), "
+    "update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When "
+    "storeready recognises the library, it names the SDK version that fixes it.",
+    example="""[DUE] 16kb-pages: Native code supports 16 KB memory pages
+  - (due) libreactnativejni.so (arm64-v8a) doesn't support 16 KB pages.
+      Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
+      Fix [sdk:React Native]: Upgrade to React Native 0.77 or newer, which ships 16 KB page support.""",
+    limitations=(
+        "The RELRO alignment rule on Google's page is not checked yet.",
+        "Files named `lib*.so` that aren't ELF libraries (scripts, archives) are ignored: "
+        "Android never loads them.",
+    ),
 )
 
 
@@ -20,6 +43,7 @@ class PageSize:
         platform=Platform.ANDROID,
         title="Native code supports 16 KB memory pages",
         rules=("android.page_size",),
+        doc=DOC,
     )
 
     def run(self, app: AndroidApp, ctx: Context) -> list[Finding]:

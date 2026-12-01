@@ -1,0 +1,37 @@
+name: Wrong finding
+description: storeready flagged something the store accepted, or missed something it rejected.
+labels: [wrong-finding]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: storeready version
+      description: The output of `storeready --version`.
+    validations:
+      required: true
+  - type: input
+    id: finding
+    attributes:
+      label: Check and finding
+      description: The check id and the finding's title (or its id from `--verbose`).
+    validations:
+      required: true
+  - type: dropdown
+    id: direction
+    attributes:
+      label: What went wrong
+      options:
+        - storeready reported it, but the store accepted the build
+        - The store rejected the build, but storeready didn't report it
+        - The level is wrong (for example blocker instead of note)
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How you know
+      description: >-
+        For example the store's email (ITMS code and text), or the fact that the build was
+        accepted. Remove anything private.
+    validations:
+      required: true

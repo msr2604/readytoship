@@ -9,7 +9,10 @@ from typing import Any
 from storeready import __version__
 from storeready.core import Finding, Report
 
-SCHEMA = "https://github.com/msr2604/mobile-storeready/schemas/report-v1.json"
+SCHEMA = (
+    "https://raw.githubusercontent.com/msr2604/mobile-storeready/main/docs/schemas/"
+    "report-v1.schema.json"
+)
 
 
 def finding_dict(f: Finding) -> dict[str, Any]:
@@ -26,9 +29,6 @@ def finding_dict(f: Finding) -> dict[str, Any]:
         "evidence": [
             {"kind": e.kind, "detail": e.detail, "location": e.location} for e in f.evidence
         ],
-        "learned": None
-        if f.learned is None
-        else {"right": f.learned.right, "wrong": f.learned.wrong, "note": f.learned.note},
         "tags": list(f.tags),
     }
 

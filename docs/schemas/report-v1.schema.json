@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/msr2604/mobile-storeready/main/docs/schemas/report-v1.schema.json",
+  "title": "storeready report, version 1",
+  "description": "The output of `storeready check --format json`. Fields are only added within version 1; removing or changing one makes a new version.",
+  "type": "object",
+  "required": ["$schema", "tool", "app", "as_of", "checks", "findings", "suppressed", "errors", "stale_rules"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "tool": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": { "name": { "const": "storeready" }, "version": { "type": "string" } }
+    },
+    "app": {
+      "type": "object",
+      "required": ["platform", "id", "version", "files", "frameworks"],
+      "properties": {
+        "platform": { "enum": ["android", "ios"] },
+        "id": { "type": "string", "description": "Package name or bundle identifier." },
+        "version": { "type": "string" },
+        "files": { "type": "array", "items": { "type": "string" } },
+        "frameworks": { "type": "array", "items": { "type": "string" }, "description": "Frameworks recognised in the build, e.g. Flutter." }
+      }
+    },
+    "as_of": { "type": "string", "format": "date", "description": "The day deadlines were judged on." },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "rules"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "rules": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "suppressed": { "type": "array", "items": { "$ref": "#/$defs/finding" }, "description": "Findings hidden by a baseline." },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["check", "message"],
+        "properties": { "check": { "type": "string" }, "message": { "type": "string" } }
+      }
+    },
+    "stale_rules": { "type": "array", "items": { "type": "string" }, "description": "Rule sections not checked against their source for over 90 days." }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": ["id", "check", "level", "subject", "title", "detail", "fix", "owner", "source", "evidence", "tags"],
+      "properties": {
+        "id": { "type": "string", "description": "Stable across builds: the check and the subject." },
+        "check": { "type": "string" },
+        "level": { "enum": ["ok", "note", "breaks", "due", "blocker"] },
+        "subject": { "type": "string" },
+        "title": { "type": "string" },
+        "detail": { "type": "string" },
+        "fix": { "type": "string" },
+        "owner": { "type": "string", "description": "Who has to act: app, ndk or sdk:<name>." },
+        "source": { "type": "string", "description": "The official page the rule comes from." },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "detail", "location"],
+            "properties": {
+              "kind": { "type": "string" },
+              "detail": { "type": "string" },
+              "location": { "type": "string" }
+            }
+          }
+        },
+        "tags": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

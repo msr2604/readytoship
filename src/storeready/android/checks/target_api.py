@@ -5,7 +5,26 @@ from __future__ import annotations
 from datetime import date
 
 from storeready.android.model import AndroidApp
-from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
+from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
+
+DOC = CheckDoc(
+    what="Reads `targetSdkVersion` from the manifest and compares it with the level Google Play "
+    "requires for the app's form factor: phones and tablets, Wear OS, Android TV or Android "
+    "Automotive OS (recognised from `<uses-feature>`).",
+    why="Google Play refuses new apps and app updates that target an API level below its "
+    "current requirement. The requirement rises every August; developers can ask for a short "
+    "extension.",
+    fix="Raise `targetSdk` to the required level, then test the behaviour changes of every "
+    "level you skipped.",
+    example="""[BLOCKER] target-api: Targets the API level Google Play requires
+  - (blocker) Targets API 35; Google Play needs API 36.
+      Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).
+      Fix: Set targetSdk = 36 and test the behaviour changes of each level.""",
+    limitations=(
+        "Android XR apps are checked against the phone and tablet level: Google's pages don't "
+        "say how Play recognises them.",
+    ),
+)
 
 
 class TargetApi:
@@ -14,6 +33,7 @@ class TargetApi:
         platform=Platform.ANDROID,
         title="Targets the API level Google Play requires",
         rules=("android.target_api",),
+        doc=DOC,
     )
 
     def run(self, app: AndroidApp, ctx: Context) -> list[Finding]:

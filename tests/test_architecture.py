@@ -25,7 +25,6 @@ ALLOWED: dict[str, set[str]] = {
     "ios": {"ios", "ios.formats", "ios.model", "ios.privacy", "ios.checks", "core"},
     "ios.checks": {"ios.checks", "ios.model", "ios.privacy", "core"},
     "advice": {"core"},
-    "learn": {"learn", "core", "storeready"},
     "report": {"core", "storeready"},
     "cli": {"*"},
     "storeready": {"storeready", "cli"},

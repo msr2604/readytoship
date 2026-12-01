@@ -4,8 +4,18 @@ from __future__ import annotations
 
 import re
 
-from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
+from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 from storeready.ios.model import IosApp
+
+DOC = CheckDoc(
+    what="Reads `DTXcode`, `DTSDKName` and `MinimumOSVersion` from the built app's Info.plist.",
+    why="App Store Connect only accepts uploads built with the current Xcode and SDK, and with "
+    "a minimum iOS version it still supports. Older builds are refused at upload.",
+    fix="Build with the required Xcode and SDK, and raise the deployment target if needed.",
+    example="""[BLOCKER] xcode-sdk: Built with the Xcode, SDK and minimum iOS that uploads need
+  - (blocker) App Store Connect will refuse this build: built with Xcode 16; uploads need Xcode 26+.""",
+    limitations=("A simulator build is reported as a note: it can't be uploaded anyway.",),
+)
 
 
 class XcodeSdk:
@@ -14,6 +24,7 @@ class XcodeSdk:
         platform=Platform.IOS,
         title="Built with the Xcode, SDK and minimum iOS that uploads need",
         rules=("ios.sdk",),
+        doc=DOC,
     )
 
     def run(self, app: IosApp, ctx: Context) -> list[Finding]:

@@ -82,8 +82,6 @@ def _finding(f: Finding, verbose: bool) -> list[str]:
     out = [f"  - ({f.level.label}) {f.title}"]
     if f.detail:
         out.append(f"      {f.detail}")
-    if f.learned:
-        out.append(f"      Learned: {f.learned.note}")
     if f.fix:
         owner = f" [{f.owner}]" if f.owner and f.owner != "app" else ""
         out.append(f"      Fix{owner}: {f.fix}")

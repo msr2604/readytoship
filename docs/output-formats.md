@@ -1,0 +1,91 @@
+# Output formats
+
+Choose a format with `--format`. Every format describes the same findings.
+
+## Text
+
+The default. Made for people: one block per check, worst first, with each finding's level,
+title, explanation and fix. `--verbose` adds the evidence, the rule's source and the
+finding's id. See [Reading the report](getting-started.md#2-read-the-report).
+
+The text format may change between releases to read better. Use JSON or SARIF when another
+program reads the output.
+
+## JSON
+
+```bash
+storeready check app.aab --format json > storeready.json
+```
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/msr2604/mobile-storeready/main/docs/schemas/report-v1.schema.json",
+  "tool": { "name": "storeready", "version": "0.2.0" },
+  "app": {
+    "platform": "android",
+    "id": "org.openfoodfacts.scanner",
+    "version": "4.24.0",
+    "files": ["base.apk", "split_config.arm64_v8a.apk"],
+    "frameworks": ["Flutter"]
+  },
+  "as_of": "2026-11-30",
+  "checks": [{ "id": "large-screens", "title": "…", "rules": ["android.large_screen"] }],
+  "findings": [
+    {
+      "id": "large-screens:59c2d1867d",
+      "check": "large-screens",
+      "level": "breaks",
+      "subject": "org.openfoodfacts.app.MainActivity",
+      "title": "MainActivity (launcher) sets screenOrientation=\"portrait\", resizeableActivity=\"false\".",
+      "detail": "Kept only by the opt-out, which stops working at API 37.",
+      "fix": "Test this screen on a tablet or foldable emulator, …",
+      "owner": "app",
+      "source": "https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability",
+      "evidence": [
+        { "kind": "manifest", "detail": "screenOrientation=\"portrait\"", "location": "org.openfoodfacts.app.MainActivity" }
+      ],
+      "tags": ["launcher"]
+    }
+  ],
+  "suppressed": [],
+  "errors": [],
+  "stale_rules": []
+}
+```
+
+The full structure is defined by a JSON Schema:
+[`report-v1.schema.json`](schemas/report-v1.schema.json). Within version 1, fields are only
+added; see [Versioning](versioning.md).
+
+| Field | Meaning |
+|---|---|
+| `findings[].id` | Stable across builds: the check plus the subject. Used by baselines and SARIF. |
+| `findings[].level` | `ok`, `note`, `breaks`, `due` or `blocker`. |
+| `findings[].owner` | Who has to act: `app`, `ndk`, or `sdk:<name>` when storeready recognises the SDK. |
+| `findings[].source` | The official page the rule comes from. |
+| `suppressed` | Findings hidden by `--baseline`. |
+| `errors` | Checks that failed. When this isn't empty, the exit code is `3`. |
+| `stale_rules` | Rule sections not checked against their source for over 90 days. |
+
+## SARIF
+
+```bash
+storeready check app.aab --format sarif > storeready.sarif
+```
+
+[SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) is the format
+GitHub code scanning and other CI viewers read. storeready maps its report like this:
+
+| storeready | SARIF |
+|---|---|
+| Check | `rule`, with the check id and title |
+| Finding | `result`, located at the app file, with the subject as a logical location |
+| `blocker`, `due` | `level: error` |
+| `breaks` | `level: warning` |
+| `note` | `level: note` |
+| Finding id | `partialFingerprints["storeready/v1"]`, so viewers track a finding across runs |
+| Baselined finding | A result with a `suppressions` entry |
+| Failed check | `invocations[0].executionSuccessful: false`, with the error as a notification |
+
+Findings at level `ok` aren't included. See [Continuous integration](ci.md) for uploading the
+file to GitHub.

@@ -1,0 +1,34 @@
+name: Bug report
+description: storeready crashed, or reported something wrong about an app.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: storeready version
+      description: The output of `storeready --version`.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: storeready check app.aab --format json
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: >-
+        Paste the relevant part of the report. For a wrong finding, say how you know it is
+        wrong (for example: the store accepted this build).
+    validations:
+      required: true
+  - type: textarea
+    id: app
+    attributes:
+      label: About the app
+      description: >-
+        Platform, framework (Flutter, React Native, native...), and whether you can share the
+        file. Please don't attach private apps to a public issue.

@@ -1,137 +1,132 @@
 # storeready
 
-Repository: [msr2604/mobile-storeready](https://github.com/msr2604/mobile-storeready). The tool,
-package and command are all `storeready`.
+[![CI][ci-badge]][ci] [![Python][python-badge]][python] [![License][license-badge]](LICENSE)
 
-Every year Google Play and the App Store add rules that refuse apps or change how they behave.
-`storeready` reads your **built** app and tells you, before the deadline, what in it will be
-refused or will break, who has to fix it, and how. It reads the build, not the source, so it
-works the same for native, Flutter, React Native, Kotlin Multiplatform and other apps. It needs
-no SDK, no Xcode and no device.
+storeready is a static checker for built Android and iOS apps (`.apk`, `.aab`, `.ipa`). It
+finds what Google Play and the App Store will refuse, or what will break under their new
+rules, before you upload.
 
-```
-$ storeready check Kazumi.ipa
-com.example.kazumi 2.4.7 (Kazumi.ipa)  — rules as of 2026-11-30
-Built with: Flutter
-Result: 8 blocker, 11 note.
+```text
+$ storeready check Mattermost.ipa
+com.mattermost.rnbeta 2.46.2 (Mattermost.ipa)  — rules as of 2026-11-30
+Built with: React Native
+Result: 1 breaks, 8 note.
 
-[BLOCKER] usage-descriptions: Protected resources the code uses have purpose strings
-  - (blocker) Code uses the camera (Runner: AVCapturePhotoOutput) but Info.plist has no NSCameraUsageDescription.
-      Without a purpose string, access can crash the app and App Review rejects it.
+[BREAKS] liquid-glass: Ready for the current system design
+  - (breaks) UIDesignRequiresCompatibility keeps the old look only until you build for iOS 27.
+      Apple ignores the key in apps built for iOS 27+.
+      Fix: Update custom bars, tab bars, sheets and colours for the new design, test them, then remove UIDesignRequiresCompatibility from Info.plist.
+
+[NOTE] upload-settings: Info.plist is set up for a smooth submission
+  - (note) App Transport Security allows arbitrary loads.
+      App Review asks for a justification when NSAllowsArbitraryLoads is YES.
 ...
-[BLOCKER] privacy-manifest: Required-reason API use is declared
-  - (blocker) Frameworks/Mpv.framework uses disk space (_fstatfs); nothing in the app declares it.
-...
+[OK] xcode-sdk: Built with Xcode 26 and the iphoneos 26 SDK; minimum iOS 18.0.
+[OK] usage-descriptions: Every protected resource the code uses has a purpose string.
+[OK] sdk-manifests: 4 SDKs from Apple's list, each with a privacy manifest: Alamofire, SDWebImage, Starscream, SwiftyJSON.
 ```
 
-```
-$ storeready check base.apk split_config.arm64_v8a.apk
-org.openfoodfacts.scanner 4.24.0 (base.apk, split_config.arm64_v8a.apk)  — rules as of 2026-11-30
-Built with: Flutter
-Result: 1 breaks.
+## Highlights
 
-[BREAKS] large-screens: Screens work when large screens ignore orientation and size limits
-  - (breaks) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
-      Kept only by the opt-out, which stops working at API 37.
-...
-```
+- **Checks the build you upload.** It reads the `.aab` or `.ipa` itself, so it works the same
+  for native, Flutter, React Native and Kotlin Multiplatform apps, with no SDK, Xcode or device.
+- **Twelve checks for this year's rules:** target API levels, 16 KB memory pages, large
+  screens, edge to edge, privacy manifests, purpose strings, required SDKs and more.
+  [See all checks](docs/checks/index.md).
+- **Cites every rule.** Each deadline and requirement links to Google's or Apple's page, with
+  the date it was last checked.
+- **Names the fix.** When it recognises the SDK behind a problem, it says which version fixes
+  it, for example "Upgrade to React Native 0.77".
+- **Made for CI.** SARIF for GitHub code scanning, JSON with a schema, clear exit codes, and
+  baselines so a build fails only on new problems. [Set up CI](docs/ci.md).
+- **Offline and private.** It never runs your app, never connects to the network, and keeps
+  no history.
 
-## What it checks
+## Installation
 
-| | Check | Catches |
-|---|---|---|
-| Android | `target-api` | Target below Google Play's level for the app's form factor (phone, Wear OS, TV, Automotive) |
-| | `16kb-pages` | 64-bit native libraries not aligned for 16 KB pages (ELF and zip), and App Bundles that ask for 4 KB alignment |
-| | `large-screens` | Activities whose orientation, size or aspect-ratio limits tablets and foldables now ignore |
-| | `edge-to-edge` | Themes that opt out of edge-to-edge, which apps targeting API 36 can no longer do |
-| iOS | `xcode-sdk` | Builds from an Xcode, SDK or minimum iOS that uploads no longer accept |
-| | `usage-descriptions` | Camera, location, photos, contacts... used without a purpose string |
-| | `privacy-manifest` | Required-reason APIs used but not declared in any privacy manifest |
-| | `privacy-reasons` | Privacy manifests that are invalid or use unapproved reason codes |
-| | `sdk-manifests` | SDKs on Apple's list shipped without their own privacy manifest |
-| | `upload-settings` | Missing launch screen, export compliance key, blanket ATS exception |
-| | `liquid-glass` | The design-compatibility key that stops working when built for iOS 27 |
-| | `ipad-multitasking` | `UIRequiresFullScreen`, which stops keeping iPad apps full screen with the iOS 27 SDK |
-
-Each finding has a level: **blocker** (refused now), **due** (refused after a known date),
-**breaks** (behaves differently; test it), **note**, **ok**. Known fixes name who has to act:
-"Upgrade to React Native 0.77", "Rebuild with NDK r28+", "Expo: set app.json orientation to
-default". Every rule and fix cites its source in
-[`knowledge/`](src/storeready/knowledge/), with the date it was last checked; the tool warns
-when that is more than 90 days ago.
-
-## Use
-
-```
-pip install -e .
-storeready check app.apk                       # a universal APK
-storeready check base.apk split_*.apk          # base + splits, any order
-storeready check app.aab                       # an Android App Bundle
-storeready check MyApp.ipa                     # or MyApp.app
-storeready check MyApp.ipa --format sarif      # for GitHub code scanning
-storeready check app.apk --as-of 2027-09-01    # what will be wrong then
-storeready check app.apk --only 16kb-pages     # one check
-storeready checks                              # every check
-storeready rules                               # every rule, its source and check date
+```bash
+pipx install git+https://github.com/msr2604/mobile-storeready
 ```
 
-### In CI
+storeready needs Python 3.12 or newer and has no other dependencies. For uv, pip and other
+options, see [Installation](docs/installation.md).
+
+## Quick start
+
+```bash
+# Check an Android App Bundle or an iOS app
+storeready check app-release.aab
+storeready check MyApp.ipa
+
+# Learn what a check looks for and how to fix what it finds
+storeready explain 16kb-pages
+```
+
+Each finding has a level: **blocker** (refused now), **due** (refused from a known date),
+**breaks** (behaves differently; test it) or **note**. [Getting started](docs/getting-started.md)
+walks through a full report.
+
+## Continuous integration
+
+storeready exits with `1` when a finding is a blocker, so a CI job fails. Upload the SARIF
+report to see findings in pull requests:
 
 ```yaml
-- run: pip install storeready
-- run: storeready check app/build/outputs/bundle/release/app-release.aab --format sarif > storeready.sarif
-- uses: github/codeql-action/upload-sarif@v3
-  with: { sarif_file: storeready.sarif }
+- name: Check
+  run: storeready check app-release.aab --format sarif > storeready.sarif
+- name: Upload findings
+  if: always()
+  uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: storeready.sarif
 ```
 
-Exit codes: `0` clean, `1` a finding at or above `--fail-on` (default `blocker`), `2` bad
-input, `3` a check failed, `4` storeready itself failed. In CI (when `CI` is set) results
-never depend on the machine: local history is neither used nor recorded. To adopt it on an existing app, record today's findings with
-`--write-baseline baseline.json` and run with `--baseline baseline.json`: CI then fails only
-on new problems.
+[Continuous integration](docs/ci.md) has a complete workflow, other CI systems, baselines
+for existing apps, and choosing when to fail.
 
-## It learns
+## Documentation
 
-Some evidence is strong, some weak, and the stores do not publish exactly what they enforce.
-storeready keeps score. Tell it when it was right or wrong, or give it the store's email, and
-it raises or lowers the same kind of evidence next time, showing the history behind each change:
+- [Getting started](docs/getting-started.md)
+- [Checks](docs/checks/index.md)
+- [Command line](docs/usage.md) and [exit codes](docs/usage.md#exit-codes)
+- [Output formats](docs/output-formats.md)
+- [Continuous integration](docs/ci.md)
+- [Versioning](docs/versioning.md)
+- [FAQ](docs/faq.md)
+- [Architecture](docs/architecture.md) and [Python API](docs/python-api.md)
 
-```
-storeready feedback large-screens:59c2d1867d wrong     # ids are in --verbose and JSON output
-storeready learn email rejection.txt --app com.example # App Store Connect ITMS emails
-storeready learn accepted --app com.example            # the upload went through
-storeready learn status                                # per-signal track record
-storeready learn export -o learnings.json              # anonymous counts to share
-```
+## How storeready is tested
 
-The ledger stays on your machine. Shared exports hold only counts; merged, they ship in each
-release so every install starts from what all users have learned. See
-[docs/LEARNING.md](docs/LEARNING.md).
+The Android readers agree with Google's `aapt2` and `zipalign`, with F-Droid's records for all
+3,264 apps updated there in the past year, and with an independent ELF reader on 627 native
+libraries. The iOS checks were calibrated on six real release apps (native Swift, Flutter,
+React Native, Compose Multiplatform), one of them on the App Store, and on 17 real App Store
+Connect rejection emails. Every reader is fuzz-tested with mutated real files. Details are in
+[studies/validation](studies/validation/README.md).
 
-## How well it is checked
+## Limitations
 
-See [`studies/validation`](studies/validation/README.md). Android: the readers agree with
-F-Droid's index (3,264 / 3,264 apps), `aapt2`, `zipalign` and pyelftools (627 / 627
-libraries), and App Bundle (protobuf) manifests read identically to their APK form. iOS:
-calibrated on six real release apps (native Swift, Flutter, React Native, Compose
-Multiplatform), one of them on the App Store, and checked against 17 real App Store Connect
-rejection emails. Readers are fuzz-tested with mutated real files. [`studies/fdroid`](studies/fdroid/README.md)
-scanned every F-Droid app updated in the past year: 35.8% hit at least one Android rule.
+- A clean report doesn't guarantee approval: app review also covers behaviour, content and
+  metadata.
+- storeready finds API use from symbols in the binaries. Code that reaches an API in other
+  ways can be missed. Each check's page lists its limitations.
+- Apple doesn't publish how its upload scan works, so iOS privacy findings are a careful
+  estimate. Rules Apple documents but evidently doesn't enforce are reported as notes.
 
-## Limits
+## Contributing
 
-- Use of an API is found from imported symbols and selector names; code that reaches an API
-  another way (`dlsym`) is missed, and a selector name alone is only a note.
-- A static iOS SDK is only recognised if it ships a resource bundle named after it.
-- Apple does not publish how its upload scan detects API use. iOS privacy blockers are strong
-  warnings, not Apple's verdict.
-- Large-screen and edge-to-edge findings report declared limits; whether a layout copes is a
-  runtime question.
-- Not yet checked: iOS SDK signatures, the 16 KB RELRO rule, iPad orientation requirements.
+Reports of wrong findings and of rule changes are especially welcome. See
+[CONTRIBUTING.md](CONTRIBUTING.md) to set up, add a check or update a rule. To report a
+security problem, see [SECURITY.md](SECURITY.md).
 
-## Learn more
+## License
 
-[Architecture](docs/ARCHITECTURE.md) · [Using each module](docs/MODULES.md) ·
-[Learning](docs/LEARNING.md) · [Contributing](CONTRIBUTING.md)
+storeready is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for
+attribution. "Android" and "Google Play" are trademarks of Google LLC; "Apple", "App Store",
+"iOS" and "Xcode" are trademarks of Apple Inc. storeready is not affiliated with either.
 
-License: Apache-2.0.
+[ci-badge]: https://github.com/msr2604/mobile-storeready/actions/workflows/ci.yml/badge.svg?branch=main
+[ci]: https://github.com/msr2604/mobile-storeready/actions/workflows/ci.yml
+[python-badge]: https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue
+[python]: https://www.python.org
+[license-badge]: https://img.shields.io/badge/license-Apache--2.0-blue

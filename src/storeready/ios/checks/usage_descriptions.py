@@ -3,15 +3,31 @@ the app can crash on access, and App Review rejects it.
 
 Apple's key pages name the resource ("APIs that access the device's camera"), not symbols, so
 the classes and selectors below are storeready's mapping. A class reference is treated as
-use; a selector name alone is weaker and only a note until calibration trusts it.
+use; a selector name alone is weaker evidence, so it is only a note.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
+from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 from storeready.ios.model import IosApp
+
+DOC = CheckDoc(
+    what="Looks for code that uses protected resources (camera, microphone, photos, location, "
+    "contacts, calendars, Bluetooth, Face ID, motion, speech, tracking, health) and checks that "
+    "Info.plist has the matching `NS…UsageDescription` purpose string.",
+    why="Without a purpose string, accessing the resource can crash the app, and App Review "
+    "rejects apps that contain such code. SDKs count too, even for features the app never uses.",
+    fix="Add the purpose string with a sentence that explains why the app needs access, or "
+    "remove the code (often an unused SDK feature).",
+    example="""[BLOCKER] usage-descriptions: Protected resources the code uses have purpose strings
+  - (blocker) Code uses the camera (Runner: AVCapturePhotoOutput) but Info.plist has no NSCameraUsageDescription.""",
+    limitations=(
+        "Use is found from imported classes and symbols; a selector name alone is only a note.",
+    ),
+    since="0.2.0",
+)
 
 
 @dataclass(frozen=True)
@@ -106,6 +122,7 @@ class UsageDescriptions:
         platform=Platform.IOS,
         title="Protected resources the code uses have purpose strings",
         rules=("ios.usage",),
+        doc=DOC,
     )
 
     def run(self, app: IosApp, ctx: Context) -> list[Finding]:
@@ -137,7 +154,6 @@ class UsageDescriptions:
                     fix=f"Add {key} to Info.plist with a sentence saying why the app needs "
                     f"{resource.label}, or remove the code (often an unused SDK feature).",
                     source=rule.source,
-                    strong_level=None if strong else Level.BLOCKER,
                 )
             )
         if findings:

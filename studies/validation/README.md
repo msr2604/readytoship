@@ -78,17 +78,15 @@ The study's data and scripts are kept outside the repository.
 ## Independent code review (2026-11-30)
 
 A separate review of the rebuilt code reported 24 issues, six reproduced with crafted input.
-All were fixed, each with a test: readers that let low-level errors escape on malformed input
-(now guarded and fuzz-tested), feedback recorded against the wrong app, opposite claims
-sharing one learning signal, double-counted outcomes, an export id that let one install count
-as several contributors, unvalidated merges, a failed check shown as `[OK]`, `~ipad` and
-`~iphone` keys ignored, App Bundle feature modules skipped, nested apps (App Clips, Watch
-apps) not scanned, and results that depended on the machine in CI.
+All were fixed, each with a test. The main ones: readers that let low-level errors escape on
+malformed input (now guarded and fuzz-tested), a failed check shown as `[OK]`, `~ipad` and
+`~iphone` Info.plist keys ignored, App Bundle feature modules skipped, nested apps (App Clips,
+Watch apps) not scanned, baselines that could suppress another app's findings, and rule data
+missing from the built package.
 
 ## Calibrated on an App Store app again
 
-The stricter manifest check first flagged Mattermost 2.46 (accepted by the App Store) for
-empty `NSPrivacyAccessedAPITypes` arrays in popular SDKs' manifests, which Apple's TN3181 calls
-invalid. Rules Apple documents but evidently doesn't enforce are now notes with their own
-learning signal (`privacy-reasons:documented-only/manifest`), which calibration can raise if
-stores start rejecting them.
+The stricter manifest check first flagged Mattermost 2.46, which the App Store accepted, for
+empty `NSPrivacyAccessedAPITypes` arrays in popular SDKs' manifests. Apple's TN3181 calls these
+invalid, but the evidence shows they are accepted. Rules Apple documents but evidently doesn't
+enforce are now reported as notes.

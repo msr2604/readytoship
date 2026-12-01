@@ -10,7 +10,6 @@ from storeready.core import (
     SUPPRESSED,
     CheckInfo,
     Context,
-    Evidence,
     Facts,
     Finding,
     Identity,
@@ -70,22 +69,6 @@ def test_finding_id_depends_only_on_check_and_subject() -> None:
     b = Finding("x", Level.BLOCKER, "lib/a.so", "another title", detail="d")
     assert a.id == b.id and a.id.startswith("x:")
     assert a.id != Finding("x", Level.NOTE, "lib/b.so", "t").id
-
-
-def test_signal_names_check_and_evidence_kinds() -> None:
-    f = Finding(
-        "privacy-manifest",
-        Level.NOTE,
-        "s",
-        "t",
-        evidence=(
-            Evidence("symbol", "_stat"),
-            Evidence("selector", "x"),
-            Evidence("symbol", "_fstat"),
-        ),
-    )
-    assert f.signal == "privacy-manifest/selector+symbol"
-    assert Finding("c", Level.NOTE, "s", "t").signal == "c/none"
 
 
 # --- RuleBook -------------------------------------------------------------------------

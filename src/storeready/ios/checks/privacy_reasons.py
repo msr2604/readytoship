@@ -5,8 +5,7 @@ combinations.
 Not every rule in TN3181 is enforced the same way. Unreadable files, wrong types, unknown
 categories and unapproved reasons are blockers. Popular SDKs inside App Store apps ship empty
 NSPrivacyAccessedAPITypes arrays (seen in Mattermost 2.46: Starscream, SwiftyJSON,
-SQLite.swift), so the structural rules are notes with their own claim, which calibration can
-raise once stores are seen rejecting them.
+SQLite.swift), so the structural rules are notes.
 """
 
 from __future__ import annotations
@@ -15,11 +14,36 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform, is_array
+from storeready.core import (
+    CheckDoc,
+    CheckInfo,
+    Context,
+    Evidence,
+    Finding,
+    Level,
+    Platform,
+    is_array,
+)
 from storeready.ios.model import IosApp, PrivacyManifest
 
 PREFIX = "NSPrivacyAccessedAPICategory"
 DOCUMENTED_ONLY = "Apple's TN3181 calls this invalid, but App Store apps ship like it."
+
+
+DOC = CheckDoc(
+    what="Validates every privacy manifest in the app: that it is a readable property list, "
+    "that keys have the right types, that categories exist, and that every reason code is one "
+    "Apple approves for its category.",
+    why="App Store Connect rejects apps with invalid privacy manifests (ITMS-91056).",
+    fix="Correct the file using Apple's reason codes, then check it with `plutil -lint`.",
+    example="""[BLOCKER] privacy-reasons: Privacy manifests are valid and use approved reasons
+  - (blocker) PrivacyInfo.xcprivacy: UserDefaults reason 'C617.1' isn't approved""",
+    limitations=(
+        "Rules Apple documents but App Store apps evidently break (an empty "
+        "`NSPrivacyAccessedAPITypes` array, the tracking-domain combinations) are notes.",
+    ),
+    since="0.2.0",
+)
 
 
 @dataclass(frozen=True)
@@ -36,6 +60,7 @@ class PrivacyReasons:
         platform=Platform.IOS,
         title="Privacy manifests are valid and use approved reasons",
         rules=("ios.privacy",),
+        doc=DOC,
     )
 
     def run(self, app: IosApp, ctx: Context) -> list[Finding]:
@@ -67,8 +92,6 @@ def _finding(check: str, m: PrivacyManifest, p: Problem, source: str) -> Finding
         evidence=(Evidence("manifest", p.what, m.path),),
         fix=p.fix,
         source=source,
-        strong_level=None if p.enforced else Level.BLOCKER,
-        claim="" if p.enforced else "documented-only",
     )
 
 

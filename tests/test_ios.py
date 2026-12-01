@@ -175,7 +175,7 @@ def test_purpose_strings(tmp_path: Path, ctx: Ctx) -> None:
 def test_purpose_string_selector_only_is_a_note(tmp_path: Path, ctx: Ctx) -> None:
     always = {"Example": macho([], extra=b"\0requestAlwaysAuthorization\0")}
     (f,) = UsageDescriptions().run(_app(tmp_path, always), ctx())
-    assert f.level is Level.NOTE and f.strong_level is Level.BLOCKER
+    assert f.level is Level.NOTE
     assert f.subject == "NSLocationAlwaysAndWhenInUseUsageDescription"
 
 
@@ -206,9 +206,7 @@ def test_declared_use_passes(tmp_path: Path, ctx: Ctx) -> None:
     assert _levels(PrivacyManifest().run(app, ctx())) == [Level.OK]
 
 
-def test_framework_gaps_and_selectors_are_notes_that_can_be_promoted(
-    tmp_path: Path, ctx: Ctx
-) -> None:
+def test_framework_gaps_and_selector_only_uses_are_notes(tmp_path: Path, ctx: Ctx) -> None:
     app = _app(
         tmp_path,
         {
@@ -221,10 +219,9 @@ def test_framework_gaps_and_selectors_are_notes_that_can_be_promoted(
     framework = findings["Frameworks/Net.framework:UserDefaults"]
     selector = findings["the app:SystemBootTime"]
     for f in (framework, selector):
-        assert f.level is Level.NOTE and f.strong_level is Level.BLOCKER
-    # Different claims learn separately, even on the same kind of evidence.
-    assert framework.signal == "privacy-manifest:declared-elsewhere/symbol"
-    assert selector.signal == "privacy-manifest:undeclared/selector"
+        assert f.level is Level.NOTE
+    assert "only another bundle" in framework.title
+    assert {e.kind for e in selector.evidence} == {"selector"}
 
 
 def test_getattrlist_is_covered_by_either_category(tmp_path: Path, ctx: Ctx) -> None:
@@ -337,8 +334,8 @@ def test_tracking_rules(tmp_path: Path, ctx: Ctx) -> None:
 
 def test_empty_api_types_is_only_a_note(tmp_path: Path, ctx: Ctx) -> None:
     """TN3181 calls it invalid, but App Store apps ship it (Starscream, SwiftyJSON in
-    Mattermost 2.46), so it is a note calibration can raise, not a blocker."""
+    Mattermost 2.46), so it is a note, not a blocker."""
     empty = plistlib.dumps({"NSPrivacyTracking": False, "NSPrivacyAccessedAPITypes": []})
     (f,) = PrivacyReasons().run(_app(tmp_path, {"PrivacyInfo.xcprivacy": empty}), ctx())
-    assert f.level is Level.NOTE and f.strong_level is Level.BLOCKER
-    assert f.signal == "privacy-reasons:documented-only/manifest"
+    assert f.level is Level.NOTE
+    assert "App Store apps ship like it" in f.detail

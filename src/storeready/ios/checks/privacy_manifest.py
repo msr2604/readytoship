@@ -9,7 +9,7 @@ they prove reliable.
 
 from __future__ import annotations
 
-from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
+from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 from storeready.ios import privacy
 from storeready.ios.model import IosApp
 
@@ -19,12 +19,35 @@ FIX = (
 )
 
 
+DOC = CheckDoc(
+    what="Finds the required-reason APIs (file timestamps, system boot time, disk space, active "
+    "keyboards, user defaults) that each binary in the app imports, and checks that a privacy "
+    "manifest declares each category.",
+    why="Since May 2024, App Store Connect refuses apps whose code uses a required-reason API "
+    "without declaring it, with an approved reason, in a `PrivacyInfo.xcprivacy`.",
+    fix="Declare the category and an approved reason in the app's privacy manifest, or update "
+    "the SDK that uses the API to a version that ships its own manifest.",
+    example="""[BLOCKER] privacy-manifest: Required-reason API use is declared
+  - (blocker) Frameworks/Mpv.framework uses disk space (_fstatfs); nothing in the app declares it.""",
+    limitations=(
+        "Use is found from imported symbols and selector names. Code that reaches an API "
+        "another way (for example `dlsym`) is missed.",
+        "Apple documents that each framework declares its own use, but accepts apps where the "
+        "app's manifest covers it, so per-framework gaps are notes.",
+        "Apple doesn't publish how its upload scan works. In tests against real rejection "
+        "emails, everything storeready flagged was also flagged by Apple, but Apple found more "
+        "in apps' own code.",
+    ),
+)
+
+
 class PrivacyManifest:
     info = CheckInfo(
         id="privacy-manifest",
         platform=Platform.IOS,
         title="Required-reason API use is declared",
         rules=("ios.privacy",),
+        doc=DOC,
     )
 
     def run(self, app: IosApp, ctx: Context) -> list[Finding]:
@@ -55,7 +78,6 @@ class PrivacyManifest:
                             evidence=evidence,
                             fix=FIX,
                             source=rule.source,
-                            claim="undeclared",
                         )
                     )
                 elif use.symbols:
@@ -72,8 +94,6 @@ class PrivacyManifest:
                             fix=f"For the strict rule, add {cat.id} to a PrivacyInfo.xcprivacy "
                             f"in {bundle.label}.",
                             source=rule.source,
-                            strong_level=Level.BLOCKER,
-                            claim="declared-elsewhere",
                         )
                     )
                 elif not privacy.covered(use.selectors, cat, anywhere):
@@ -89,8 +109,6 @@ class PrivacyManifest:
                             evidence=evidence,
                             fix=FIX,
                             source=rule.source,
-                            strong_level=Level.BLOCKER,
-                            claim="undeclared",
                         )
                     )
         if not findings:

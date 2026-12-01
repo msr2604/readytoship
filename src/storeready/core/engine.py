@@ -2,7 +2,7 @@
 
 Nothing a check or an enricher does wrong escapes as an exception: it becomes a CheckError in
 the report, the rest still runs, and the exit code says the report is incomplete. Enrichers
-(advice, calibration, baselines) are plain functions Finding -> Finding applied in order; the
+(advice, baselines) are plain functions Finding -> Finding applied in order; the
 engine knows nothing about what they do.
 """
 

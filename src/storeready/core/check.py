@@ -19,11 +19,25 @@ from storeready.core.rulebook import Rule, RuleBook
 
 
 @dataclass(frozen=True)
+class CheckDoc:
+    """A check's user documentation. It is the single source for `storeready explain` and for
+    the pages in docs/checks/, which are generated from it (scripts/gen_docs.py)."""
+
+    what: str  # what the check looks at, in one or two sentences
+    why: str  # the store rule behind it and what happens if it is broken
+    fix: str  # what to change
+    example: str = ""  # text output the check produces
+    limitations: tuple[str, ...] = ()
+    since: str = "0.1.0"
+
+
+@dataclass(frozen=True)
 class CheckInfo:
-    id: str  # stable, kebab-case, e.g. "16kb-pages"
+    id: str  # stable, kebab-case, e.g. "16kb-pages"; never reused
     platform: Platform
     title: str  # one line, e.g. "Native code supports 16 KB memory pages"
     rules: tuple[str, ...]  # rules.toml sections it reads, e.g. ("android.page_size",)
+    doc: CheckDoc | None = None
 
 
 @dataclass(frozen=True)

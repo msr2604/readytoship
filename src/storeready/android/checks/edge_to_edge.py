@@ -6,11 +6,29 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from storeready.android.model import AndroidApp
-from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
+from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 
 FIX = (
     "Handle window insets (status bar, navigation bar, display cutout) on every screen, "
     "then remove windowOptOutEdgeToEdgeEnforcement from the theme."
+)
+
+
+DOC = CheckDoc(
+    what="Reads the app's resource table and lists the themes (following their parents) that "
+    "set `windowOptOutEdgeToEdgeEnforcement`, and which activities use them.",
+    why="Apps that target API 35 or higher are drawn edge to edge: content goes under the status "
+    "and navigation bars. The theme opt-out is ignored once an app targets API 36, which Google "
+    "Play now requires.",
+    fix="Handle window insets on every screen (status bar, navigation bar, display cutout), "
+    "then remove the opt-out from the theme.",
+    example="""[BREAKS] edge-to-edge: Screens handle being drawn edge to edge
+  - (breaks) Theme AppTheme opts out of edge-to-edge (used by MainActivity).
+      Works until you target API 36, which Google Play now requires.""",
+    limitations=(
+        "Themes set from code are not seen; a theme no activity uses directly is a note.",
+    ),
+    since="0.2.0",
 )
 
 
@@ -20,6 +38,7 @@ class EdgeToEdge:
         platform=Platform.ANDROID,
         title="Screens handle being drawn edge to edge",
         rules=("android.edge_to_edge",),
+        doc=DOC,
     )
 
     def run(self, app: AndroidApp, ctx: Context) -> list[Finding]:

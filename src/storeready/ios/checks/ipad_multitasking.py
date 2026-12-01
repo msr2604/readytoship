@@ -3,12 +3,23 @@ resizing once it is built with the iOS 27 SDK (TN3192)."""
 
 from __future__ import annotations
 
-from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
+from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 from storeready.ios.model import IosApp
 
 FIX = (
     "Support any window size on iPad (and all orientations), test resizing, then remove "
     "UIRequiresFullScreen."
+)
+
+
+DOC = CheckDoc(
+    what="Checks whether an app that runs on iPad sets `UIRequiresFullScreen` (including the "
+    "`~ipad` variant), and which SDK it was built with.",
+    why="`UIRequiresFullScreen` is deprecated in iOS 26. In apps built with the iOS 27 SDK it no "
+    "longer keeps the app full screen: windows can be resized to any size.",
+    fix="Support any window size and all orientations on iPad, test resizing, then remove the key.",
+    example="""[BREAKS] ipad-multitasking: Works when iPad windows are resized
+  - (breaks) UIRequiresFullScreen keeps the app full screen on iPad only until you build with the iOS 27 SDK.""",
 )
 
 
@@ -18,6 +29,7 @@ class IpadMultitasking:
         platform=Platform.IOS,
         title="Works when iPad windows are resized",
         rules=("ios.full_screen",),
+        doc=DOC,
     )
 
     def run(self, app: IosApp, ctx: Context) -> list[Finding]:

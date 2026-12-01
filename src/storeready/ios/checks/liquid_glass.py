@@ -2,12 +2,24 @@
 
 from __future__ import annotations
 
-from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
+from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 from storeready.ios.model import IosApp
 
 FIX = (
     "Update custom bars, tab bars, sheets and colours for the new design, test them, then "
     "remove UIDesignRequiresCompatibility from Info.plist."
+)
+
+
+DOC = CheckDoc(
+    what="Checks whether Info.plist sets `UIDesignRequiresCompatibility`, which keeps the "
+    "pre-iOS 26 look, and which SDK the app was built with.",
+    why="Apple ignores the key in apps built for iOS 27 or later, so those builds always get "
+    "the new design.",
+    fix="Update custom bars, tab bars, sheets and colours for the new design, test them, then "
+    "remove the key.",
+    example="""[BREAKS] liquid-glass: Ready for the current system design
+  - (breaks) UIDesignRequiresCompatibility keeps the old look only until you build for iOS 27.""",
 )
 
 
@@ -17,6 +29,7 @@ class LiquidGlass:
         platform=Platform.IOS,
         title="Ready for the current system design",
         rules=("ios.liquid_glass",),
+        doc=DOC,
     )
 
     def run(self, app: IosApp, ctx: Context) -> list[Finding]:

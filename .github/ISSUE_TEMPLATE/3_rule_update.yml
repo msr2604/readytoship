@@ -1,0 +1,25 @@
+name: Rule changed or missing
+description: A store changed a deadline or a requirement, or storeready doesn't check one yet.
+labels: [rules]
+body:
+  - type: textarea
+    id: change
+    attributes:
+      label: What changed
+      description: The requirement, who it applies to, and from when.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Official source
+      description: >-
+        A page from Google or Apple (developer.android.com, support.google.com,
+        developer.apple.com). Rules are only added with a primary source.
+    validations:
+      required: true
+  - type: textarea
+    id: quote
+    attributes:
+      label: The sentence that says it
+      description: A short quote from the source page.

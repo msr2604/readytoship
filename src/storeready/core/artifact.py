@@ -1,4 +1,4 @@
-"""What every platform's loaded app offers to platform-free modules (advice, learn, report).
+"""What every platform's loaded app offers to platform-free modules (advice, report).
 
 Checks get the platform's own model; everything outside a platform package sees an app only
 through this protocol, so it never depends on Android or iOS types.

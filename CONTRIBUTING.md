@@ -1,43 +1,94 @@
-# Contributing
+# Contributing to storeready
 
-## Set up
+Thank you for helping. Bug reports, rule updates, new checks and documentation fixes are all
+welcome.
 
+## Ways to help
+
+- **Report a wrong finding.** If storeready flags something the store accepted, or misses
+  something it rejected, [open an issue](https://github.com/msr2604/mobile-storeready/issues/new/choose).
+  These reports are the most valuable contribution: they show where the rules and the stores'
+  behaviour differ.
+- **Report a rule change.** Stores change deadlines and requirements every year. Use the
+  "Rule changed or missing" issue form and link the official page.
+- **Improve a check or add one.** Please open an issue first for a new check, so the rule and
+  its source can be agreed before the code.
+
+For security problems, follow [SECURITY.md](SECURITY.md) instead of opening an issue.
+
+## Development setup
+
+storeready needs Python 3.12 or newer and has no runtime dependencies.
+
+```bash
+git clone https://github.com/msr2604/mobile-storeready
+cd mobile-storeready
+python -m venv .venv
+.venv/bin/pip install -e ".[dev]"
 ```
-python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest && .venv/bin/ruff check src tests studies && .venv/bin/mypy src tests
+
+Before opening a pull request, run:
+
+```bash
+.venv/bin/pytest
+.venv/bin/ruff check src tests studies
+.venv/bin/ruff format --check src tests studies
+.venv/bin/mypy src tests
 ```
 
-All three must pass. `tests/test_architecture.py` enforces the module boundaries described in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+All four must pass; CI runs them on Linux, macOS and Windows. The tests include
+`tests/test_architecture.py`, which enforces the module boundaries described in
+[docs/architecture.md](docs/architecture.md), and `tests/test_docs.py`, which checks that the
+generated documentation is current and that every link in the docs resolves.
 
-## A rule changed (a date, a level, Apple's SDK list)
+## Updating a rule
 
-Edit `src/storeready/knowledge/rules.toml`, not code. Update the section's `source` if the page
-moved, and set `checked` to today. `storeready rules` lists every section and flags those not
-re-checked for 90 days.
+Rules are data. When a deadline, level, reason code or SDK list changes:
+
+1. Edit [`src/storeready/knowledge/rules.toml`](src/storeready/knowledge/rules.toml).
+2. Update the section's `source` if the page moved, and set `checked` to today's date.
+3. Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md).
+
+Every rule needs a primary source: a page from Google or Apple. Blog posts and forum answers
+are not enough.
 
 ## Adding a check
 
-1. Write the facts first: the official page, a short quote, the date. A check without a
-   primary source is not merged.
-2. Add the rule data to `rules.toml` (with `source` and `checked`).
-3. Add one module under `src/storeready/<platform>/checks/`: a class with `info = CheckInfo(...)`
-   and `run(app, ctx) -> list[Finding]`. Read only the platform model and `ctx`. Give each
-   finding a stable `subject` and the `Evidence` it rests on, with a stable evidence `kind`.
-   If the evidence is weak, report a `NOTE` with `strong_level` set, and let calibration raise
-   it once it proves reliable.
-4. Register it in `<platform>/checks/__init__.py`.
-5. Test it with apps built in the test (see `tests/helpers.py`, `tests/ios_helpers.py`); for
-   Android formats, compile fixtures with the real `aapt2` (`tests/fixtures/make.sh`).
-6. If the model needs new facts, add them to `<platform>/model.py` and fill them in
+1. **Write down the rule first:** the official page, the sentence that states the rule, and
+   the date. A check without a primary source is not merged.
+2. **Add the rule data** to `rules.toml`, with `source` and `checked`.
+3. **Add a module** under `src/storeready/<platform>/checks/`. It defines a class with an
+   `info = CheckInfo(...)` and a `run(app, ctx) -> list[Finding]` method, and a `CheckDoc`
+   that documents it (what it does, why it matters, an example, how to fix, limitations).
+   A check reads only the platform model and `ctx`, and never imports another check.
+4. **Give every finding a stable subject** (an activity name, a library path, a bundle and
+   category) and the `Evidence` it rests on. If the evidence is weak, report a `NOTE` rather
+   than a blocker, and say why in the finding.
+5. **Register the check** in `<platform>/checks/__init__.py`.
+6. **If the model needs new facts,** add them to `<platform>/model.py` and fill them in
    `<platform>/load.py`. Checks never read files.
+7. **Test it** with apps built in the test (`tests/helpers.py`, `tests/ios_helpers.py`). For
+   Android formats, compile fixtures with the real `aapt2` (`tests/fixtures/make.sh`).
+8. **Generate its documentation page:** `python scripts/gen_docs.py`.
 
 ## Adding a known fix
 
-Add an entry to `knowledge/fixes.toml` with its `source`. Mark `inferred = true` when the
-source implies the fix but does not state it.
+When the fix for a finding depends on a specific SDK or tool version, add an entry to
+[`src/storeready/knowledge/fixes.toml`](src/storeready/knowledge/fixes.toml) with its source.
+Mark it `inferred = true` when the source implies the fix without stating it.
 
-## Sharing what storeready learned
+## Pull requests
 
-Run `storeready learn export -o learnings.json`, read the file (it holds only counts), and
-attach it to an issue titled "learnings". See [docs/LEARNING.md](docs/LEARNING.md).
+- Keep each pull request to one change, with tests.
+- Describe what changed and why; link the issue.
+- Add a line to the `Unreleased` section of the changelog for anything users will notice.
+
+## Code of conduct
+
+This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md). By taking part, you agree
+to uphold it.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the
+[Apache License 2.0](LICENSE), the same license as the project.

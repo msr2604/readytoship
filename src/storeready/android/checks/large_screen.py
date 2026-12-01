@@ -4,11 +4,32 @@ limits for apps that target API 36+, with an opt-out that ends at API 37 (games 
 from __future__ import annotations
 
 from storeready.android.model import AndroidApp
-from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
+from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 
 FIX = (
     "Test this screen on a tablet or foldable emulator, in landscape and in resized "
     "windows. Keep state across resizes; don't assume portrait."
+)
+
+
+DOC = CheckDoc(
+    what="Lists every activity that locks its orientation (`screenOrientation`), refuses to "
+    'resize (`resizeableActivity="false"`) or limits its aspect ratio, and says whether the '
+    "limit still holds for the app's target API.",
+    why="On screens at least 600dp wide (tablets, unfolded foldables, desktop windows), Android "
+    "16 ignores these limits for apps that target API 36. An opt-out property keeps them until "
+    "the app targets API 37. Screens built for one orientation can then be stretched, "
+    "cut off or lose state. Games are exempt.",
+    fix="Make each listed screen work in landscape and in resized windows, keep its state "
+    "across configuration changes, then remove the limit. Test on a tablet or foldable emulator.",
+    example="""[BREAKS] large-screens: Screens work when large screens ignore orientation and size limits
+  - (breaks) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
+      Kept only by the opt-out, which stops working at API 37.""",
+    limitations=(
+        "Only limits declared in the manifest are seen; calls to `setRequestedOrientation()` "
+        "in code are not.",
+        "storeready reports the limits; whether a layout copes without them is a runtime question.",
+    ),
 )
 
 
@@ -18,6 +39,7 @@ class LargeScreen:
         platform=Platform.ANDROID,
         title="Screens work when large screens ignore orientation and size limits",
         rules=("android.large_screen",),
+        doc=DOC,
     )
 
     def run(self, app: AndroidApp, ctx: Context) -> list[Finding]:

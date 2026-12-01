@@ -5,17 +5,36 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "storeready"
 dynamic = ["version"]
-description = "Lists what in your Android or iOS app breaks under the app stores' current rules."
+description = "Find what the app stores will refuse in your Android or iOS build, before you upload it."
 readme = "README.md"
 license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Mayuresh Raut" }]
+maintainers = [{ name = "Mayuresh Raut" }]
 requires-python = ">=3.12"
 dependencies = []          # standard library only
+keywords = ["android", "ios", "app store", "google play", "apk", "aab", "ipa", "static analysis",
+            "privacy manifest", "16kb page size", "sarif", "ci"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
 
 [project.urls]
 Homepage = "https://github.com/msr2604/mobile-storeready"
+Documentation = "https://github.com/msr2604/mobile-storeready/tree/main/docs"
 Source = "https://github.com/msr2604/mobile-storeready"
 Issues = "https://github.com/msr2604/mobile-storeready/issues"
+Changelog = "https://github.com/msr2604/mobile-storeready/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
@@ -27,7 +46,7 @@ storeready = "storeready.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-storeready = ["rules.toml"]
+storeready = ["knowledge/*.toml", "py.typed"]
 
 [tool.setuptools.dynamic]
 version = { attr = "storeready.__version__" }
@@ -43,6 +62,10 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Each check's documentation quotes real report output, whose lines are longer than code lines.
+"src/storeready/*/checks/*.py" = ["E501"]
 
 [tool.mypy]
 strict = true

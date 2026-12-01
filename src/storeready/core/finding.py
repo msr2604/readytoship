@@ -31,11 +31,10 @@ class Level(IntEnum):
 
 @dataclass(frozen=True)
 class Evidence:
-    """One observation a finding rests on.
+    """One observation a finding rests on, shown with `--verbose`.
 
-    `kind` names the type of observation (for example "symbol", "selector", "manifest",
-    "plist", "elf", "zip"). With the check id the kinds form the finding's *signal*, which the
-    learning module keeps statistics for, so kinds must be stable strings.
+    `kind` names the type of observation: "symbol", "selector", "manifest", "plist", "elf",
+    "zip", "resources", "bundle" or "bundle-config".
     """
 
     kind: str
@@ -44,23 +43,12 @@ class Evidence:
 
 
 @dataclass(frozen=True)
-class Learned:
-    """What calibration changed, and on how much history. Shown to the user."""
-
-    right: int
-    wrong: int
-    note: str
-
-
-@dataclass(frozen=True)
 class Finding:
     """A single result about one subject of one check.
 
-    `subject` identifies what the finding is about inside the app (an activity, a library,
-    a bundle and API category...). `check` + `subject` give a stable `id`, used by
-    baselines, feedback and SARIF, so subjects must not contain run-specific text.
-    `strong_level` is the level the finding would carry if its evidence were trusted;
-    calibration may promote a finding to it once that evidence has proven reliable.
+    `subject` identifies what the finding is about inside the app (an activity, a library, a
+    bundle and API category...). `check` + `subject` give a stable `id`, used by baselines and
+    SARIF, so subjects never contain run-specific text.
     """
 
     check: str
@@ -70,28 +58,14 @@ class Finding:
     detail: str = ""
     evidence: tuple[Evidence, ...] = ()
     fix: str = ""
-    owner: str = ""  # who has to act: "app" or "sdk:<name>"; filled by advice
-    source: str = ""  # the rule's source page
-    strong_level: Level | None = None
-    claim: str = ""  # what kind of statement this is, when one check makes several
-    original_level: Level | None = None  # set by calibration when it changes the level
-    learned: Learned | None = None
+    owner: str = ""  # who has to act: "app", "ndk" or "sdk:<name>"; filled in by advice
+    source: str = ""  # the page the rule comes from
     tags: tuple[str, ...] = field(default=())
 
     @property
     def id(self) -> str:
         digest = hashlib.sha256(f"{self.check}\0{self.subject}".encode()).hexdigest()
         return f"{self.check}:{digest[:10]}"
-
-    @property
-    def signal(self) -> str:
-        """The learning key: the check, the claim (when a check makes more than one kind of
-        statement) and the kinds of evidence behind it, e.g.
-        "privacy-manifest:undeclared/selector". Findings with the same signal share
-        statistics, so a signal must stand for one kind of statement on one kind of evidence."""
-        kinds = "+".join(sorted({e.kind for e in self.evidence})) or "none"
-        claim = f":{self.claim}" if self.claim else ""
-        return f"{self.check}{claim}/{kinds}"
 
     def with_(self, **changes: object) -> Finding:
         return replace(self, **changes)  # type: ignore[arg-type]
