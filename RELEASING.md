@@ -20,8 +20,8 @@ until the first release creates the project):
 ## Making a release
 
 1. Update `__version__` in `src/readytoship/__init__.py` and `version` in `CITATION.cff`, and
-   the action examples (`msr2604/readytoship@vX.Y.Z`) in `README.md` and `docs/`;
-   `tests/test_docs.py` fails until they match.
+   the action examples (`msr2604/readytoship@vX.Y.Z`) in `README.md`, `docs/` and
+   `.github/workflows/action-test.yml`; `tests/test_docs.py` fails until they match.
 2. Move the `Unreleased` entries in `CHANGELOG.md` under a heading for the new version and
    date.
 3. Commit, push to `main`, and wait for CI to pass.
@@ -34,5 +34,5 @@ The workflow checks the commit again, confirms the tag matches the version, buil
 package, checks that the built package runs, and publishes it. When it finishes, the
 [`action-test`](.github/workflows/action-test.yml) workflow runs the GitHub Action
 (`action.yml`, which installs the readytoship version it is referenced at) against the new
-version. A published version can't be
-replaced on PyPI, so a mistake is fixed with a new version.
+version. A published version can't be replaced on PyPI, so a mistake is fixed with a new
+version.

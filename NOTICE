@@ -16,5 +16,9 @@ remain the authority; readytoship is not affiliated with or endorsed by Google o
 "Android", "Google Play", "Apple", "App Store", "iOS" and "Xcode" are trademarks of their
 owners.
 
+The files in .github/rule-sources/ are saved copies of pages published by Google, Apple and
+SDK projects, kept only to notice when a rule changes. They belong to their publishers and
+are not covered by this project's license.
+
 If you use readytoship in research, please cite it as described in CITATION.cff
 ("Cite this repository" on GitHub).

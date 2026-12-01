@@ -32,6 +32,8 @@ Google Play refuses new apps and app updates below the required level. The level
 
 Raise `targetSdk` to the required level and test the behaviour changes of each level you skip.
 
+When Google has announced the next level, an app below it is **due** until the end of the announced month (Google gives the month; the day in the rule data is assumed) and a **blocker** after it, unless Google grants an extension. A `targetSdkVersion` that is a preview SDK's codename is a blocker: Google Play doesn't accept builds against a preview SDK.
+
 ## Limitations
 
 - An app counts as an Android XR app when it requires `android.software.xr.api.spatial` or `android.software.xr.api.openxr`, as apps on the Android XR track do. A phone app that also runs on XR devices is held to the phone level.

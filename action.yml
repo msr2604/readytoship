@@ -22,8 +22,9 @@ inputs:
     default: ""
   version:
     description: >-
-      The readytoship version to install, such as 0.3.1. Empty for the version the action was
-      referenced at (msr2604/readytoship@v0.3.2 installs 0.3.1), or the latest otherwise.
+      A readytoship version to install from PyPI, such as 1.2.3. Leave it empty to run the same
+      version as the action: a release tag (msr2604/readytoship@v1.2.3) installs that release
+      from PyPI, and a branch or commit SHA installs readytoship from that commit.
     default: ""
 
 outputs:
@@ -50,18 +51,25 @@ runs:
         VERSION: ${{ inputs.version }}
         ACTION_REF: ${{ github.action_ref }}
       run: |
-        # By default, install the release the action was referenced at, so the action and the
-        # tool are always the same version.
-        if [ -z "$VERSION" ] && [[ "$ACTION_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-          VERSION="${ACTION_REF#v}"
+        # By default the action and the tool are the same version. A release tag (vX.Y.Z)
+        # installs that release from PyPI. Any other ref (a branch, a commit SHA, or ./ in this
+        # repository's own tests) installs the code in the action's checkout, which is exactly
+        # the commit referenced. Reading __version__ there and asking PyPI for it would fail
+        # between a version bump and its release, or install code that differs from the commit.
+        package="$GITHUB_ACTION_PATH"
+        if [ -n "$VERSION" ]; then
+          package="readytoship==$VERSION"
+        elif [[ "$ACTION_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          package="readytoship==${ACTION_REF#v}"
         fi
         # A private environment, so the caller's later steps see no change.
         "$PYTHON" -m venv "$RUNNER_TEMP/readytoship"
         bin="$RUNNER_TEMP/readytoship/bin"
         [ "$RUNNER_OS" = Windows ] && bin="$RUNNER_TEMP/readytoship/Scripts"
         # Right after a release, PyPI's index can lag for a minute: retry before giving up.
+        # (Installing from the checkout also reaches PyPI, for the build backend.)
         for attempt in 1 2 3 4 5; do
-          "$bin/python" -m pip install --quiet "readytoship${VERSION:+==$VERSION}" && break
+          "$bin/python" -m pip install --quiet "$package" && break
           [ "$attempt" = 5 ] && exit 1
           sleep 20
         done
@@ -82,10 +90,13 @@ runs:
         readytoship="$READYTOSHIP"
         "$readytoship" check $APP $ARGS --fail-on "$FAIL_ON"
         code=$?
-        if [ -n "$SARIF" ] && [ "$code" -le 1 ]; then
+        # Exit codes 0, 1 and 3 all produce a report. On 3 (a check failed) the SARIF marks the
+        # run as incomplete (executionSuccessful: false), which is worth uploading too.
+        if [ -n "$SARIF" ] && { [ "$code" -le 1 ] || [ "$code" -eq 3 ]; }; then
           # --format comes last so that nothing in ARGS can change it.
-          if "$readytoship" check $APP $ARGS --fail-on blocker --format sarif > "$SARIF" \
-             || [ $? -eq 1 ]; then
+          "$readytoship" check $APP $ARGS --fail-on blocker --format sarif > "$SARIF"
+          sarif_code=$?
+          if [ "$sarif_code" -le 1 ] || [ "$sarif_code" -eq 3 ]; then
             echo "sarif=$SARIF" >> "$GITHUB_OUTPUT"
           else
             rm -f "$SARIF"

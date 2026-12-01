@@ -32,8 +32,8 @@ All four must pass (CI runs them on Linux, macOS and Windows):
 - Rules are data in `src/readytoship/knowledge/rules.toml`, each with an official `source`
   and a `checked` date. Known fixes are in `fixes.toml`. No rule without a primary source
   from Google, Apple or the SDK's maintainers.
-- Pages in `docs/checks/`, `docs/deadlines.md` and the deadlines table in `README.md` are
-  generated. After changing a check or the rule data, run `.venv/bin/python scripts/gen_docs.py`;
+- Pages in `docs/checks/`, `docs/deadlines.md`, `docs/checklist.md` and the deadlines table in
+  `README.md` are generated. After changing a check or the rule data, run `.venv/bin/python scripts/gen_docs.py`;
   `tests/test_docs.py` fails if they are stale or a docs link is broken.
 - When you add a link to the rule data, run `python scripts/watch_rules.py` once to save a copy
   of the page (this one uses the network).

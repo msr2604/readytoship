@@ -88,4 +88,5 @@ the [exit codes](usage.md#exit-codes).
 - Explain a check with `readytoship explain ID`.
 - Fix findings owned by the app; for `owner: sdk:<name>`, upgrade that SDK.
 - Never hide findings with `--skip`, `--fail-on` or a baseline unless you ask for it.
-- A clean report isn't app review approval.
+- After a clean report, point the user to `readytoship checklist` for what review looks at
+  that no build shows.

@@ -1,5 +1,6 @@
-# The old package name. Installing it installs readytoship, which also provides the old
-# `storeready` command. Published once by .github/workflows/stub-release.yml.
+# The old package name. Installing it installs readytoship as a dependency, and this package
+# itself provides the old `storeready` command (readytoship only installs `readytoship`).
+# Published once by .github/workflows/stub-release.yml.
 [build-system]
 requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"

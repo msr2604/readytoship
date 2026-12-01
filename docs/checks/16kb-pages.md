@@ -13,11 +13,11 @@ Native code supports 16 KB memory pages.
 
 ## What it does
 
-Reads the ELF program headers of every 64-bit native library (`arm64-v8a`, `x86_64`) and checks that each LOAD segment is aligned to 16 KB. In an APK, a library stored uncompressed must also start on a 16 KB boundary inside the zip. In an App Bundle, `BundleConfig.pb` must ask bundletool for 16 KB alignment.
+Reads the ELF program headers of every 64-bit native library (`arm64-v8a`, `x86_64`) and checks that each LOAD segment is aligned to 16 KB, and that a GNU_RELRO segment either ends on a 16 KB boundary or ends where its LOAD segment ends. In an APK, a library stored uncompressed must also start on a 16 KB boundary inside the zip. In an App Bundle, the libraries must stay compressed or be aligned to 16 KB, as bundletool decides it from `BundleConfig.pb` and the defaults of the bundletool version that built the bundle (16 KB from 1.17.0).
 
 ## Why it matters
 
-On devices with 16 KB memory pages, libraries aligned to 4 KB may fail to load (Android's compatibility mode covers only some apps). Google Play requires 16 KB support from apps that target API 35 or higher, and refuses updates without it from 2027-02-01.
+On devices with 16 KB memory pages, libraries aligned to 4 KB may fail to load (Android's compatibility mode covers only some apps), and a library whose RELRO region ends mid-page, with writable data after it, crashes with SIGSEGV when it writes that data. Google Play requires 16 KB support from apps that target API 35 or higher, and refuses updates without it from 2027-02-01.
 
 ## Example
 
@@ -34,7 +34,7 @@ Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=1638
 
 ## Limitations
 
-- The RELRO alignment rule on Google's page is not checked yet.
+- When only some of an app's split APKs are given and none holds native code for a 64-bit ABI, the libraries can't be checked; the check says which split to pass.
 - Files named `lib*.so` that aren't ELF libraries, such as scripts and archives, are ignored because Android never loads them.
 
 ## References

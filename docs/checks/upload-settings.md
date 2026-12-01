@@ -17,7 +17,7 @@ Checks three Info.plist settings that affect submission: a launch screen, the ex
 
 ## Why it matters
 
-Apps built with the iOS 27 SDK need a launch screen to be submitted; Apple states this in TN3208, and App Store Connect rejects such uploads with ITMS-90870. Without the export compliance key, App Store Connect asks its export questions on every upload. A blanket ATS exception has to be justified in App Review.
+iPhone and iPad apps built with the iOS 27 SDK need a launch screen to be submitted; Apple states this in TN3208, and App Store Connect rejects such uploads with ITMS-90870. Without the export compliance key, App Store Connect asks its export questions on every upload. A blanket ATS exception has to be justified in App Review.
 
 ## Example
 
@@ -30,6 +30,10 @@ Apps built with the iOS 27 SDK need a launch screen to be submitted; Apple state
 ## How to fix
 
 Add a launch storyboard or a `UILaunchScreen` dictionary, set `ITSAppUsesNonExemptEncryption`, and replace a blanket ATS exception with exceptions for the domains that need it.
+
+## Limitations
+
+- The launch screen is checked only for iPhone and iPad builds (an `iphoneos` or `iphonesimulator` SDK, or an unknown one), not for tvOS, visionOS or watchOS.
 
 ## References
 

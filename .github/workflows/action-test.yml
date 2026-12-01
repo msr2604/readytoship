@@ -23,10 +23,13 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
-      # v0.3.1 -> 0.3.1 after a release; empty (the latest on PyPI) otherwise.
+      # After a release, v0.5.1 -> 0.5.1, installed from PyPI. Otherwise empty: `uses: ./` then
+      # installs readytoship from this checkout, so a pull request tests its own code.
       TAG: ${{ github.event.workflow_run.head_branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build test APKs
         run: |
           cd tests
@@ -75,6 +78,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build a test APK
         run: |
           cd tests

@@ -6,7 +6,8 @@ in GitHub code scanning.
 ## GitHub Actions
 
 This workflow builds an Android App Bundle, checks it with readytoship's GitHub Action, and
-uploads the findings to GitHub code scanning. The upload runs even when the check fails, so the findings are visible.
+uploads the findings to GitHub code scanning. The upload runs even when the check fails, so
+the findings are visible.
 
 ```yaml
 name: readytoship
@@ -25,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -51,8 +52,9 @@ without it, drop the upload step and keep the SARIF file as a build artifact.
 The action is listed on the GitHub Marketplace as
 [readytoship check](https://github.com/marketplace/actions/readytoship-check).
 
-`msr2604/readytoship@v0.5.1` installs readytoship 0.5.1 (the action and the tool share their
-version) in its own environment, so the job's Python is not changed. It prints the report in
+`msr2604/readytoship@v0.5.1` installs readytoship 0.5.1 from PyPI (the action and the tool
+share their version) in its own environment, so the job's Python is not changed. Referenced
+by a branch or a commit SHA instead, it installs readytoship from that same commit. It prints the report in
 the step's log, writes a SARIF file, and fails the step on blockers.
 
 | Input | Default | Meaning |
@@ -61,15 +63,17 @@ the step's log, writes a SARIF file, and fails the step on blockers.
 | `fail-on` | `blocker` | Fail when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
 | `sarif` | `readytoship.sarif` | Where to write the SARIF report. Empty to skip. |
 | `args` | | More options, such as `--only target-api,16kb-pages` or `--baseline readytoship-baseline.json`. |
-| `version` | the action's version | The readytoship version to install, if different. |
+| `version` | the action's version | A readytoship version to install from PyPI instead. |
 
 | Output | Meaning |
 |---|---|
 | `sarif` | Path of the SARIF report, if one was written. |
 | `exit-code` | readytoship's [exit code](usage.md#exit-codes): `0` to `4`. |
 
-The SARIF file is written only when the check ran (exit code `0` or `1`), which is why the
-upload step above checks that the file exists.
+The SARIF file is written when the check produced a report: exit code `0` or `1`, or `3`
+when a check failed, in which case the SARIF marks the run as incomplete. On a usage or
+internal error (`2` or `4`) there is no file, which is why the upload step above checks that
+it exists.
 
 Without the action, install and run readytoship yourself:
 
@@ -124,8 +128,10 @@ and commit it:
 readytoship check app-release.aab --write-baseline readytoship-baseline.json
 ```
 
-Later runs pass the baseline, and fail only on new findings or on recorded ones that got
-worse, for example a `due` finding that became a `blocker` when its deadline passed:
+Writing the baseline exits `0`, since it accepts the findings. Later runs pass the baseline,
+and fail only on new findings or on recorded ones that got worse, for example a `due` finding
+that became a `blocker` when its deadline passed. A recorded finding also comes back when its
+title changes, such as when the required API level moves on:
 
 ```bash
 readytoship check app-release.aab --baseline readytoship-baseline.json
@@ -154,6 +160,6 @@ readytoship check app-release.aab --as-of 2027-02-01 --fail-on due
 
 readytoship reads only the files it is given and keeps no history, so the same build checked
 with the same readytoship version and the same `--as-of` date gives the same result on any
-machine. Without `--as-of`, the date is today, so a finding can move from `due` to `blocker`
-when a deadline passes. Results also change when you upgrade readytoship, because the rule data
-ships with it; see [Versioning](versioning.md).
+machine. Without `--as-of`, the date is today in UTC, so a finding can move from `due` to
+`blocker` when a deadline passes. Results also change when you upgrade readytoship, because
+the rule data ships with it; see [Versioning](versioning.md).

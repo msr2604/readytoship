@@ -39,6 +39,9 @@ Make each listed screen work in landscape and in resized windows and keep its st
 ## Limitations
 
 - Only limits declared in the manifest are seen. Calls to `setRequestedOrientation()` in code are not.
+- Limits on activities that come from libraries (an SDK's scanner screen, say) are notes, since the fix is in the SDK or a `tools:replace` override.
+- Wear OS and Android TV apps are skipped: their screens are never sw600dp.
+- Google Play sets `android:appCategory="game"` for bundles in a game category in Play Console. readytoship can't see the category, so for an App Bundle without the attribute the findings say so.
 - The check reports limits. Whether a layout copes without them can only be seen on a device.
 
 ## References

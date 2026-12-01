@@ -2,7 +2,7 @@
 
 # `ipad-multitasking`
 
-Works when iPad windows are resized.
+Works when iPhone and iPad windows are resized.
 
 | | |
 |---|---|
@@ -13,22 +13,26 @@ Works when iPad windows are resized.
 
 ## What it does
 
-Checks whether an app that runs on iPad sets `UIRequiresFullScreen`, including the `~ipad` variant, and which SDK it was built with.
+Checks whether an iPhone or iPad app sets `UIRequiresFullScreen`, including the `~iphone` and `~ipad` variants, and which SDK it was built with.
 
 ## Why it matters
 
-`UIRequiresFullScreen` is deprecated in iOS 26, where iPadOS windowed modes already scale such apps instead of showing them full screen. In apps built with the iOS 27 SDK it no longer opts the app out of resizing on iPhone or iPad: the system resizes the app's scene in steps, when a resize ends. An app that has made its scenes resizable can keep the key for older versions by setting `UIRequiresFullScreenIgnoredStartingWithVersion`.
+`UIRequiresFullScreen` is deprecated in iOS 26, where iPadOS windowed modes already scale such apps instead of showing them full screen. Before iOS 27 the key only configured iPad apps. In apps built with the iOS 27 SDK it no longer opts the app out of resizing on iPhone or iPad: the system resizes the app's scene in steps, when a resize ends. An app that has made its scenes resizable can keep the key for older versions by setting `UIRequiresFullScreenIgnoredStartingWithVersion`.
 
 ## Example
 
 ```text
-[BREAKS] ipad-multitasking: Works when iPad windows are resized
-  - (breaks) UIRequiresFullScreen stops opting the app out of resizing once it is built with the iOS 27 SDK.
+[BREAKS] ipad-multitasking: Works when iPhone and iPad windows are resized
+  - (breaks) UIRequiresFullScreen stops opting the app out of resizing on iPhone and iPad once it is built with the iOS 27 SDK.
 ```
 
 ## How to fix
 
-Support any window size and every orientation on iPad, test resizing, then remove the key.
+Support any window size and every orientation, test resizing, then remove the key.
+
+## Limitations
+
+- An app that runs on iPhone only is reported too: TN3192 says the change applies on both iOS and iPadOS.
 
 ## References
 

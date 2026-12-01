@@ -52,13 +52,17 @@ Six release `.ipa` files from GitHub releases, read only, never installed:
   (`url_launcher_ios_url_launcher_ios.bundle`) were not matched to Apple's SDK list; Kazumi
   went from 8 to 13 listed SDKs found. `.ipa` files without a `Payload` folder now open.
 
-Not checked: agreement with Apple's own upload scan (ITMS-91053) beyond one accepted app.
-Apple does not publish how it detects use, so the privacy check is a careful estimate.
+Not checked here: agreement with Apple's own upload scan (ITMS-91053) beyond one accepted
+app. The [App Store cross-check](../appstore-crosscheck/README.md) of 2026-12-01 later looked
+at 23 apps with App Store links. Apple does not publish how it detects use, so the privacy check
+is a careful estimate.
 
 ## Against real App Store Connect emails (2026-11-30)
 
-17 real rejection emails quoted in public GitHub issues (ITMS-91053, 91061, 90683; 2020–2026),
-plus the exact SDK binaries two of them named (OneSignal 5.0.5, NativeScript 8.6.4, from their
+17 App Store Connect issue emails quoted in public GitHub issues (ITMS-91053, 91061, 90683;
+2020–2026). Not all are rejections: many are ITMS-91053 messages, which in practice are
+notices (see the [App Store cross-check](../appstore-crosscheck/README.md)). Also checked:
+the exact SDK binaries two of them named (OneSignal 5.0.5, NativeScript 8.6.4, from their
 official releases; read, never run).
 
 - **Reading the emails.** After fixes, all 17 parse correctly. The fixes came from the real

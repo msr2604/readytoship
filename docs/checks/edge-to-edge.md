@@ -34,6 +34,8 @@ Handle window insets on every screen (status bar, navigation bar, display cutout
 ## Limitations
 
 - Themes set in code are not seen. An opt-out theme that no activity uses directly is reported as a note.
+- An opt-out set through a resource reference (`@bool/...`) is followed within the app's own tables, including feature splits'; one that can't be resolved is a note.
+- Android TV apps get a note: TVs show no status or navigation bar over apps.
 
 ## References
 

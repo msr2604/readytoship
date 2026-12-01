@@ -1,0 +1,16 @@
+# The source distribution carries the test suite (with its helpers and compiled fixtures) and
+# the scripts, docs and workflow files the tests read, so `pytest` runs from an unpacked sdist.
+# setuptools adds src/, pyproject.toml, the PyPI readme and the licence files on its own.
+#
+# Left out on purpose: the saved copies in .github/rule-sources/. They are Google's, Apple's
+# and SDK publishers' pages, not ours to redistribute (see .github/rule-sources/README.md).
+# Without them tests/test_watch_rules.py::test_every_watched_page_has_a_saved_copy fails;
+# run that one from a git checkout.
+graft tests
+graft scripts
+graft docs
+graft skills
+include README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md RELEASING.md AGENTS.md CITATION.cff
+include .github/workflows/*.yml .github/rule-sources/README.md
+recursive-include studies *.md
+global-exclude __pycache__ *.py[cod] .DS_Store

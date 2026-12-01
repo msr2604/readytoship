@@ -13,17 +13,18 @@ Listed third-party SDKs ship privacy manifests.
 
 ## What it does
 
-Recognises the SDKs on Apple's list of commonly used third-party SDKs, as embedded frameworks or as resource bundles named after them, and checks that each ships a privacy manifest.
+Recognises the SDKs on Apple's list of commonly used third-party SDKs, as embedded frameworks or as resource bundles named after them, and checks that each copy (in the app, an extension, an App Clip or a Watch app) ships a privacy manifest.
 
 ## Why it matters
 
-New apps, and updates that add a listed SDK, must include that SDK's privacy manifest (and a signature for binary SDKs). Otherwise App Store Connect refuses them (ITMS-91061).
+Apple requires a listed SDK's privacy manifest (and a signature for binary SDKs) in new apps and in updates that add the SDK; App Store Connect refuses those uploads (ITMS-91061). An update to an app that already shipped the SDK is not refused, so this is a note: the build can't show whether the app is new or the SDK newly added.
 
 ## Example
 
 ```text
-[BLOCKER] sdk-manifests: Listed third-party SDKs ship privacy manifests
-  - (blocker) Kingfisher is on Apple's list but ships without a privacy manifest (Kingfisher_Kingfisher.bundle).
+[NOTE] sdk-manifests: Listed third-party SDKs ship privacy manifests
+  - (note) Kingfisher is on Apple's list but ships without a privacy manifest (Kingfisher_Kingfisher.bundle).
+      App Store Connect refuses this if the app is new or this update adds Kingfisher (ITMS-91061).
 ```
 
 ## How to fix
@@ -33,6 +34,7 @@ Update the SDK to a version that includes `PrivacyInfo.xcprivacy`.
 ## Limitations
 
 - A static SDK is recognised only if it ships a resource bundle named after it. An SDK merged into another framework is not recognised.
+- Whether the app is new or the update adds the SDK can't be told from the build, so a missing manifest is a note, not a blocker.
 - SDK signatures are not checked.
 
 ## References

@@ -1,8 +1,5 @@
 # Contributing to readytoship
 
-Thank you for helping. Bug reports, rule updates, new checks and documentation fixes are
-welcome.
-
 ## Ways to help
 
 - If readytoship flags something the store accepted, or misses something it rejected,
@@ -56,13 +53,17 @@ are not enough.
 
 Once a week the [rule-watch workflow](.github/workflows/rule-watch.yml) runs
 [`scripts/watch_rules.py`](scripts/watch_rules.py). It fetches every page that `rules.toml`,
-`fixes.toml` and `checklist.toml` link to, reduces each to its readable text, and compares it with the copy saved in
-[`.github/rule-sources/`](.github/rule-sources). When a page has changed or no longer exists,
-it opens a pull request labelled `rule-watch` from the `rule-watch` branch. The pull request
-updates the saved copies, and its description shows the diff and the rule sections that cite
-each page. If the pull request is still open the next week, the workflow updates it. Pages
-that fail to load for other reasons are listed and retried the next week. Nothing is merged
-automatically.
+`fixes.toml` and `checklist.toml` link to, reduces each to its readable text, and compares it
+with the copy saved in [`.github/rule-sources/`](.github/rule-sources). When a page has
+changed or no longer exists, it opens a pull request labelled `rule-watch` from the
+`rule-watch` branch. The pull request updates the saved copies, and its description shows the
+diff and the rule sections that cite each page. If the pull request is still open the next
+week, the workflow updates it. Pages that fail to load for other reasons are listed under
+"Pages that could not be fetched" in the pull request, and the workflow run fails so that
+someone looks; they are tried again the next week. Nothing is merged automatically.
+
+The saved copies belong to the pages' publishers and are kept only for this comparison; see
+[their README](.github/rule-sources/README.md).
 
 GitHub doesn't run CI on a pull request opened by Actions until a maintainer approves it:
 click "Approve and run workflows" on the pull request. The CI checks must pass before it can
@@ -91,7 +92,8 @@ network; users get updated rules by upgrading.
    `core.Check`: an `info = CheckInfo(...)` attribute and a
    `run(self, app, ctx: Context) -> Sequence[Finding]` method. Give the `CheckInfo` a
    `CheckDoc` that documents the check (what it does, why it matters, an example, how to fix,
-   limitations). A check reads only the platform model and `ctx`, never prints or opens files,
+   limitations), and set its `since` to the next release's version (the default, `0.2.0`, is
+   for the original checks). A check reads only the platform model and `ctx`, never prints or opens files,
    and never imports another check. Use absolute imports.
 4. Give every finding a stable subject (an activity name, a library path, or a bundle plus an
    API category) and the `Evidence` it rests on. If the evidence is weak, report a `note`
@@ -100,10 +102,14 @@ network; users get updated rules by upgrading.
 6. If the model needs new facts, add them to `<platform>/model.py` and fill them in
    `<platform>/load.py`. Checks never read files.
 7. Test it with synthetic apps built by `tests/helpers.py` (Android) and `tests/ios_helpers.py`
-   (iOS). For Android formats, compile fixtures with the real `aapt2`
-   (`tests/fixtures/make.sh`).
+   (iOS). For Android formats, compile fixtures with the real `aapt2` by running
+   `tests/fixtures/make.sh`. It needs the Android SDK (`ANDROID_HOME`, with
+   `build-tools;36.0.0` and `platforms;android-36` installed). A new test manifest must also be
+   added to the `for name in ...` loop in that script.
 8. Generate its documentation page with `python scripts/gen_docs.py`, then run the checks
    above. `tests/test_docs.py` fails if a generated page is out of date.
+9. Update the count in the README's "Runs 14 checks, 6 for Android and 8 for iOS" line;
+   `gen_docs.py` doesn't write it.
 
 ## Adding a known fix
 

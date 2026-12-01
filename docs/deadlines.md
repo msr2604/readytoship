@@ -18,7 +18,7 @@ to **blocker** when a date passes.
 | 2026-11-01 | Google Play | Extensions to the API 36 requirement end | [`target-api`](checks/target-api.md) |
 | 2027-02-01 | Google Play | Updates without 16 KB page support are refused | [`16kb-pages`](checks/16kb-pages.md) |
 | 2027-04 | Google Play | New apps and updates must meet adaptive quality Tier 3 on foldables (no letterboxing), with 3 foldable screenshots | [`large-screens`](checks/large-screens.md) |
-| 2027-08 | Google Play | The same for games | [`large-screens`](checks/large-screens.md) |
+| 2027-08 | Google Play | Games must meet the same quality bar on foldables | [`large-screens`](checks/large-screens.md) |
 | 2027-08 | Google Play | New apps and updates must target API 37 | [`target-api`](checks/target-api.md) |
 
 ## Changes tied to an SDK or a target level

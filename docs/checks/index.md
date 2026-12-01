@@ -20,7 +20,7 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`privacy-reasons`](privacy-reasons.md) | iOS | Privacy manifests are valid and use approved reasons | 0.2.0 |
 | [`sdk-manifests`](sdk-manifests.md) | iOS | Listed third-party SDKs ship privacy manifests | 0.2.0 |
 | [`liquid-glass`](liquid-glass.md) | iOS | Works without UIDesignRequiresCompatibility | 0.2.0 |
-| [`ipad-multitasking`](ipad-multitasking.md) | iOS | Works when iPad windows are resized | 0.2.0 |
+| [`ipad-multitasking`](ipad-multitasking.md) | iOS | Works when iPhone and iPad windows are resized | 0.2.0 |
 
 ## What each check reads
 
@@ -42,4 +42,4 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`ipad-multitasking`](ipad-multitasking.md) | Info.plist |
 
 Levels are explained in [Reading the report](../getting-started.md#2-read-the-report).
-Deadlines are on the [timeline](../deadlines.md).
+Every date is on the [deadlines](../deadlines.md) page.

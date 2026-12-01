@@ -111,11 +111,12 @@ the user asks. When the user asks to accept the current findings (for example in
 existing app):
 
 ```bash
-readytoship check app.aab --write-baseline readytoship-baseline.json   # exits 1 if findings remain
+readytoship check app.aab --write-baseline readytoship-baseline.json   # exits 0 once written
 readytoship check app.aab --baseline readytoship-baseline.json
 ```
 
-A baselined finding comes back if it gets worse (for example `due` becomes `blocker`).
+A baselined finding comes back if it gets worse (for example `due` becomes `blocker`) or its
+title changes (for example the required API level moves on).
 
 Other options: `--only ID[,ID]`, `--fail-on due|breaks|note`, `--as-of YYYY-MM-DD` (judge
 deadlines as of another day), `--format sarif` (for GitHub code scanning).
@@ -123,8 +124,8 @@ deadlines as of another day), `--format sarif` (for GitHub code scanning).
 ## Limits
 
 - Static: it reads the manifest, binaries, resources and `Info.plist`. It can't see runtime
-  behaviour, content, metadata, Play Console or App Store Connect settings. A clean report is
-  not app review approval.
+  behaviour, content, metadata, Play Console or App Store Connect settings; for those, run
+  `readytoship checklist` and tell the user what to verify by hand.
 - Layout findings (large screens, edge-to-edge) report the limits the app declares; whether
   the screens cope can only be seen on a device.
 - Check the build that goes to the store. An F-Droid, debug or other variant build of the same

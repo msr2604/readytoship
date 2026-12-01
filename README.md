@@ -6,42 +6,79 @@
 
 **[Docs](docs/index.md) | [Checks](docs/checks/index.md) | [Deadlines](docs/deadlines.md) | [GitHub Action](https://github.com/marketplace/actions/readytoship-check)**
 
-Tells you which Google Play and App Store rules your built app breaks, and from when.
+Find out what Google Play or the App Store will refuse in your Android or iOS build, before
+you upload it.
 
-**Android** `.aab` `.apk` · **iOS** `.ipa` `.app` · native, Flutter, React Native, Kotlin
-Multiplatform, Unity, .NET MAUI, Capacitor
+Both stores add required changes every year: a new target API level, 16 KB memory pages,
+privacy manifests, purpose strings, a new SDK minimum. A build can break one of them, often
+through an SDK, and nobody notices until the upload is refused or App Store Connect sends an
+email. Apple's [2025 App Store Transparency Report](https://www.apple.com/legal/app-store/transparency/2025/)
+counts 2,093,244 rejected submissions.
 
-**Google Play:** Element 1.6.62 (Android), the F-Droid build
+readytoship reads the file you are about to upload and lists the store rules it breaks today,
+and the ones it will break on a known date. It is for anyone shipping to Google Play or the
+App Store, whatever the app is written in.
+
+```bash
+pipx install readytoship        # needs Python 3.12 or newer
+readytoship check app-release.aab
+readytoship check MyApp.ipa
+```
+
+It works on any app, native or cross-platform, because it reads the built `.aab`, `.apk`,
+`.ipa` or `.app`, not your source. It runs offline, needs no Android SDK, Xcode or device, and
+never runs your app.
+
+**Android:** the F-Droid build of Element 1.6.62. It targets API 35, below the API 36 Google
+Play has required since 2026-08-31. React Native is listed because the Jitsi Meet SDK inside
+the app is built with it. Element's Play build may differ.
 
 ![readytoship report for Element 1.6.62](docs/images/element.svg)
 
-**App Store:** Mattermost 2.46.2 (iOS, React Native), from its GitHub releases
+**iOS:** Mattermost 2.46.2 (React Native), from its GitHub releases. It sets
+`UIDesignRequiresCompatibility`, which Apple ignores once the app is built with the iOS 27 SDK.
 
 ![readytoship report for Mattermost 2.46.2](docs/images/mattermost.svg)
 
-<sup>Both checked on 2026-11-30. Store builds of the same apps can differ.</sup>
+<sup>Both checked on 2026-11-30.</sup>
 
-- One tool for both stores: it reads the `.aab`, `.apk`, `.ipa` or `.app` you upload, so it
-  sees what SDKs add and works the same whatever the app is written in.
-- Recognises Flutter, React Native and other frameworks, and when a problem comes from one,
-  names the version that fixes it (for example, "Upgrade to React Native 0.77").
-- [14 checks](docs/checks/index.md), each rule linked to the Google or Apple page it comes from.
-  A [weekly job](CONTRIBUTING.md#how-rule-changes-are-noticed) watches those 35 pages for
-  changes.
-- Knows the dates: a rule that starts next year is reported as `due`, not ignored.
-- In a census of 3,264 maintained Android apps on F-Droid, [35.8% had a target-API, 16 KB or
-  large-screen problem](studies/fdroid/RESULTS-2026-11-30.md).
-- Offline: no SDK, Xcode or device, never runs the app, never connects to the network.
-- Text, JSON or SARIF, baselines for existing apps, and a GitHub Action.
+What it does:
+
+- Runs [14 checks](docs/checks/index.md), 6 for Android and 8 for iOS. Each one links to the
+  Google or Apple page its rule comes from.
+- Reports a rule that starts later as `due`, with its date. `--as-of 2027-02-01` shows the
+  report as it will look on that day.
+- Recognises Flutter, React Native, Unity, .NET MAUI, Capacitor and a few others. When a
+  problem comes from one of them, it names the version that fixes it, for example "Upgrade
+  to React Native 0.77 or newer".
+- Prints text, JSON or SARIF, exits with `1` on a blocker, and has baselines for apps with old
+  findings and a [GitHub Action](docs/ci.md).
+
+The rules ship inside the package. A [weekly job](CONTRIBUTING.md#how-rule-changes-are-noticed)
+fetches all 49 source pages and opens a pull request when one changes; you get the new rules
+by upgrading.
+
+How far to trust it: [studies/validation](studies/validation/README.md) compares its results
+with pyelftools, `aapt2`, `zipalign` and `nm`, with 17 App Store Connect issue emails quoted in
+public GitHub issues (many are ITMS-91053 notices, not rejections), and with apps the App Store
+accepted. Where a rule turned out stricter
+than the stores, it became a note; the latest example is the
+[App Store cross-check](studies/appstore-crosscheck/README.md) behind 0.5.1. Of 3,264 F-Droid
+apps updated in the year to 2026-11-30, 791 (24.2%) target an API level below 36, which Google Play has
+refused for updates since 2026-11-01 ([study](studies/fdroid/RESULTS-2026-11-30.md); many
+F-Droid apps aren't on Play).
 
 ## Next store changes
+
+Rules that start after today, from the rule data. Run `readytoship check` with `--as-of` set
+to one of these dates to see what your build will look like then.
 
 <!-- deadlines:start -->
 | When | Store | Change | Check |
 |---|---|---|---|
 | 2027-02-01 | Google Play | Updates without 16 KB page support are refused | [`16kb-pages`](docs/checks/16kb-pages.md) |
 | April 2027 | Google Play | New apps and updates must meet adaptive quality Tier 3 on foldables (no letterboxing), with 3 foldable screenshots | [`large-screens`](docs/checks/large-screens.md) |
-| August 2027 | Google Play | The same for games | [`large-screens`](docs/checks/large-screens.md) |
+| August 2027 | Google Play | Games must meet the same quality bar on foldables | [`large-screens`](docs/checks/large-screens.md) |
 | August 2027 | Google Play | New apps and updates must target API 37 | [`target-api`](docs/checks/target-api.md) |
 | Built with the iOS 27 SDK | App Store | `UIDesignRequiresCompatibility` is ignored; the app gets the new design | [`liquid-glass`](docs/checks/liquid-glass.md) |
 | Built with the iOS 27 SDK | App Store | `UIRequiresFullScreen` no longer opts the app out of resizing, on iPhone and iPad | [`ipad-multitasking`](docs/checks/ipad-multitasking.md) |
@@ -126,15 +163,12 @@ They rely on an opt-out property that stops working when the app targets API 37.
 
 ## How it compares
 
-- **Android lint and Xcode** check your source as you build, one platform each. readytoship
-  checks the finished build for both stores, including code that SDKs bring in.
-- **Play Console and App Store Connect** tell you after you upload. readytoship tells you before,
-  and also about rules that haven't started yet.
-- **Source-code scanners** look for patterns in your code. readytoship reads the compiled
-  manifest, binaries and Info.plist, so it reports what the store will actually see.
-- **It doesn't replace app review.** Review also covers behaviour, content and metadata; a clean
-  report doesn't mean approval. Each check's page lists its
-  [limitations](docs/checks/index.md).
+Android lint and Xcode check your source while you build, one platform each. Play Console and
+App Store Connect check after you upload. readytoship checks the finished build for both
+stores before you upload, including code that SDKs add, and it also reports rules that haven't
+started yet. Source-code scanners look for patterns in your code; readytoship reads the
+compiled manifest, binaries and `Info.plist`, which is what the store sees. Each check's page
+lists what it can't see ([limitations](docs/checks/index.md)).
 
 ## Contributing
 

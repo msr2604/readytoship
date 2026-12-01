@@ -9,7 +9,9 @@ readytoship checklist [--store play|appstore] [--format text|markdown|json]
 readytoship --version
 ```
 
-`readytoship COMMAND --help` lists a command's options.
+`readytoship COMMAND --help` lists a command's options; `readytoship` on its own prints the
+list of commands. Check names (`--only`, `--skip`, `explain`) are not case-sensitive, and a
+misspelt one gets a "did you mean" suggestion.
 
 ## `readytoship check`
 
@@ -31,23 +33,26 @@ Android and iOS files can't be mixed in one run.
 | `--format text\|json\|sarif` | `text` | Output format. See [Output formats](output-formats.md). |
 | `--json` | | Same as `--format json`. |
 | `--fail-on LEVEL` | `blocker` | Exit `1` when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
-| `--as-of YYYY-MM-DD` | today | Judge deadlines as of this day. |
+| `--as-of YYYY-MM-DD` | today (UTC) | Judge deadlines as of this day. The date must be written exactly as `YYYY-MM-DD`. |
 | `--only CHECK[,CHECK]` | all | Run only these checks. Repeatable. |
 | `--skip CHECK[,CHECK]` | none | Skip these checks. Repeatable. |
-| `--write-baseline FILE` | | Save this run's findings, with their levels, as a baseline. |
+| `--write-baseline FILE` | | Save this run's findings, with their levels, as a baseline. The run then exits `0` (or `3` if a check failed), since the findings are now accepted. |
 | `--baseline FILE` | | Hide the findings saved in this baseline, unless they got worse. |
 | `--show-suppressed` | | List the findings the baseline hides. |
 | `-v`, `--verbose` | | Show the evidence, rule source and id of each finding. |
 
 ### Baselines
 
-A baseline is a JSON file that records, for one app, the id of each finding and the level it
-had. A finding id is made from its check and its subject (an activity, a library, or a bundle
+A baseline is a JSON file that records, for one app, the id of each finding, the level it
+had, and a short hash of its title (in a `titles` table). A finding id is made from its check and its subject (an activity, a library, or a bundle
 plus an API category), so it stays the same from build to build until what it is about
 changes.
 
-With `--baseline`, a recorded finding is hidden while its level stays the same or drops. If it
-gets worse, for example from `due` to `blocker` once a deadline passes, it is reported again.
+With `--baseline`, a recorded finding is hidden while its level stays the same or drops and
+its title is unchanged. It is reported again if it gets worse, for example from `due` to
+`blocker` once a deadline passes, or if its title changes, for example when the API level
+Google Play requires moves on. Baselines written before titles were recorded still work; their
+findings are matched by id and level only.
 The baseline also records the platform and app id, and readytoship refuses a baseline written
 for another app.
 
@@ -89,7 +94,7 @@ readytoship checklist --store appstore --format markdown >> release-checklist.md
 
 | Code | Meaning |
 |---|---|
-| `0` | No finding at or above `--fail-on`. |
+| `0` | No finding at or above `--fail-on`. Also: a baseline was written with `--write-baseline`, `readytoship` ran with no command, or `checklist` ran. |
 | `1` | At least one finding at or above `--fail-on`. |
 | `2` | Usage error. For example, a file that is missing or corrupt, a wrong mix of files, an unknown option or check, `--only` and `--skip` that leave no check to run, a baseline for another app, or a baseline that can't be read or written. |
 | `3` | A check failed. The report is incomplete and lists the failure. |

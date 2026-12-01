@@ -4,27 +4,90 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
-## Unreleased
-
-### Removed
-
-- Homebrew tap removed for now; install with pipx or uv.
-
 ## 0.5.1 - 2026-12-01
+
+A review of the whole project from several angles (Android, iOS, security, first-time use,
+maintenance, documentation) led to most of this release.
+
+### Security
+
+- Small crafted files could make readytoship hang or use gigabytes of memory: a binary
+  property list that reuses the same array, Mach-O symbol names with no end, a binary XML
+  string pool that points many times at one huge string, thousands of fake native libraries,
+  and a quadratic pattern for `.strings` files. Each is now refused or read in linear time,
+  with a total budget for what is kept in memory.
+- Text taken from the app (bundle id, labels, titles) is escaped in the text report, so it
+  can't print terminal escape codes or GitHub workflow commands such as `::error`.
 
 ### Changed
 
 - `privacy-manifest`: required-reason API use that nothing declares is now a note, not a
   blocker. A cross-check found App Store apps updated in 2026 with no privacy manifest at all,
-  so App Store Connect sends ITMS-91053 as a notice rather than refusing the upload.
+  so App Store Connect sends ITMS-91053 as a notice rather than refusing the upload. The apps,
+  dates and method are in [studies/appstore-crosscheck](studies/appstore-crosscheck/README.md).
+- The GitHub Action, when referenced by a branch or commit SHA instead of a release tag,
+  installs readytoship from that same commit instead of the latest release on PyPI.
+- The GitHub Action also writes the SARIF file when a check failed (exit code `3`); the report
+  marks the run as incomplete.
+- The source distribution now includes the test helpers, fixtures, scripts and docs the tests
+  need, so `pytest` runs from it. The saved copies of Google's and Apple's pages are left out.
+- Documentation: the README says who readytoship is for and what it saves you from, and links
+  the validation studies; corrected numbers (49 watched pages, the F-Droid figures) and the
+  Action's `version` input description.
 
 ### Fixed
 
+- `16kb-pages` checks Google's GNU_RELRO alignment rule, and reads an App Bundle's alignment
+  the way bundletool does: bundles built with bundletool 1.17 or newer default to 16 KB, so
+  they no longer get a false finding.
+- `16kb-pages`: checking `base.apk` without its ABI split is a note naming the missing split
+  (for example `split_config.arm64_v8a.apk`), not "no native libraries".
+- `target-api`: an app below the next announced level is `due` before that deadline and a
+  blocker after the end of its month (so apps targeting API 36 now show API 37 as `due`; a CI
+  job using `--fail-on due` fails on them); a codename (preview) target is reported as such instead
+  of being read as the minimum SDK. Wear OS, Android Automotive OS, TV and XR have the
+  2026-11-01 extension.
+- `edge-to-edge`: an opt-out set through a `@bool/...` reference, or in a split's or feature
+  module's theme, is found. TV apps get a note instead of findings about system bars.
+- `large-screens`: Wear OS and TV apps are skipped; screens that come from a library are notes
+  with a fix you can apply (`tools:replace`); bundles mention the Play Console game category.
+- Code in shared namespaces such as `io.github.*` and `com.google.*` is no longer counted as the
+  app's own code just because the package starts the same way.
+- `usage-descriptions`: calendars and tracking need their keys only when the app asks for
+  access (`EKEventStore` alone, as used by reminders and the iOS 17 event editor, and
+  `ATTrackingManager` alone are notes); the old calendar key alone is reported as denied on
+  iOS 17, not as a crash. App Clips and Watch apps are judged like apps, not extensions.
+- `sdk-manifests`: every copy of a listed SDK is checked, so a copy with a manifest no longer
+  hides one without. A missing manifest is a note naming when Apple refuses it (new apps and
+  updates that add the SDK), not a blocker for every build.
+- `upload-settings`: the launch-screen requirement applies only to iPhone and iPad builds.
+- `ipad-multitasking`: iPhone-only apps that set `UIRequiresFullScreen` are reported too
+  (TN3192: from the iOS 27 SDK the key no longer opts out on either platform).
+- `liquid-glass` names the Info.plist that sets the key, including a nested app's.
+- Java `.class` files are no longer read as Mach-O binaries.
 - `usage-descriptions` asked for the full photo library key when an app only imports
   `PHPhotoLibrary`, which is also how apps save images; either key now satisfies it, and
-  reading photos (`PHAsset`) still needs the full key.
+  reading photos (`PHAsset`) still needs the full key. Found by the
+  [App Store cross-check](studies/appstore-crosscheck/README.md).
 - `usage-descriptions`: a purpose string that is only in a localized `InfoPlist.strings`
   is now a note, not a blocker. Accepted App Store apps (Mastodon) ship like this.
+
+### Changed (command line and reports)
+
+- Baselines store a short hash of each finding's title, so a baselined finding shows again
+  when its rule changes (for example a new required API level). Old baselines still work.
+- `--write-baseline` exits `0` after writing (`3` if a check failed).
+- Running `readytoship` alone shows help. Errors name the file they're about, `.xcarchive`
+  gets a hint, check names are case-insensitive with "did you mean", and `--as-of` takes
+  exactly `YYYY-MM-DD`. "Today" is the date in UTC.
+- Long URLs are no longer broken across lines. The summary says when a check failed, and
+  `-v` shows its traceback.
+- The weekly rule watcher fails, and lists the pages, when a page can't be fetched, instead
+  of reporting no change.
+
+### Removed
+
+- Homebrew tap removed for now; install with pipx or uv.
 
 ## 0.5.0 - 2026-12-01
 
@@ -119,7 +182,7 @@ All notable changes to readytoship are listed here. The format follows
 
 ## 0.2.0 - 2026-11-30 (as storeready)
 
-First public release, published on PyPI (`pipx install readytoship`).
+First public release, published on PyPI as `storeready` (`pipx install storeready`).
 
 ### Added
 

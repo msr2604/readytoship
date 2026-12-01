@@ -26,17 +26,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false  # the token is given to the one push below, nowhere else
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
       - name: Fetch and compare the rule sources
-        run: python scripts/watch_rules.py --report "$RUNNER_TEMP/report.md"
+        id: watch
+        # The script exits 1 when a page couldn't be fetched (named in this step's log). It writes
+        # the report only when a page changed or disappeared. Carry on so that pull request is
+        # still opened; the last step fails the job.
+        run: |
+          set +e
+          python scripts/watch_rules.py --report "$RUNNER_TEMP/report.md"
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
       - name: Open or update the pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          RC: ${{ steps.watch.outputs.rc }}
         run: |
           report="$RUNNER_TEMP/report.md"
-          [ -f "$report" ] || { echo "No rule source changed."; exit 0; }
+          if [ ! -f "$report" ]; then
+            if [ "$RC" = 0 ]; then echo "Every page was fetched and none changed."
+            else echo "No page changed; some couldn't be fetched (see the step above)."; fi
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # The copies were compared with main's, so the report lists every change since main.
@@ -54,7 +68,12 @@ jobs:
           # A week where a page only disappeared changes no copy; commit anyway so the pull
           # request exists and says so.
           git commit --quiet --allow-empty -m "Update rule source snapshots ($(date -u +%Y-%m-%d))"
-          git push --quiet origin "$BRANCH"
+          # The checkout keeps no credentials, so the fetch above is anonymous and only this
+          # push is authenticated, with a header that is never written to .git/config.
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" \
+            push --quiet origin "$BRANCH"
           gh label create rule-watch --color FBCA04 \
             --description "A page the rule data cites has changed" 2>/dev/null || true
           open=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
@@ -65,3 +84,10 @@ jobs:
             gh pr create --base main --head "$BRANCH" --label rule-watch \
               --title "Rule sources changed ($(date -u +%Y-%m-%d))" --body-file "$report"
           fi
+      - name: Fail if a page couldn't be fetched
+        if: steps.watch.outputs.rc != '0'
+        env:
+          RC: ${{ steps.watch.outputs.rc }}
+        run: |
+          echo "::error::watch_rules.py exited $RC: some pages could not be fetched (see the log above)."
+          exit 1

@@ -29,8 +29,8 @@ will behave differently, with the source of each rule and how to fix it.
 
 ## What readytoship doesn't do
 
-A clean report doesn't mean an app will be approved. App review also covers behaviour, content
-and metadata, which a build can't show; the [review checklist](checklist.md) lists them.
+App review also covers behaviour, content and metadata, which a build can't show; the
+[review checklist](checklist.md) lists what to check by hand.
 
 readytoship doesn't run the app. Findings about layout, such as large screens and edge-to-edge
 display, report the limits an app declares; whether a screen copes without them can only be
