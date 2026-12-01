@@ -1,55 +1,67 @@
 """Baselines: accept today's findings so CI fails only on new ones.
 
-A baseline is a JSON file of finding ids per app. Ids are stable (check + subject), so a
-finding stays baselined across builds until what it is about changes.
+A baseline is a JSON file of finding ids, with the level each had, for one app. Ids are
+stable (check + subject), so a finding stays hidden across builds until what it is about
+changes, or until it gets worse: a finding baselined as "due" is shown again once its deadline
+passes and it becomes a "blocker".
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from storeready.core import SUPPRESSED, Finding, Report, UsageError
+from storeready.core import SUPPRESSED, Finding, Level, Report, UsageError
 
-VERSION = 1
+VERSION = 2
 
 
 def write(report: Report, path: Path) -> int:
-    ids = sorted({f.id for f in report.findings if f.level > 0} | {f.id for f in report.suppressed})
+    levels = {f.id: f.level.label for f in (*report.findings, *report.suppressed) if f.level > 0}
     path.write_text(
         json.dumps(
             {
                 "version": VERSION,
+                "platform": report.app.identity.platform.value,
                 "app": report.app.identity.app_id,
-                "findings": ids,
+                "findings": dict(sorted(levels.items())),
             },
             indent=2,
         )
         + "\n",
         encoding="utf-8",
     )
-    return len(ids)
+    return len(levels)
 
 
-def load(path: Path) -> tuple[str, frozenset[str]]:
-    """The app the baseline was written for, and its finding ids."""
+def load(path: Path) -> tuple[str, Mapping[str, Level]]:
+    """The app the baseline was written for ("<platform>:<app id>"), and the level of each
+    finding it accepts."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
         raise UsageError(f"cannot read baseline {path}: {e}") from e
     if not isinstance(data, dict) or data.get("version") != VERSION:
         raise UsageError(f"{path} is not a storeready baseline (version {VERSION})")
-    ids = data.get("findings", [])
-    if not isinstance(ids, list) or not isinstance(data.get("app"), str):
-        raise UsageError(f"{path} is not a storeready baseline (app and findings missing)")
-    return data["app"], frozenset(str(i) for i in ids)
+    found = data.get("findings", {})
+    app, platform = data.get("app"), data.get("platform")
+    if not isinstance(found, dict) or not isinstance(app, str) or not isinstance(platform, str):
+        raise UsageError(f"{path} is not a storeready baseline (app, platform or findings missing)")
+    try:
+        levels = {str(i): Level.parse(str(level)) for i, level in found.items()}
+    except ValueError as e:
+        raise UsageError(f"{path}: {e}") from e
+    return f"{platform}:{app}", levels
 
 
-def suppressor(ids: frozenset[str]) -> Callable[[Finding], Finding]:
-    """An enricher that suppresses the baselined findings."""
+def suppressor(accepted: Mapping[str, Level]) -> Callable[[Finding], Finding]:
+    """An enricher that hides baselined findings, unless one is now worse than when it was
+    accepted."""
 
     def enrich(f: Finding) -> Finding:
-        return f.with_(tags=(*f.tags, SUPPRESSED, "baseline")) if f.id in ids else f
+        if f.id in accepted and f.level <= accepted[f.id]:
+            return f.with_(tags=(*f.tags, SUPPRESSED, "baseline"))
+        return f
 
     return enrich

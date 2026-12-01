@@ -83,6 +83,25 @@ def test_malformed_manifest_in_an_apk_is_a_load_error(tmp_path: Path) -> None:
         load_android([apk(tmp_path / "a.apk", broken)])
 
 
+@pytest.mark.parametrize("ipa", [False, True])
+def test_corrupt_compressed_entry_is_a_load_error(tmp_path: Path, ipa: bool) -> None:
+    load: Callable[[list[Path]], object]
+    if ipa:
+        path = write_ipa(tmp_path / "x.ipa", app_files(info(), {}))
+        name, load = "Payload/Example.app/Info.plist", load_ios
+    else:
+        path = apk(tmp_path / "a.apk", manifest("limits"))
+        name, load = "AndroidManifest.xml", load_android
+    with zipfile.ZipFile(path) as zf:
+        entry = zf.getinfo(name)
+    data = bytearray(path.read_bytes())
+    start = entry.header_offset + 30 + len(name.encode())
+    data[start : start + 8] = b"\xff" * 8
+    path.write_bytes(bytes(data))
+    with pytest.raises(LoadError):
+        load([path])
+
+
 def test_corrupt_resource_table_is_a_note_not_a_crash(tmp_path: Path) -> None:
     path = tmp_path / "a.apk"
     with zipfile.ZipFile(path, "w") as zf:

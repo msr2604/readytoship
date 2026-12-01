@@ -1,0 +1,31 @@
+# Releasing
+
+Releases are published to [PyPI](https://pypi.org/project/storeready/) by the
+[`release`](.github/workflows/release.yml) workflow when a GitHub release is published. No
+password or token is stored anywhere: PyPI trusts that workflow in this repository.
+
+## One-time setup on PyPI
+
+On PyPI, under **Your account → Publishing**, add a trusted publisher (a "pending publisher"
+until the first release creates the project):
+
+| Field | Value |
+|---|---|
+| PyPI project name | `storeready` |
+| Owner | `msr2604` |
+| Repository name | `storeready` |
+| Workflow name | `release.yml` |
+| Environment name | `pypi` |
+
+## Making a release
+
+1. Update `__version__` in `src/storeready/__init__.py` and `version` in `CITATION.cff`.
+2. Move the `Unreleased` entries in `CHANGELOG.md` under a heading for the new version and
+   date.
+3. Commit, push to `main`, and wait for CI to pass.
+4. On GitHub, create a release with a new tag `vX.Y.Z` that matches the version, and paste the
+   changelog entries as its notes.
+
+The workflow checks the commit again, confirms the tag matches the version, builds the
+package, checks that the built package runs, and publishes it. A published version can't be
+replaced on PyPI, so a mistake is fixed with a new version.

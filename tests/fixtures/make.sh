@@ -9,7 +9,7 @@ aapt2="$sdk/build-tools/36.0.0/aapt2"
 jar="$sdk/platforms/android-36/android.jar"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-for name in limits optout game split wear; do
+for name in limits optout game split wear alias; do
   "$aapt2" link -I "$jar" --manifest "$name.xml" -o "$tmp/$name.apk"
   unzip -p "$tmp/$name.apk" AndroidManifest.xml > "$name.axml"
 done

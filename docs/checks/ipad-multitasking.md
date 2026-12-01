@@ -7,16 +7,17 @@ Works when iPad windows are resized.
 | | |
 |---|---|
 | Platform | iOS |
+| Reads | Info.plist |
 | Since | 0.1.0 |
 | Rule data | `[ios.full_screen]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does
 
-Checks whether an app that runs on iPad sets `UIRequiresFullScreen` (including the `~ipad` variant), and which SDK it was built with.
+Checks whether an app that runs on iPad sets `UIRequiresFullScreen`, including the `~ipad` variant, and which SDK it was built with.
 
 ## Why it matters
 
-`UIRequiresFullScreen` is deprecated in iOS 26. In apps built with the iOS 27 SDK it no longer keeps the app full screen: windows can be resized to any size.
+`UIRequiresFullScreen` is deprecated in iOS 26. In apps built with the iOS 27 SDK it no longer keeps the app full screen, and windows can be resized to any size.
 
 ## Example
 
@@ -27,10 +28,10 @@ Checks whether an app that runs on iPad sets `UIRequiresFullScreen` (including t
 
 ## How to fix
 
-Support any window size and all orientations on iPad, test resizing, then remove the key.
+Support any window size and every orientation on iPad, test resizing, then remove the key.
 
 ## References
 
 - <https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key> (checked 2026-11-30)
 
-In the terminal: `storeready explain ipad-multitasking`.
+Also: `storeready explain ipad-multitasking`.

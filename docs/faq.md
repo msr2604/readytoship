@@ -2,40 +2,44 @@
 
 ## Does storeready upload my app or collect data?
 
-No. storeready never connects to the network, never runs the app, and keeps no history. It
-reads the files you pass and writes only the report and, with `--write-baseline`, the baseline.
+No. It works offline and never runs the app; see [Files and network](usage.md#files-and-network).
 
 ## Which frameworks does it support?
 
-Any. storeready reads the built app, so native Kotlin, Java and Swift apps, Flutter, React
-Native, Kotlin Multiplatform, Unity, .NET MAUI and others are checked the same way. When it
-recognises the framework, the report says so and fixes can name the framework version that
-solves a problem.
+The checks work on any app, because storeready reads the built app rather than the source.
+Native, Flutter, React Native, Kotlin Multiplatform and other apps are checked the same way.
+
+storeready also recognises some frameworks from files in the build: Flutter, React Native and
+Unity on both platforms; .NET MAUI / Xamarin, Godot, Go mobile and SDL on Android; Capacitor
+and Cordova on iOS. A recognised framework is listed in the report, and for some findings the
+fix names the framework version that solves the problem.
 
 ## The report says "No native libraries found", but my app has native code
 
-Apps installed from Google Play are split: the native libraries are in a split APK such as
+Apps installed from Google Play are split. The native libraries are in a split APK such as
 `split_config.arm64_v8a.apk`, not in `base.apk`. Pass the base and its splits together, or
 check the `.aab` or a universal APK.
 
 ## How do I check an App Bundle without building APKs?
 
-Pass the `.aab` directly. storeready reads its manifest, native libraries, resources and
+Pass the `.aab` directly. storeready reads its manifests, native libraries, resources and
 `BundleConfig.pb`.
 
 ## Can I check a simulator build?
 
-Yes: pass the `.app` folder. storeready marks it as a simulator build, because only device
+Yes. Pass the `.app` folder. storeready reports it as a simulator build, because only device
 builds can be uploaded. Check the `.ipa` you export for upload when you can.
 
 ## The store accepted my app, but storeready reports a blocker
 
 Static checks work from evidence in the build, and the stores don't publish exactly how they
-enforce every rule. For iOS privacy findings in particular, Apple's documentation and Apple's
-behaviour sometimes differ; storeready reports documented rules that accepted apps evidently
-break as notes, not blockers. If you think a finding is wrong, please
-[open an issue](https://github.com/msr2604/mobile-storeready/issues/new/choose) with the
-finding and how you know. To hide it meanwhile, use a [baseline](ci.md#adopting-storeready-on-an-existing-app).
+enforce every rule. Apple's documentation and its upload checks don't always agree. When
+accepted App Store apps break a documented rule, storeready reports that rule as a note.
+
+If you think a finding is wrong, please
+[open an issue](https://github.com/msr2604/storeready/issues/new/choose). Include the finding
+id (shown with `--verbose`), the store, and the date the build was accepted. To hide the
+finding meanwhile, use a [baseline](ci.md#existing-apps-baselines).
 
 ## A finding is about an SDK I don't control
 
@@ -51,7 +55,7 @@ updated rules.
 
 ## A store changed a rule and storeready doesn't know yet
 
-Please [report it](https://github.com/msr2604/mobile-storeready/issues/new/choose) with a link
+Please [report it](https://github.com/msr2604/storeready/issues/new/choose) with a link
 to the official page. Rules are only added with a primary source.
 
 ## Does a clean report mean my app will be approved?

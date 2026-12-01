@@ -10,17 +10,18 @@ from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Lev
 from storeready.ios.model import IosApp
 
 DOC = CheckDoc(
+    reads=("Frameworks and SDK bundles", "Privacy manifests"),
     what="Recognises the SDKs on Apple's list of commonly used third-party SDKs, as embedded "
     "frameworks or as resource bundles named after them, and checks that each ships a privacy "
     "manifest.",
     why="New apps, and updates that add a listed SDK, must include that SDK's privacy manifest "
-    "(and a signature for binary SDKs) or App Store Connect refuses them (ITMS-91061).",
+    "(and a signature for binary SDKs). Otherwise App Store Connect refuses them (ITMS-91061).",
     fix="Update the SDK to a version that includes `PrivacyInfo.xcprivacy`.",
     example="""[BLOCKER] sdk-manifests: Listed third-party SDKs ship privacy manifests
   - (blocker) Kingfisher is on Apple's list but ships without a privacy manifest (Kingfisher_Kingfisher.bundle).""",
     limitations=(
-        "A static SDK is only recognised if it ships a resource bundle named after it, and an "
-        "SDK merged into another framework is not recognised.",
+        "A static SDK is recognised only if it ships a resource bundle named after it. An SDK "
+        "merged into another framework is not recognised.",
         "SDK signatures are not checked.",
     ),
 )
@@ -46,7 +47,7 @@ class SdkManifests:
         for resources in app.resource_bundles:
             sdk = resources.sdk_name(listed)
             if sdk is not None:
-                where, had = found.get(sdk, (resources.name, False))
+                where, had = found.get(sdk, (resources.path, False))
                 found[sdk] = (where, had or resources.has_manifest)
         if not found:
             return [

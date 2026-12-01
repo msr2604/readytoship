@@ -1,40 +1,29 @@
 # Installation
 
-storeready needs Python 3.12 or newer and has no other dependencies. It runs on macOS, Linux
+storeready needs Python 3.12 or later and has no other dependencies. It runs on macOS, Linux
 and Windows.
 
-## With pipx (recommended)
+## pipx
 
 [pipx](https://pipx.pypa.io) installs the command in its own environment and puts it on your
-`PATH`:
+`PATH`. This is the recommended way to install a command-line tool.
 
 ```bash
-pipx install git+https://github.com/msr2604/mobile-storeready
+pipx install storeready
 ```
 
-## With uv
+## uv
 
 ```bash
-uv tool install git+https://github.com/msr2604/mobile-storeready
+uv tool install storeready
 ```
 
-## With pip
+## pip
 
-Inside a virtual environment:
-
-```bash
-python -m pip install git+https://github.com/msr2604/mobile-storeready
-```
-
-## From a clone
-
-To work on storeready itself, install it in editable mode with the development tools:
+In a virtual environment:
 
 ```bash
-git clone https://github.com/msr2604/mobile-storeready
-cd mobile-storeready
-python -m venv .venv
-.venv/bin/pip install -e ".[dev]"
+python -m pip install storeready
 ```
 
 ## Check the installation
@@ -44,14 +33,21 @@ storeready --version
 storeready checks
 ```
 
-`storeready checks` lists every check. If the command isn't found, make sure the directory
-pipx or uv installs commands into is on your `PATH` (`pipx ensurepath` sets it up).
+`storeready checks` lists every check. If the shell can't find `storeready`, the directory pipx
+or uv installs commands into isn't on your `PATH`; `pipx ensurepath` adds it.
 
 ## Upgrade
 
 ```bash
 pipx upgrade storeready
+uv tool upgrade storeready
+python -m pip install --upgrade storeready
 ```
 
-Upgrading also updates the rule data, since it ships with the package. See
+The rule data ships with the package, so upgrading also updates the rules. See
 [Versioning](versioning.md) for what changes between releases.
+
+## From source
+
+To work on storeready itself, see
+[Development setup](../CONTRIBUTING.md#development-setup).

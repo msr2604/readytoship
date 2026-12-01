@@ -7,6 +7,7 @@ Listed third-party SDKs ship privacy manifests.
 | | |
 |---|---|
 | Platform | iOS |
+| Reads | Frameworks and SDK bundles, Privacy manifests |
 | Since | 0.1.0 |
 | Rule data | `[ios.privacy]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
@@ -16,7 +17,7 @@ Recognises the SDKs on Apple's list of commonly used third-party SDKs, as embedd
 
 ## Why it matters
 
-New apps, and updates that add a listed SDK, must include that SDK's privacy manifest (and a signature for binary SDKs) or App Store Connect refuses them (ITMS-91061).
+New apps, and updates that add a listed SDK, must include that SDK's privacy manifest (and a signature for binary SDKs). Otherwise App Store Connect refuses them (ITMS-91061).
 
 ## Example
 
@@ -31,7 +32,7 @@ Update the SDK to a version that includes `PrivacyInfo.xcprivacy`.
 
 ## Limitations
 
-- A static SDK is only recognised if it ships a resource bundle named after it, and an SDK merged into another framework is not recognised.
+- A static SDK is recognised only if it ships a resource bundle named after it. An SDK merged into another framework is not recognised.
 - SDK signatures are not checked.
 
 ## References
@@ -40,4 +41,4 @@ Update the SDK to a version that includes `PrivacyInfo.xcprivacy`.
 - <https://developer.apple.com/support/third-party-SDK-requirements/> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/technotes/tn3181-debugging-invalid-privacy-manifest> (checked 2026-11-30)
 
-In the terminal: `storeready explain sdk-manifests`.
+Also: `storeready explain sdk-manifests`.

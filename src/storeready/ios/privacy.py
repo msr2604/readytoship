@@ -81,8 +81,6 @@ CATEGORIES = (
     Category(USER_DEFAULTS, "user defaults", frozenset({"_OBJC_CLASS_$_NSUserDefaults"})),
 )
 
-BY_ID = {c.id: c for c in CATEGORIES}
-
 
 @dataclass(frozen=True)
 class Use:

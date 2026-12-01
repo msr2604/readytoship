@@ -10,7 +10,7 @@ authors:
 version: 0.2.0
 date-released: 2026-11-30
 license: Apache-2.0
-repository-code: "https://github.com/msr2604/mobile-storeready"
+repository-code: "https://github.com/msr2604/storeready"
 abstract: >-
   storeready reads a built Android or iOS app (APK, App Bundle, IPA) and reports what Google
   Play or the App Store will refuse, or what will break under their current platform rules,

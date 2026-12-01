@@ -1,4 +1,4 @@
-"""The module boundaries, enforced. See docs/ARCHITECTURE.md.
+"""The module boundaries, enforced. See docs/architecture.md.
 
 Each package may import only the packages listed for it. This is what keeps every part
 usable (and replaceable) on its own: a check sees its platform's model and core, never
@@ -18,6 +18,9 @@ SRC = Path(__file__).parent.parent / "src" / "storeready"
 ALLOWED: dict[str, set[str]] = {
     "core": {"core"},
     "knowledge": set(),
+    "android.model": {"core"},
+    "ios.model": {"core"},
+    "ios.privacy": {"ios.model", "core"},
     "android.formats": {"android.formats", "android.model", "core"},
     "android": {"android", "android.formats", "android.model", "android.checks", "core"},
     "android.checks": {"android.checks", "android.model", "android.formats", "core"},
@@ -38,7 +41,7 @@ def _package(path: Path) -> str:
         parts = parts[:-1]
     if not parts or parts == ["__main__"]:
         return "storeready"
-    if parts[0] in ("android", "ios") and len(parts) > 1 and parts[1] in ("formats", "checks"):
+    if parts[0] in ("android", "ios") and len(parts) > 1 and parts[1] in _OWN_NAME:
         return ".".join(parts[:2])
     return parts[0]
 
@@ -47,7 +50,9 @@ def _imports(path: Path) -> set[str]:
     """Every storeready module a file imports. `from storeready.ios import privacy` counts as
     storeready.ios.privacy (a module), `from storeready.core import Level` as storeready.core."""
     found: set[str] = set()
-    for node in ast.walk(ast.parse(path.read_text())):
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.ImportFrom) and node.level:
+            raise AssertionError(f"{path.relative_to(SRC)}: use absolute imports")
         if (
             isinstance(node, ast.ImportFrom)
             and node.module
@@ -89,6 +94,16 @@ def test_imports_stay_inside_allowed_packages(path: Path) -> None:
     for module in _imports(path):
         target = _target(module)
         assert target in allowed, f"{path.relative_to(SRC)} ({package}) imports {module}"
+
+
+def test_checks_do_no_io_of_their_own() -> None:
+    """A check gets the loaded app and returns findings: it never prints or opens files."""
+    for path in SRC.glob("*/checks/*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                assert node.func.id not in {"print", "open", "input"}, (
+                    f"{path.name}: {node.func.id}"
+                )
 
 
 def test_checks_do_not_import_each_other() -> None:

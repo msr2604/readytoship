@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Targets 36. The launcher is an activity-alias pointing at a portrait-only activity. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.alias">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
+    <application android:label="Alias">
+        <activity android:name=".Main" android:screenOrientation="portrait" />
+        <activity-alias android:name=".Launcher" android:targetActivity=".Main" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

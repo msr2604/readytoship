@@ -1,32 +1,43 @@
-"""Builds an AndroidApp from an APK (plus its split APKs) or from an Android App Bundle."""
+"""Builds an AndroidApp from an APK (plus its split APKs) or from an Android App Bundle.
+
+Everything read from a zip is bounded: a manifest or resource table above its limit is
+refused or skipped, and libraries are read only as far as their ELF headers.
+"""
 
 from __future__ import annotations
 
 import struct
 import zipfile
-from collections.abc import Mapping, Sequence
+import zlib
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import BinaryIO
 
 from storeready.android import manifest as manifest_mod
-from storeready.android.formats import arsc, axml, bundle
-from storeready.android.model import AndroidApp, Manifest, NativeLib
+from storeready.android.formats import arsc, axml, bundle, elf
+from storeready.android.model import Activity, AndroidApp, Manifest, NativeLib
 from storeready.core import LoadError, freeze
 
 _LOCAL_HEADER = 30
 _ARSC = "resources.arsc"
-# The checks read only ELF headers, so libraries are read up to this size; whole libraries
-# can be hundreds of megabytes (or a zip bomb).
+# Checks read only ELF headers: libraries are read up to LIB_PREFIX, or as far as their
+# program headers reach when those sit further in, never past LIB_MAX.
 LIB_PREFIX = 64 * 1024
+LIB_MAX = 64 * 1024 * 1024
+MANIFEST_MAX = 16 * 1024 * 1024
+RESOURCES_MAX = 64 * 1024 * 1024
 
 
 def load(paths: Sequence[Path]) -> AndroidApp:
     bundles = [p for p in paths if p.suffix.lower() == ".aab"]
-    if bundles:
-        if len(paths) != 1:
-            raise LoadError("check an .aab on its own, without other files")
-        return load_bundle(bundles[0])
-    return load_apks(paths)
+    if bundles and len(paths) != 1:
+        raise LoadError("check an .aab on its own, without other files")
+    try:
+        return load_bundle(bundles[0]) if bundles else load_apks(paths)
+    except (zipfile.BadZipFile, zlib.error, EOFError) as e:
+        raise LoadError(f"corrupt archive: {e}") from e
 
 
 def load_apks(paths: Sequence[Path]) -> AndroidApp:
@@ -35,56 +46,83 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
         raise LoadError("no APK given")
     base: Manifest | None = None
     libs: list[NativeLib] = []
+    feature_activities: list[Activity] = []
     opt_outs: Mapping[int, str] | None = None
     for path in paths:
         with _open_zip(path) as zf, path.open("rb") as raw:
-            manifest = manifest_mod.from_tree(_tree(zf, path))
+            data = _read(zf, "AndroidManifest.xml", MANIFEST_MAX)
+            manifest = _manifest(path, partial(axml.parse, data))
             libs.extend(_native_lib(zf, raw, info) for info in zf.infolist() if _is_lib(info))
             if manifest.split is None:
                 if base is not None:
                     raise LoadError("more than one base APK given; pass one base and its splits")
                 base = manifest
                 opt_outs = _edge_to_edge(zf, _ARSC)
+            else:  # a feature split declares its own activities
+                feature_activities.extend(manifest.activities)
     if base is None:
         raise LoadError("only split APKs given; pass the base APK too")
+    base = _with_activities(base, feature_activities)
     return AndroidApp(tuple(paths), base, tuple(libs), edge_to_edge_opt_outs=opt_outs)
 
 
 def load_bundle(path: Path) -> AndroidApp:
-    """An Android App Bundle: protobuf manifest, base/lib/<abi>/*.so, BundleConfig.pb."""
+    """An Android App Bundle: protobuf manifest, <module>/lib/<abi>/*.so, BundleConfig.pb."""
     with _open_zip(path) as zf:
-        try:
-            tree = bundle.read_xml(zf.read("base/manifest/AndroidManifest.xml"))
-        except KeyError:
-            raise LoadError(f"{path} has no base/manifest/AndroidManifest.xml") from None
-        except bundle.ProtoError as e:
-            raise LoadError(f"{path}: unreadable bundle manifest ({e})") from e
+        data = _read(zf, "base/manifest/AndroidManifest.xml", MANIFEST_MAX)
+        manifest = _manifest(path, partial(bundle.read_xml, data))
+        # Feature modules declare their own activities in <module>/manifest/AndroidManifest.xml.
+        features = [
+            _manifest(path, partial(bundle.read_xml, _read(zf, name, MANIFEST_MAX)))
+            for name in zf.namelist()
+            if name.endswith("/manifest/AndroidManifest.xml")
+            and name.count("/") == 2
+            and not name.startswith("base/")
+        ]
+        manifest = _with_activities(manifest, [a for m in features for a in m.activities])
         # Native code can sit in any module: base/lib/... and <feature>/lib/<abi>/x.so.
         # Base libraries get the same path as in an APK, so a library keeps its finding id.
         libs = [
             NativeLib(
-                _bundle_lib_path(info.filename),
+                info.filename.removeprefix("base/"),
                 info.filename.split("/")[2],
                 True,
                 None,
-                _head(zf, info),
+                _lib_head(zf, info),
             )
             for info in zf.infolist()
             if _is_bundle_lib(info)
         ]
         try:
-            alignment = bundle.page_alignment(zf.read("BundleConfig.pb"))
-        except (KeyError, bundle.ProtoError):
+            alignment = bundle.page_alignment(_read(zf, "BundleConfig.pb", MANIFEST_MAX))
+        except (LoadError, bundle.ProtoError):
             alignment = None
         opt_outs = _edge_to_edge(zf, "base/resources.pb", proto=True)
     return AndroidApp(
         (path,),
-        manifest_mod.from_tree(tree),
+        manifest,
         tuple(libs),
         is_bundle=True,
         bundle_alignment=alignment,
         edge_to_edge_opt_outs=opt_outs,
     )
+
+
+def _with_activities(base: Manifest, extra: Sequence[Activity]) -> Manifest:
+    """The base manifest plus activities from feature modules, each name once."""
+    merged = {a.name: a for a in reversed(extra)} | {a.name: a for a in base.activities}
+    if len(merged) == len(base.activities):
+        return base
+    return replace(base, activities=tuple(merged.values()))
+
+
+def _manifest(path: Path, parse: Callable[[], axml.Element]) -> Manifest:
+    """Parses and interprets a manifest. Anything wrong with it is a problem with the input,
+    reported as LoadError, never a crash."""
+    try:
+        return manifest_mod.from_tree(parse())
+    except (axml.AxmlError, bundle.ProtoError) as e:
+        raise LoadError(f"{path}: unreadable manifest ({e})") from e
 
 
 def _open_zip(path: Path) -> zipfile.ZipFile:
@@ -94,25 +132,25 @@ def _open_zip(path: Path) -> zipfile.ZipFile:
         raise LoadError(f"cannot open {path}: {e}") from e
 
 
-def _tree(zf: zipfile.ZipFile, path: Path) -> axml.Element:
+def _read(zf: zipfile.ZipFile, name: str, limit: int) -> bytes:
     try:
-        return axml.parse(zf.read("AndroidManifest.xml"))
+        info = zf.getinfo(name)
     except KeyError:
-        raise LoadError(f"{path} has no AndroidManifest.xml") from None
-    except axml.AxmlError as e:
-        raise LoadError(f"{path}: unreadable manifest ({e})") from e
+        raise LoadError(f"the archive has no {name}") from None
+    if info.file_size > limit:
+        raise LoadError(f"{name} is larger than {limit >> 20} MiB; refusing to read it")
+    with zf.open(info) as f:
+        return f.read(limit)
 
 
 def _edge_to_edge(zf: zipfile.ZipFile, name: str, proto: bool = False) -> Mapping[int, str] | None:
-    """Styles that opt out of edge-to-edge, or None when the table can't be read."""
+    """Styles that opt out of edge-to-edge, or None when the table is missing, too large or
+    unreadable; the check then says it couldn't look."""
     try:
-        data = zf.read(name)
-    except KeyError:
-        return None
-    try:
+        data = _read(zf, name, RESOURCES_MAX)
         read = bundle.styles_with_flag if proto else arsc.styles_with_flag
         return freeze(read(data, axml.ATTR_EDGE_TO_EDGE_OPT_OUT))  # type: ignore[no-any-return]
-    except (arsc.ArscError, bundle.ProtoError):
+    except (LoadError, arsc.ArscError, bundle.ProtoError):
         return None
 
 
@@ -126,13 +164,14 @@ def _is_bundle_lib(info: zipfile.ZipInfo) -> bool:
     return len(parts) == 4 and parts[1] == "lib" and parts[3].endswith(".so")
 
 
-def _bundle_lib_path(name: str) -> str:
-    return name.removeprefix("base/")
-
-
-def _head(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
+def _lib_head(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
+    """The start of a library, long enough to hold its ELF program headers."""
     with zf.open(info) as f:
-        return f.read(LIB_PREFIX)
+        data = f.read(LIB_PREFIX)
+        end = elf.headers_end(data)
+        if end is not None and end > len(data):
+            data += f.read(min(end, LIB_MAX) - len(data))
+    return data
 
 
 def _native_lib(zf: zipfile.ZipFile, raw: BinaryIO, info: zipfile.ZipInfo) -> NativeLib:
@@ -141,7 +180,7 @@ def _native_lib(zf: zipfile.ZipFile, raw: BinaryIO, info: zipfile.ZipInfo) -> Na
         abi=info.filename.split("/")[1],
         compressed=info.compress_type != zipfile.ZIP_STORED,
         data_offset=_data_offset(raw, info),
-        data=_head(zf, info),
+        data=_lib_head(zf, info),
     )
 
 

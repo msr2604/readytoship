@@ -12,12 +12,30 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`large-screens`](large-screens.md) | Android | Screens work when large screens ignore orientation and size limits | 0.1.0 |
 | [`edge-to-edge`](edge-to-edge.md) | Android | Screens handle being drawn edge to edge | 0.2.0 |
 | [`xcode-sdk`](xcode-sdk.md) | iOS | Built with the Xcode, SDK and minimum iOS that uploads need | 0.1.0 |
-| [`upload-settings`](upload-settings.md) | iOS | Info.plist is set up for a smooth submission | 0.2.0 |
+| [`upload-settings`](upload-settings.md) | iOS | Info.plist has the keys App Store Connect asks about | 0.2.0 |
 | [`usage-descriptions`](usage-descriptions.md) | iOS | Protected resources the code uses have purpose strings | 0.2.0 |
 | [`privacy-manifest`](privacy-manifest.md) | iOS | Required-reason API use is declared | 0.1.0 |
 | [`privacy-reasons`](privacy-reasons.md) | iOS | Privacy manifests are valid and use approved reasons | 0.2.0 |
 | [`sdk-manifests`](sdk-manifests.md) | iOS | Listed third-party SDKs ship privacy manifests | 0.1.0 |
-| [`liquid-glass`](liquid-glass.md) | iOS | Ready for the current system design | 0.1.0 |
+| [`liquid-glass`](liquid-glass.md) | iOS | Works without UIDesignRequiresCompatibility | 0.1.0 |
 | [`ipad-multitasking`](ipad-multitasking.md) | iOS | Works when iPad windows are resized | 0.1.0 |
 
-Levels are explained in [Reading the report](../getting-started.md#reading-the-report).
+## What each check reads
+
+| Check | Reads |
+|---|---|
+| [`target-api`](target-api.md) | Manifest |
+| [`16kb-pages`](16kb-pages.md) | Native libraries, BundleConfig.pb |
+| [`large-screens`](large-screens.md) | Manifest |
+| [`edge-to-edge`](edge-to-edge.md) | Manifest, Resources |
+| [`xcode-sdk`](xcode-sdk.md) | Info.plist |
+| [`upload-settings`](upload-settings.md) | Info.plist |
+| [`usage-descriptions`](usage-descriptions.md) | Binaries, Info.plist |
+| [`privacy-manifest`](privacy-manifest.md) | Binaries, Privacy manifests |
+| [`privacy-reasons`](privacy-reasons.md) | Privacy manifests |
+| [`sdk-manifests`](sdk-manifests.md) | Frameworks and SDK bundles, Privacy manifests |
+| [`liquid-glass`](liquid-glass.md) | Info.plist |
+| [`ipad-multitasking`](ipad-multitasking.md) | Info.plist |
+
+Levels are explained in [Reading the report](../getting-started.md#2-read-the-report).
+Deadlines are on the [timeline](../deadlines.md).

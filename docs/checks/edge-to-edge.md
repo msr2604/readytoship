@@ -7,23 +7,24 @@ Screens handle being drawn edge to edge.
 | | |
 |---|---|
 | Platform | Android |
+| Reads | Manifest, Resources |
 | Since | 0.2.0 |
 | Rule data | `[android.edge_to_edge]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does
 
-Reads the app's resource table and lists the themes (following their parents) that set `windowOptOutEdgeToEdgeEnforcement`, and which activities use them.
+Reads the app's resource table and lists the themes, including those that inherit it from a parent, that set `windowOptOutEdgeToEdgeEnforcement`, and which activities use them.
 
 ## Why it matters
 
-Apps that target API 35 or higher are drawn edge to edge: content goes under the status and navigation bars. The theme opt-out is ignored once an app targets API 36, which Google Play now requires.
+Apps that target API 35 or higher are drawn edge to edge, under the status and navigation bars. The theme opt-out is ignored once an app targets API 36, which Google Play requires for new apps and updates from 2026-08-31.
 
 ## Example
 
 ```text
 [BREAKS] edge-to-edge: Screens handle being drawn edge to edge
   - (breaks) Theme AppTheme opts out of edge-to-edge (used by MainActivity).
-      Works until you target API 36, which Google Play now requires.
+      Works until the app targets API 36.
 ```
 
 ## How to fix
@@ -32,10 +33,10 @@ Handle window insets on every screen (status bar, navigation bar, display cutout
 
 ## Limitations
 
-- Themes set from code are not seen; a theme no activity uses directly is a note.
+- Themes set in code are not seen. An opt-out theme that no activity uses directly is reported as a note.
 
 ## References
 
 - <https://developer.android.com/reference/android/R.attr#windowOptOutEdgeToEdgeEnforcement> (checked 2026-11-30)
 
-In the terminal: `storeready explain edge-to-edge`.
+Also: `storeready explain edge-to-edge`.

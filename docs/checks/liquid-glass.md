@@ -2,35 +2,36 @@
 
 # `liquid-glass`
 
-Ready for the current system design.
+Works without UIDesignRequiresCompatibility.
 
 | | |
 |---|---|
 | Platform | iOS |
+| Reads | Info.plist |
 | Since | 0.1.0 |
 | Rule data | `[ios.liquid_glass]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does
 
-Checks whether Info.plist sets `UIDesignRequiresCompatibility`, which keeps the pre-iOS 26 look, and which SDK the app was built with.
+Checks whether Info.plist sets `UIDesignRequiresCompatibility`, which keeps the design from before Liquid Glass (iOS 26), and which SDK the app was built with.
 
 ## Why it matters
 
-Apple ignores the key in apps built for iOS 27 or later, so those builds always get the new design.
+Apple ignores the key in apps built with the iOS 27 SDK or later, so those builds always get the new design.
 
 ## Example
 
 ```text
-[BREAKS] liquid-glass: Ready for the current system design
-  - (breaks) UIDesignRequiresCompatibility keeps the old look only until you build for iOS 27.
+[BREAKS] liquid-glass: Works without UIDesignRequiresCompatibility
+  - (breaks) UIDesignRequiresCompatibility keeps the old look only until you build with the iOS 27 SDK.
 ```
 
 ## How to fix
 
-Update custom bars, tab bars, sheets and colours for the new design, test them, then remove the key.
+Update custom bars, tab bars, sheets and colours for the new design, test them, then remove UIDesignRequiresCompatibility from Info.plist.
 
 ## References
 
 - <https://developer.apple.com/documentation/bundleresources/information-property-list/uidesignrequirescompatibility> (checked 2026-11-30)
 
-In the terminal: `storeready explain liquid-glass`.
+Also: `storeready explain liquid-glass`.

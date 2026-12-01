@@ -52,6 +52,7 @@ class CodeBundle:
     kind: str  # "app", "framework", "extension" or "nested-app" (App Clip, Watch app)
     binaries: tuple[Binary, ...]
     manifests: tuple[PrivacyManifest, ...]  # its own, plus its resource bundles' (static SDKs)
+    info: Mapping[str, Any] | None = None  # its own Info.plist: extensions and nested apps
 
     @property
     def label(self) -> str:
@@ -67,8 +68,12 @@ class ResourceBundle:
     """A *.bundle folder at the top of the app, e.g. Kingfisher_Kingfisher.bundle (Swift
     Package) or FirebaseCore_Privacy.bundle (CocoaPods): how static SDKs ship resources."""
 
-    name: str
+    path: str  # e.g. Kingfisher_Kingfisher.bundle or Frameworks/X.framework/Y.bundle
     has_manifest: bool
+
+    @property
+    def name(self) -> str:
+        return self.path.rsplit("/", 1)[-1]
 
     def sdk_name(self, known: set[str]) -> str | None:
         """The known SDK this bundle belongs to. Bundles are named <SDK>.bundle,
@@ -123,20 +128,24 @@ class IosApp:
     def setting(self, key: str, device: str = "") -> Any:
         """An Info.plist value, honouring device-specific keys: with device="ipad",
         "UIRequiresFullScreen~ipad" wins over "UIRequiresFullScreen"."""
-        if device and f"{key}~{device}" in self.info:
-            return self.info[f"{key}~{device}"]
-        return self.info.get(key)
+        return setting(self.info, key, device)
 
     def has_setting(self, key: str) -> bool:
         """Set for any device: the plain key or any "key~device" variant."""
-        return any(k == key or k.startswith(key + "~") for k in self.info)
+        return bool(settings(self.info, key))
 
     @property
     def supports_ipad(self) -> bool:
         families = self.info.get("UIDeviceFamily", ())
         return is_array(families) and 2 in families
 
-    def imports(self, *symbols: str) -> list[str]:
-        """Binaries (paths) anywhere in the app that import any of these symbols."""
-        wanted = set(symbols)
-        return [b.path for bundle in self.bundles for b in bundle.binaries if b.symbols & wanted]
+
+def setting(info: Mapping[str, Any], key: str, device: str = "") -> Any:
+    if device and f"{key}~{device}" in info:
+        return info[f"{key}~{device}"]
+    return info.get(key)
+
+
+def settings(info: Mapping[str, Any], key: str) -> list[Any]:
+    """The values of a key for every device it is set for ("key" and "key~device")."""
+    return [v for k, v in info.items() if k == key or k.startswith(key + "~")]

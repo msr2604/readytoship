@@ -15,24 +15,26 @@ FIX = (
 
 
 DOC = CheckDoc(
+    reads=("Native libraries", "BundleConfig.pb"),
     what="Reads the ELF program headers of every 64-bit native library (`arm64-v8a`, `x86_64`) "
-    "and checks that each LOAD segment is aligned to 16 KB. For libraries stored uncompressed "
-    "in an APK, it also checks that their data starts on a 16 KB boundary in the zip. For an "
-    "App Bundle, it checks the alignment `BundleConfig.pb` asks bundletool to use.",
-    why="Devices with 16 KB memory pages can't load libraries aligned to 4 KB. Google Play "
-    "requires 16 KB support for apps that target API 35 or higher, and stops accepting updates "
-    "without it on the date in the rule data.",
-    fix="Build native code with NDK r28 or newer (or link with `-Wl,-z,max-page-size=16384`), "
-    "update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When "
-    "storeready recognises the library, it names the SDK version that fixes it.",
+    "and checks that each LOAD segment is aligned to 16 KB. In an APK, a library stored "
+    "uncompressed must also start on a 16 KB boundary inside the zip. In an App Bundle, "
+    "`BundleConfig.pb` must ask bundletool for 16 KB alignment.",
+    why="On devices with 16 KB memory pages, libraries aligned to 4 KB may fail to load "
+    "(Android's compatibility mode covers only some apps). Google Play "
+    "requires 16 KB support from apps that target API {android.page_size.applies_from_target} "
+    "or higher, and refuses updates without it from {android.page_size.deadline}.",
+    fix="Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=16384`. "
+    "Update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When "
+    "storeready recognises the library, the finding names the SDK version that fixes it.",
     example="""[DUE] 16kb-pages: Native code supports 16 KB memory pages
   - (due) libreactnativejni.so (arm64-v8a) doesn't support 16 KB pages.
       Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
       Fix [sdk:React Native]: Upgrade to React Native 0.77 or newer, which ships 16 KB page support.""",
     limitations=(
         "The RELRO alignment rule on Google's page is not checked yet.",
-        "Files named `lib*.so` that aren't ELF libraries (scripts, archives) are ignored: "
-        "Android never loads them.",
+        "Files named `lib*.so` that aren't ELF libraries, such as scripts and archives, are "
+        "ignored because Android never loads them.",
     ),
 )
 
@@ -63,7 +65,8 @@ class PageSize:
             "devices the library may fail to load."
         )
 
-        libs = [lib for lib in app.native_libs if lib.abi in abis]
+        # The same file can be in a base APK and a split; check each path once.
+        libs = list({lib.path: lib for lib in app.native_libs if lib.abi in abis}.values())
         if not libs:
             return [self._none(app, rule.source)]
 

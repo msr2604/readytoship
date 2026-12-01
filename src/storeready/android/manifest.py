@@ -4,7 +4,7 @@ into the model's Manifest."""
 from __future__ import annotations
 
 from storeready.android.formats import axml
-from storeready.android.model import RESIZE_OPT_OUT, Activity, FormFactor, Manifest
+from storeready.android.model import REFERENCE, RESIZE_OPT_OUT, Activity, FormFactor, Manifest
 
 # android:screenOrientation enum values (from the platform's attrs).
 ORIENTATIONS = {
@@ -40,15 +40,23 @@ def from_tree(root: axml.Element) -> Manifest:
     package = _str(root, "package") or "?"
     uses_sdk = root.find("uses-sdk")
     min_sdk = _int(uses_sdk, "minSdkVersion")
-    target_sdk = _int(uses_sdk, "targetSdkVersion")
-    if target_sdk is None:
+    target_value = _value(uses_sdk, "targetSdkVersion")
+    target_is_reference = target_value is not None and target_value.is_reference
+    target_sdk = None if target_is_reference else _int(uses_sdk, "targetSdkVersion")
+    if target_sdk is None and not target_is_reference:
         target_sdk = min_sdk  # Android's own default
 
     app = root.find("application")
     category = app.attrs.get("appCategory") if app else None
     app_theme = _ref(app, "theme")
+    # A launcher can be declared on an <activity-alias> that points at the real activity.
+    alias_launchers = {
+        _full(_str(alias, "targetActivity") or "", package)
+        for alias in (app.find_all("activity-alias") if app else [])
+        if _is_launcher(alias)
+    }
     activities = tuple(
-        _activity(el, package, _bool(app, "resizeableActivity"))
+        _activity(el, package, _bool(app, "resizeableActivity"), alias_launchers)
         for el in (app.find_all("activity") if app else [])
     )
     return Manifest(
@@ -57,6 +65,7 @@ def from_tree(root: axml.Element) -> Manifest:
         split=_str(root, "split"),
         min_sdk=min_sdk,
         target_sdk=target_sdk,
+        target_sdk_is_reference=target_is_reference,
         is_game=category is not None and category.as_int() == axml.APP_CATEGORY_GAME,
         form_factor=_form_factor(root),
         app_opts_out_of_resize=bool(app and _has_opt_out(app)),
@@ -73,10 +82,14 @@ def _form_factor(root: axml.Element) -> FormFactor:
     return FormFactor.PHONE
 
 
-def _activity(el: axml.Element, package: str, app_resizeable: bool | None) -> Activity:
-    name = _str(el, "name") or "?"
-    if name.startswith("."):
-        name = package + name
+def _full(name: str, package: str) -> str:
+    return package + name if name.startswith(".") else name
+
+
+def _activity(
+    el: axml.Element, package: str, app_resizeable: bool | None, alias_launchers: set[str]
+) -> Activity:
+    name = _full(_str(el, "name") or "?", package)
     orientation = None
     value = el.attrs.get("screenOrientation")
     if value is not None:
@@ -84,11 +97,11 @@ def _activity(el: axml.Element, package: str, app_resizeable: bool | None) -> Ac
         if code is not None:
             orientation = ORIENTATIONS.get(code, str(code))
         elif value.is_reference:
-            orientation = "(resource reference)"
+            orientation = REFERENCE
     resizeable = _bool(el, "resizeableActivity")
     return Activity(
         name=name,
-        is_launcher=_is_launcher(el),
+        is_launcher=_is_launcher(el) or name in alias_launchers,
         orientation=orientation,
         resizeable=resizeable if resizeable is not None else app_resizeable,
         min_aspect=_float(el, "minAspectRatio"),

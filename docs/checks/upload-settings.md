@@ -2,11 +2,12 @@
 
 # `upload-settings`
 
-Info.plist is set up for a smooth submission.
+Info.plist has the keys App Store Connect asks about.
 
 | | |
 |---|---|
 | Platform | iOS |
+| Reads | Info.plist |
 | Since | 0.2.0 |
 | Rule data | `[ios.upload]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
@@ -16,24 +17,24 @@ Checks three Info.plist settings that affect submission: a launch screen, the ex
 
 ## Why it matters
 
-A launch screen is required for submission when building with the iOS 27 SDK. Without the export compliance key, App Store Connect asks its questions on every upload. A blanket ATS exception needs a justification in App Review.
+Apps built with the iOS 27 SDK need a launch screen to be submitted; Apple states this in TN3192, its note on retiring `UIRequiresFullScreen`. Without the export compliance key, App Store Connect asks its export questions on every upload. A blanket ATS exception has to be justified in App Review.
 
 ## Example
 
 ```text
-[NOTE] upload-settings: Info.plist is set up for a smooth submission
+[NOTE] upload-settings: Info.plist has the keys App Store Connect asks about
   - (note) App Transport Security allows arbitrary loads.
       App Review asks for a justification when NSAllowsArbitraryLoads is YES.
 ```
 
 ## How to fix
 
-Add a launch storyboard or `UILaunchScreen`; set `ITSAppUsesNonExemptEncryption`; replace the blanket exception with per-domain exceptions.
+Add a launch storyboard or a `UILaunchScreen` dictionary, set `ITSAppUsesNonExemptEncryption`, and replace a blanket ATS exception with exceptions for the domains that need it.
 
 ## References
 
-- <https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key> (checked 2026-11-30)
+- <https://developer.apple.com/documentation/technotes/tn3208-preparing-your-apps-launch-screen-to-meet-app-store-requirements> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowsarbitraryloads> (checked 2026-11-30)
 
-In the terminal: `storeready explain upload-settings`.
+Also: `storeready explain upload-settings`.

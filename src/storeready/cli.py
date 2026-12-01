@@ -36,6 +36,10 @@ PLATFORMS: tuple[PlatformSupport, ...] = (android.SUPPORT, ios.SUPPORT)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    # Names in an app can be any Unicode; never let a console encoding stop the report.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     args = _parser().parse_args(argv)
     try:
         return int(args.handler(args))
@@ -66,15 +70,16 @@ def _check(args: argparse.Namespace) -> int:
     checks = [
         c for c in support.checks if (not only or c.info.id in only) and c.info.id not in skip
     ]
+    if not checks:
+        raise UsageError("--only and --skip leave no checks to run")
 
     built_with = advice.frameworks(support.platform, app.facts())
     enrichers: list[Enricher] = [advice.advisor(built_with)]
     if accepted is not None:
         baseline_app, ids = accepted
-        if baseline_app != app.identity.app_id:
-            raise UsageError(
-                f"{args.baseline} is a baseline for {baseline_app}, not {app.identity.app_id}"
-            )
+        this_app = f"{app.identity.platform.value}:{app.identity.app_id}"
+        if baseline_app != this_app:
+            raise UsageError(f"{args.baseline} is a baseline for {baseline_app}, not {this_app}")
         enrichers.append(baseline.suppressor(ids))
 
     ctx = Context(today=args.as_of or date.today(), rules=RuleBook.load())
@@ -90,7 +95,10 @@ def _check(args: argparse.Namespace) -> int:
         )
     sys.stdout.write(out)
     if args.write_baseline:
-        n = baseline.write(report, args.write_baseline)
+        try:
+            n = baseline.write(report, args.write_baseline)
+        except OSError as e:
+            raise UsageError(f"cannot write {args.write_baseline}: {e}") from e
         print(f"storeready: wrote {n} finding ids to {args.write_baseline}", file=sys.stderr)
     return policy.exit_code(report, args.fail_on)
 
@@ -131,11 +139,11 @@ def _explain(args: argparse.Namespace) -> int:
                     ("Why it matters", info.doc.why),
                     ("How to fix", info.doc.fix),
                 ):
-                    print(f"{heading}\n{textwrap.fill(body, 88)}\n")
+                    print(f"{heading}\n{textwrap.fill(book.fill(body), 88)}\n")
                 for item in info.doc.limitations:
                     print(
                         textwrap.fill(
-                            item,
+                            book.fill(item),
                             88,
                             initial_indent="Limitation: ",
                             subsequent_indent="            ",
@@ -224,6 +232,9 @@ def _parser() -> argparse.ArgumentParser:
 
 def _level(value: str) -> Level:
     try:
-        return Level.parse(value)
+        level = Level.parse(value)
     except ValueError as e:
         raise argparse.ArgumentTypeError(str(e)) from e
+    if level is Level.OK:
+        raise argparse.ArgumentTypeError("use blocker, due, breaks or note")
+    return level

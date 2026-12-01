@@ -7,6 +7,7 @@ Built with the Xcode, SDK and minimum iOS that uploads need.
 | | |
 |---|---|
 | Platform | iOS |
+| Reads | Info.plist |
 | Since | 0.1.0 |
 | Rule data | `[ios.sdk]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
@@ -16,7 +17,7 @@ Reads `DTXcode`, `DTSDKName` and `MinimumOSVersion` from the built app's Info.pl
 
 ## Why it matters
 
-App Store Connect only accepts uploads built with the current Xcode and SDK, and with a minimum iOS version it still supports. Older builds are refused at upload.
+Since 2026-04-28, App Store Connect accepts only uploads built with Xcode 26 and the iOS 26 SDK or later. Since 2026-09-09, it also requires a minimum iOS version of 13.0 or later.
 
 ## Example
 
@@ -27,14 +28,14 @@ App Store Connect only accepts uploads built with the current Xcode and SDK, and
 
 ## How to fix
 
-Build with the required Xcode and SDK, and raise the deployment target if needed.
+Build with the required Xcode and SDK, and raise the deployment target if it is lower than the minimum.
 
 ## Limitations
 
-- A simulator build is reported as a note: it can't be uploaded anyway.
+- A simulator build is reported as a note, because it can't be uploaded.
 
 ## References
 
 - <https://developer.apple.com/news/upcoming-requirements/> (checked 2026-11-30)
 
-In the terminal: `storeready explain xcode-sdk`.
+Also: `storeready explain xcode-sdk`.

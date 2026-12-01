@@ -3,6 +3,7 @@ from __future__ import annotations
 import plistlib
 import zipfile
 from collections.abc import Callable, Sequence
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -103,21 +104,34 @@ def test_build_toolchain(tmp_path: Path, ctx: Ctx) -> None:
     check = XcodeSdk()
     assert _levels(check.run(_app(tmp_path / "a", {}), ctx())) == [Level.OK]
     old = check.run(_app(tmp_path / "b", {}, DTXcode="1640", DTSDKName="iphoneos18.4"), ctx())
-    assert _levels(old) == [Level.BLOCKER] and "Xcode 16" in old[0].title
+    assert _levels(old) == [Level.BLOCKER]
     low = check.run(_app(tmp_path / "c", {}, MinimumOSVersion="12.0"), ctx())
-    assert "minimum iOS 12.0" in low[0].title
+    assert _levels(low) == [Level.BLOCKER]
     sim = check.run(_app(tmp_path / "d", {}, DTSDKName="iphonesimulator26.0"), ctx())
     assert _levels(sim) == [Level.NOTE]
 
 
-def test_design_and_ipad_keys_change_with_the_sdk(tmp_path: Path, ctx: Ctx) -> None:
-    kept = LiquidGlass().run(_app(tmp_path / "a", {}, UIDesignRequiresCompatibility=True), ctx())
-    assert "until you build for iOS 27" in kept[0].title
-    gone = LiquidGlass().run(
-        _app(tmp_path / "b", {}, UIDesignRequiresCompatibility=True, DTSDKName="iphoneos27.0"),
-        ctx(),
+def test_each_upload_rule_has_its_own_start_date(tmp_path: Path, ctx: Ctx) -> None:
+    check = XcodeSdk()
+    between = ctx(date(2026, 6, 1))  # after the Xcode 26 rule, before the iOS 13 minimum
+    low = check.run(_app(tmp_path / "a", {}, MinimumOSVersion="12.0"), between)
+    assert _levels(low) == [Level.DUE]
+    old = check.run(_app(tmp_path / "b", {}, DTXcode="1640", MinimumOSVersion="12.0"), between)
+    assert _levels(old) == [Level.BLOCKER]
+    watch = check.run(
+        _app(tmp_path / "c", {}, DTSDKName="watchos26.0", MinimumOSVersion="9.0"), ctx()
     )
-    assert "ignored" in gone[0].title
+    assert _levels(watch) == [Level.OK]
+
+
+def test_design_and_ipad_keys_change_with_the_sdk(tmp_path: Path, ctx: Ctx) -> None:
+    assert _levels(LiquidGlass().run(_app(tmp_path / "n", {}), ctx())) == [Level.OK]
+    kept = LiquidGlass().run(_app(tmp_path / "a", {}, UIDesignRequiresCompatibility=True), ctx())
+    assert _levels(kept) == [Level.BREAKS]
+    per_device = {"UIDesignRequiresCompatibility~ipad": True}
+    assert _levels(LiquidGlass().run(_app(tmp_path / "b", {}, **per_device), ctx())) == [
+        Level.BREAKS
+    ]
     ipad = IpadMultitasking().run(_app(tmp_path / "c", {}, UIRequiresFullScreen=True), ctx())
     assert _levels(ipad) == [Level.BREAKS] and "iOS 27 SDK" in ipad[0].title
     phone = IpadMultitasking().run(
@@ -174,9 +188,32 @@ def test_purpose_strings(tmp_path: Path, ctx: Ctx) -> None:
 
 def test_purpose_string_selector_only_is_a_note(tmp_path: Path, ctx: Ctx) -> None:
     always = {"Example": macho([], extra=b"\0requestAlwaysAuthorization\0")}
-    (f,) = UsageDescriptions().run(_app(tmp_path, always), ctx())
-    assert f.level is Level.NOTE
-    assert f.subject == "NSLocationAlwaysAndWhenInUseUsageDescription"
+    findings = UsageDescriptions().run(_app(tmp_path, always), ctx())
+    assert set(_levels(findings)) == {Level.NOTE}
+    assert {f.subject for f in findings} == {
+        "NSLocationAlwaysAndWhenInUseUsageDescription",
+        "NSLocationWhenInUseUsageDescription",
+    }
+
+
+def test_extensions_need_purpose_strings_in_their_own_info_plist(tmp_path: Path, ctx: Ctx) -> None:
+    files = {
+        "PlugIns/Share.appex/Share": macho(["_OBJC_CLASS_$_AVCapturePhotoOutput"]),
+        "PlugIns/Share.appex/Info.plist": plistlib.dumps({"CFBundleIdentifier": "x.share"}),
+    }
+    (f,) = UsageDescriptions().run(_app(tmp_path / "a", files), ctx())
+    assert f.level is Level.BLOCKER
+    assert f.subject == "PlugIns/Share.appex:NSCameraUsageDescription"
+    # The app has the key and only the extension lacks it: accepted on the App Store
+    # (Mattermost 2.46's notification extension), so only a note.
+    host_has_it = _app(tmp_path / "b", files, NSCameraUsageDescription="Scan codes")
+    assert _levels(UsageDescriptions().run(host_has_it, ctx())) == [Level.NOTE]
+
+
+def test_device_specific_purpose_string_counts(tmp_path: Path, ctx: Ctx) -> None:
+    camera = {"Example": macho(["_OBJC_CLASS_$_AVCapturePhotoOutput"])}
+    app = _app(tmp_path, camera, **{"NSCameraUsageDescription~ipad": "Scan codes"})
+    assert _levels(UsageDescriptions().run(app, ctx())) == [Level.OK]
 
 
 def test_add_only_photo_access_accepts_either_key(tmp_path: Path, ctx: Ctx) -> None:
@@ -338,4 +375,40 @@ def test_empty_api_types_is_only_a_note(tmp_path: Path, ctx: Ctx) -> None:
     empty = plistlib.dumps({"NSPrivacyTracking": False, "NSPrivacyAccessedAPITypes": []})
     (f,) = PrivacyReasons().run(_app(tmp_path, {"PrivacyInfo.xcprivacy": empty}), ctx())
     assert f.level is Level.NOTE
-    assert "App Store apps ship like it" in f.detail
+
+
+def test_a_repeated_broken_entry_is_one_finding(tmp_path: Path, ctx: Ctx) -> None:
+    entry = {"NSPrivacyAccessedAPIType": DEFAULTS, "NSPrivacyAccessedAPITypeReasons": ["C617.1"]}
+    twice = plistlib.dumps(
+        {"NSPrivacyTracking": False, "NSPrivacyAccessedAPITypes": [entry, entry]}
+    )
+    findings = PrivacyReasons().run(_app(tmp_path, {"PrivacyInfo.xcprivacy": twice}), ctx())
+    assert _levels(findings) == [Level.BLOCKER]
+
+
+def test_symlinks_leaving_the_app_are_not_followed(tmp_path: Path) -> None:
+    outside = tmp_path / "secret"
+    outside.write_bytes(macho(["_NSFileCreationDate"]))
+    root = write_app(tmp_path / "Example.app", app_files(info(), {}))
+    (root / "Example").symlink_to(outside)
+    app = load([root])
+    assert all(not b.binaries for b in app.bundles)
+
+
+def test_sdk_bundle_nested_in_a_framework_is_found(tmp_path: Path, ctx: Ctx) -> None:
+    app = _app(
+        tmp_path,
+        {
+            "Frameworks/Pods.framework/Pods": macho([]),
+            "Frameworks/Pods.framework/Kingfisher_Kingfisher.bundle/image.png": b"png",
+        },
+    )
+    assert "sdk:Kingfisher" in {f.subject for f in SdkManifests().run(app, ctx()) if f.level > 0}
+
+
+def test_fat_binary_header_is_bounded() -> None:
+    one = macho(["_stat"])
+    many = bytearray(fat(one))
+    many[4:8] = (17).to_bytes(4, "big")
+    with pytest.raises(macho_mod.MachOError):
+        macho_mod.imported_symbols(bytes(many))

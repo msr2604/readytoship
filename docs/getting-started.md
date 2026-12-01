@@ -1,7 +1,7 @@
 # Getting started
 
-This guide checks one app, explains the report, and shows how to act on it. It takes about
-five minutes. You need storeready [installed](installation.md) and a built app.
+This guide checks one app, explains the report, and shows how to act on it. You need
+storeready [installed](installation.md) and a built app.
 
 ## 1. Check an app
 
@@ -11,14 +11,21 @@ Give storeready the file you would upload to the store:
 # An Android App Bundle
 storeready check app/build/outputs/bundle/release/app-release.aab
 
-# An iOS app, as an .ipa or a .app folder
+# An iOS app
 storeready check build/MyApp.ipa
 ```
 
-For an app already installed on a device or emulator, pass the base APK together with its
-split APKs, because native code lives in the splits:
+For iOS, export an `.ipa` from Xcode (Product > Archive, then Distribute App), or pass the
+`.app` folder inside the archive, at `MyApp.xcarchive/Products/Applications/MyApp.app`.
+
+An Android app installed from Google Play is split into several APKs, and its native code is
+in the split ones. To check an installed app, pull every APK and pass them together, in any
+order:
 
 ```bash
+adb shell pm path com.example.app
+adb pull /data/app/.../base.apk
+adb pull /data/app/.../split_config.arm64_v8a.apk
 storeready check base.apk split_config.arm64_v8a.apk
 ```
 
@@ -26,37 +33,44 @@ storeready check base.apk split_config.arm64_v8a.apk
 
 ```text
 org.openfoodfacts.scanner 4.24.0 (base.apk, split_config.arm64_v8a.apk)  — rules as of 2026-11-30
-Built with: Flutter
-Result: 1 breaks.
+Frameworks found: Flutter
+Result: breaks 1.
 
 [BREAKS] large-screens: Screens work when large screens ignore orientation and size limits
   - (breaks) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
-      Kept only by the opt-out, which stops working at API 37.
-      Fix: Test this screen on a tablet or foldable emulator, in landscape and in resized windows. Keep state across resizes; don't assume portrait.
+      The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working
+      when it targets API 37. Google's pages disagree on whether it keeps orientation locks before
+      then. Google Play also requires apps to fill foldable displays without letterboxing from April
+      2027.
+      Fix: Make this screen work in landscape and in resized windows and keep its state across
+      configuration changes, then remove the limit. Test on a tablet or foldable emulator.
 
 [OK] target-api: Targets API 36; meets Google Play's API 36 rule.
 [OK] 16kb-pages: All 11 64-bit native libraries support 16 KB pages.
 [OK] edge-to-edge: No theme opts out of edge-to-edge.
 ```
 
-The first lines name the app, the date the rules were judged on, and the framework it was
-built with. Then each check appears once, worst first, with its findings.
+The header names the app and version, the files read, and the date the rules were applied.
+`Frameworks found` appears when storeready recognises a framework, and `Result` counts the
+findings by level. Below that, each check appears once, worst first. A check that passes is a
+single `[OK]` line. When several findings share an explanation and fix, the report lists them
+and explains them once.
 
-Every finding has a level:
+Every finding has a level that says what happens if you upload the build as it is:
 
 | Level | Meaning |
 |---|---|
 | **blocker** | The store refuses the app or update now. |
 | **due** | The store will refuse it from a known date. |
-| **breaks** | The app will behave differently under a new platform rule. Test it. |
-| **note** | Worth knowing; nothing is refused or broken. |
+| **breaks** | It works today, but behaves differently under a new platform rule. Test it. |
+| **note** | Nothing is refused or broken; review it once. For example, a blanket ATS exception. |
 | **ok** | The rule is met. |
 
-Under each finding, `Fix:` says what to change. When storeready recognises the SDK or
-library involved, it says who has to act, for example `Fix [sdk:React Native]:`.
+The `Fix` line says what to change. When the change belongs to someone else, the owner is in
+brackets, as in `Fix [sdk:React Native]:` or `Fix [ndk]:`. A plain `Fix:` means the change is
+in your app.
 
-To see the evidence behind each finding, the rule's source and the finding's id, add
-`--verbose`:
+Add `--verbose` to see the evidence behind each finding, the rule's source and the finding id:
 
 ```bash
 storeready check app-release.aab --verbose
@@ -68,37 +82,41 @@ storeready check app-release.aab --verbose
 storeready explain large-screens
 ```
 
-This prints what the check looks at, why it matters, how to fix it, its limitations and its
-official source. The same text is in the [checks reference](checks/index.md).
+This prints what the check looks at, why it matters, how to fix what it finds, its limitations
+and its source. The same text is in the [checks reference](checks/index.md).
 
-## 4. See what will be wrong later
+## 4. Check against a future date
 
-Rules come with dates. To see what will be refused after a future deadline, judge the app
-as of that day:
+A finding can move from **due** to **blocker** when a deadline passes. To see the report as it
+will be on a given day, set the date:
 
 ```bash
 storeready check app-release.aab --as-of 2027-09-01
 ```
 
-## 5. Fail a build on problems
+The [deadlines](deadlines.md) page lists the dates in the rule data.
 
-storeready exits with `1` when a finding is a blocker, so a CI job fails. To also fail on
-findings that will be refused later, lower the threshold:
+## 5. Use the exit code
+
+storeready exits with `1` when a finding is a blocker, so a CI job fails. To fail on findings
+that will be refused later as well, lower the threshold:
 
 ```bash
 storeready check app-release.aab --fail-on due
 ```
 
-An existing app may already have findings you can't fix at once. Save them as a baseline,
-and later runs hide them and fail only on new problems:
+An existing app may already have findings you can't fix at once. Save them as a baseline, and
+later runs hide them and fail only on new ones:
 
 ```bash
 storeready check app-release.aab --write-baseline storeready-baseline.json
 storeready check app-release.aab --baseline storeready-baseline.json
 ```
 
+A baseline belongs to one app; storeready refuses it for another.
+
 ## Next steps
 
 - [Continuous integration](ci.md): run storeready on every build and show findings in GitHub.
 - [Command line](usage.md): every option and exit code.
-- [Checks](checks/index.md): what each check catches.
+- [Checks](checks/index.md): what each check looks for.

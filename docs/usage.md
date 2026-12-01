@@ -8,6 +8,8 @@ storeready rules [--as-of YYYY-MM-DD]
 storeready --version
 ```
 
+`storeready COMMAND --help` lists a command's options.
+
 ## `storeready check`
 
 Checks a built app and prints a report.
@@ -16,7 +18,7 @@ Checks a built app and prints a report.
 
 | Platform | What to pass |
 |---|---|
-| Android | One `.aab`; or one universal `.apk`; or a base `.apk` with its split `.apk` files, in any order |
+| Android | One `.aab`, one universal `.apk`, or a base `.apk` plus its split `.apk` files (any order) |
 | iOS | One `.ipa`, or one `.app` folder (from an archive or a simulator build) |
 
 Android and iOS files can't be mixed in one run.
@@ -31,17 +33,22 @@ Android and iOS files can't be mixed in one run.
 | `--as-of YYYY-MM-DD` | today | Judge deadlines as of this day. |
 | `--only CHECK[,CHECK]` | all | Run only these checks. Repeatable. |
 | `--skip CHECK[,CHECK]` | none | Skip these checks. Repeatable. |
-| `--write-baseline FILE` | | Save this run's finding ids as a baseline. |
-| `--baseline FILE` | | Hide the findings saved in this baseline. |
+| `--write-baseline FILE` | | Save this run's findings, with their levels, as a baseline. |
+| `--baseline FILE` | | Hide the findings saved in this baseline, unless they got worse. |
 | `--show-suppressed` | | List the findings the baseline hides. |
 | `-v`, `--verbose` | | Show the evidence, rule source and id of each finding. |
 
 ### Baselines
 
-A baseline is a JSON file of finding ids for one app. A finding's id is made from its check
-and its subject (an activity, a library, a bundle and API category), so it stays the same
-from build to build until what it is about changes. A baseline written for one app is
-refused for another.
+A baseline is a JSON file that records, for one app, the id of each finding and the level it
+had. A finding id is made from its check and its subject (an activity, a library, or a bundle
+plus an API category), so it stays the same from build to build until what it is about
+changes.
+
+With `--baseline`, a recorded finding is hidden while its level stays the same or drops. If it
+gets worse, for example from `due` to `blocker` once a deadline passes, it is reported again.
+The baseline also records the platform and app id, and storeready refuses a baseline written
+for another app.
 
 ## `storeready checks`
 
@@ -55,7 +62,7 @@ its official source.
 ## `storeready rules`
 
 Lists each section of the rule data with its source and the date it was last checked.
-Sections older than 90 days are marked `STALE`.
+Sections not checked for more than 90 days are marked `STALE`.
 
 ## Exit codes
 
@@ -63,12 +70,11 @@ Sections older than 90 days are marked `STALE`.
 |---|---|
 | `0` | No finding at or above `--fail-on`. |
 | `1` | At least one finding at or above `--fail-on`. |
-| `2` | Usage error: a file that can't be read, a wrong mix of files, an unknown option or check. |
+| `2` | Usage error. For example, a file that is missing or corrupt, a wrong mix of files, an unknown option or check, `--only` and `--skip` that leave no check to run, a baseline for another app, or a baseline that can't be read or written. |
 | `3` | A check failed. The report is incomplete and lists the failure. |
-| `4` | Internal error in storeready. Please [report it](https://github.com/msr2604/mobile-storeready/issues). |
+| `4` | Internal error in storeready. Please [report it](https://github.com/msr2604/storeready/issues). |
 
-Codes `2`, `3` and `4` never mean "passed": a CI job that treats non-zero as failure is
-always safe.
+Codes `2`, `3` and `4` are failures, so a CI step that fails on any non-zero exit is correct.
 
 ## Files and network
 

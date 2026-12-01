@@ -15,7 +15,8 @@ can, the smallest file that shows the problem. Examples of what counts:
 - a crafted `.apk`, `.aab`, `.ipa` or `.app` that crashes storeready, hangs it, or makes it
   use far more memory than the file's size
 - reading or writing a file outside the paths given on the command line
-- a report (text, JSON or SARIF) that can carry content able to run in a viewer
+- a report (text, JSON or SARIF) containing content that executes in a viewer, for example
+  script injected into a SARIF viewer through an app's name
 
 You will get a reply within a week. Fixes are released as soon as they are ready, and
 reporters are credited unless they prefer not to be.

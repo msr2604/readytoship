@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import zipfile
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
@@ -8,6 +9,7 @@ import pytest
 
 from helpers import PAGE, Lib, aab, apk, bundle_config, elf, fixture, manifest
 from storeready.android.checks import EdgeToEdge, LargeScreen, PageSize, TargetApi
+from storeready.android.checks.large_screen import OPT_OUT
 from storeready.android.formats import arsc, axml, bundle, protobuf
 from storeready.android.formats import elf as elf_mod
 from storeready.android.load import load
@@ -92,6 +94,22 @@ def test_elf_load_alignment(is_64: bool) -> None:
 
 
 # --- Loading --------------------------------------------------------------------------
+
+
+def test_library_in_base_and_split_is_one_finding(tmp_path: Path, ctx: Ctx) -> None:
+    old = (Lib("lib/arm64-v8a/libold.so", elf([4096])),)
+    base = apk(tmp_path / "base.apk", manifest("optout"), old)
+    split = apk(tmp_path / "split.apk", manifest("split"), old)
+    assert _levels(PageSize().run(load([base, split]), ctx(BEFORE_16KB))) == [Level.DUE]
+
+
+def test_program_headers_past_the_first_64_kb_are_read(tmp_path: Path, ctx: Ctx) -> None:
+    lib = bytearray(elf([4096]))
+    far = 70_000
+    phdrs = bytes(lib[64:])
+    lib[0x20:0x28] = far.to_bytes(8, "little")  # e_phoff
+    lib = lib[:64] + bytes(far - 64) + phdrs
+    assert _pages(tmp_path, ctx, Lib("lib/arm64-v8a/far.so", bytes(lib))) == [Level.DUE]
 
 
 def test_native_code_in_a_split_is_checked(tmp_path: Path, ctx: Ctx) -> None:
@@ -235,15 +253,28 @@ def test_one_finding_per_limited_activity(tmp_path: Path, ctx: Ctx) -> None:
     findings = LargeScreen().run(_apk(tmp_path, "limits"), ctx())
     assert len(findings) == 4 and set(_levels(findings)) == {Level.BREAKS}
     launcher = next(f for f in findings if "launcher" in f.tags)
-    assert launcher.subject == "com.example.limits.Main" and "target API 36" in launcher.detail
+    assert launcher.subject == "com.example.limits.Main"
 
 
 def test_opt_out_kept_until_37(tmp_path: Path, ctx: Ctx) -> None:
-    detail = {
-        f.subject.rsplit(".", 1)[1]: f.detail
-        for f in LargeScreen().run(_apk(tmp_path, "optout"), ctx())
+    findings = {
+        f.subject.rsplit(".", 1)[1]: f for f in LargeScreen().run(_apk(tmp_path, "optout"), ctx())
     }
-    assert "stops working at API 37" in detail["Kept"] and "Ignored now" in detail["Lost"]
+    opted = {k for k, f in findings.items() if any(e.detail == OPT_OUT for e in f.evidence)}
+    assert opted == {"Kept"}
+
+
+def test_launcher_declared_on_an_activity_alias(tmp_path: Path, ctx: Ctx) -> None:
+    (f,) = LargeScreen().run(_apk(tmp_path, "alias"), ctx())
+    assert f.subject == "com.example.alias.Main" and "launcher" in f.tags
+
+
+def test_feature_module_activities_are_checked(tmp_path: Path, ctx: Ctx) -> None:
+    path = aab(tmp_path / "a.aab", fixture("themed-manifest.pb"))
+    with zipfile.ZipFile(path, "a") as zf:
+        zf.writestr("camera/manifest/AndroidManifest.xml", fixture("limits.pb"))
+    subjects = {f.subject for f in LargeScreen().run(load([path]), ctx()) if f.level > 0}
+    assert "com.example.limits.Fixed" in subjects
 
 
 def test_games_are_exempt(tmp_path: Path, ctx: Ctx) -> None:

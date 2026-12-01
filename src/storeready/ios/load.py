@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import plistlib
 import zipfile
+import zlib
 from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
@@ -13,7 +14,8 @@ from storeready.ios.formats import macho
 from storeready.ios.model import Binary, CodeBundle, IosApp, PrivacyManifest, ResourceBundle
 
 MANIFEST = "PrivacyInfo.xcprivacy"
-MAX_FILE = 1 << 30  # 1 GiB: larger files in an app are refused (zip bombs, corrupt sizes)
+MAX_FILE = 1 << 30  # 1 GiB: a larger single file is refused (zip bombs, corrupt sizes)
+MAX_CODE = 3 << 29  # 1.5 GiB: the most binary code read from one app, all bundles together
 _BUNDLE_SUFFIXES = (".framework", ".appex", ".app")  # each has its own code and manifest
 
 
@@ -31,7 +33,14 @@ class _Folder:
         self.root = root
 
     def names(self) -> list[str]:
-        return [p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file()]
+        """Files inside the folder. A symbolic link is followed only when its target is
+        inside the folder too, so a crafted .app can't make storeready read other files."""
+        root = self.root.resolve()
+        names = []
+        for p in self.root.rglob("*"):
+            if p.is_file() and p.resolve().is_relative_to(root):
+                names.append(p.relative_to(self.root).as_posix())
+        return names
 
     def size(self, name: str) -> int:
         return (self.root / name).stat().st_size
@@ -70,6 +79,13 @@ def load(paths: Sequence[Path]) -> IosApp:
     if len(paths) != 1:
         raise LoadError("check one iOS app at a time")
     path = paths[0]
+    try:
+        return _load(path)
+    except (zipfile.BadZipFile, zlib.error, EOFError) as e:
+        raise LoadError(f"corrupt archive: {e}") from e
+
+
+def _load(path: Path) -> IosApp:
     if path.is_dir() and path.suffix.lower() == ".app":
         return _build(path, _Folder(path))
     if path.suffix.lower() == ".ipa":
@@ -97,6 +113,7 @@ def _app_root(path: Path, listing: list[str]) -> str:
 
 def _build(path: Path, source: _Source) -> IosApp:
     names = source.names()
+    code_read = 0
     if "Info.plist" not in names:
         raise LoadError(f"{path} has no Info.plist")
     try:
@@ -112,6 +129,11 @@ def _build(path: Path, source: _Source) -> IosApp:
                 continue  # only top-level files and dylibs are this bundle's code
             if not macho.is_macho(source.head(n, 4)):
                 continue  # read whole files only when they are code
+            nonlocal code_read
+            code_read += source.size(n)
+            if code_read > MAX_CODE:
+                raise LoadError(f"the app has more than {MAX_CODE >> 20} MiB of code; refusing "
+                                "to read it all")  # fmt: skip
             data = _read(source, n)
             try:
                 symbols = frozenset(macho.imported_symbols(data))
@@ -124,21 +146,34 @@ def _build(path: Path, source: _Source) -> IosApp:
             if PurePosixPath(n).name == MANIFEST
             and (n == prefix + MANIFEST or _in_resource_bundle(n, prefix))
         )
-        return CodeBundle(prefix.rstrip("/"), name, kind, tuple(binaries), manifests)
+        own_info = None
+        if kind in ("extension", "nested-app") and prefix + "Info.plist" in names:
+            try:
+                own_info = freeze(_plist(_read(source, prefix + "Info.plist")))
+            except ValueError:
+                own_info = None
+        return CodeBundle(prefix.rstrip("/"), name, kind, tuple(binaries), manifests, own_info)
 
     bundles = [bundle("", str(info.get("CFBundleName", path.stem)), "app")]
     for prefix in sorted({_owner(n) for n in names} - {""}):
         bundles.append(bundle(prefix, PurePosixPath(prefix).stem, _kind(prefix)))
-    resources = sorted(
-        {n.split("/")[0] for n in names if n.split("/")[0].endswith(".bundle") and "/" in n}
-    )
+    resources = sorted({_bundle_folder(n) for n in names} - {""})
     resource_bundles = tuple(ResourceBundle(r, f"{r}/{MANIFEST}" in names) for r in resources)
     return IosApp((path,), freeze(info), tuple(bundles), resource_bundles)
 
 
+def _bundle_folder(name: str) -> str:
+    """The outermost *.bundle folder holding a file, anywhere in the app ('' if none)."""
+    parts = name.split("/")
+    for i, part in enumerate(parts[:-1]):
+        if part.endswith(".bundle"):
+            return "/".join(parts[: i + 1])
+    return ""
+
+
 def _read(source: _Source, name: str) -> bytes:
     if source.size(name) > MAX_FILE:
-        raise LoadError(f"{name} is larger than {MAX_FILE >> 20} MB; refusing to read it")
+        raise LoadError(f"{name} is larger than {MAX_FILE >> 20} MiB; refusing to read it")
     return source.read(name)
 
 

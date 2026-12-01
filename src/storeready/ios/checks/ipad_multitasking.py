@@ -13,11 +13,14 @@ FIX = (
 
 
 DOC = CheckDoc(
-    what="Checks whether an app that runs on iPad sets `UIRequiresFullScreen` (including the "
-    "`~ipad` variant), and which SDK it was built with.",
-    why="`UIRequiresFullScreen` is deprecated in iOS 26. In apps built with the iOS 27 SDK it no "
-    "longer keeps the app full screen: windows can be resized to any size.",
-    fix="Support any window size and all orientations on iPad, test resizing, then remove the key.",
+    reads=("Info.plist",),
+    what="Checks whether an app that runs on iPad sets `UIRequiresFullScreen`, including the "
+    "`~ipad` variant, and which SDK it was built with.",
+    why="`UIRequiresFullScreen` is deprecated in iOS {ios.full_screen.deprecated_in}. In apps "
+    "built with the iOS {ios.full_screen.ignored_from_sdk} SDK it no longer keeps the app full "
+    "screen, and windows can be resized to any size.",
+    fix="Support any window size and every orientation on iPad, test resizing, then remove the "
+    "key.",
     example="""[BREAKS] ipad-multitasking: Works when iPad windows are resized
   - (breaks) UIRequiresFullScreen keeps the app full screen on iPad only until you build with the iOS 27 SDK.""",
 )
@@ -48,13 +51,13 @@ class IpadMultitasking:
         _, sdk = app.sdk
         if sdk is not None and sdk >= ignored_from:
             title = (
-                "UIRequiresFullScreen no longer keeps this build full screen on iPad: it "
-                f"is built with the iOS {sdk} SDK."
+                "UIRequiresFullScreen no longer opts this build out of resizing: it is built "
+                f"with the iOS {sdk} SDK."
             )
         else:
             title = (
-                f"UIRequiresFullScreen keeps the app full screen on iPad only until you "
-                f"build with the iOS {ignored_from} SDK."
+                f"UIRequiresFullScreen stops opting the app out of resizing once it is built "
+                f"with the iOS {ignored_from} SDK."
             )
         return [
             Finding(
@@ -62,8 +65,9 @@ class IpadMultitasking:
                 Level.BREAKS,
                 "app",
                 title,
-                detail=f"Deprecated since iOS {rule['deprecated_in']}; windows can then be "
-                "any size.",
+                detail=f"Deprecated in iPadOS {rule['deprecated_in']}, where windowed modes "
+                "already scale such apps instead of showing them full screen. With the iOS "
+                f"{ignored_from} SDK, the system resizes the app on iPhone and iPad.",
                 evidence=(Evidence("plist", "UIRequiresFullScreen=true", "Info.plist"),),
                 fix=FIX,
                 source=rule.source,

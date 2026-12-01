@@ -7,16 +7,17 @@ Native code supports 16 KB memory pages.
 | | |
 |---|---|
 | Platform | Android |
+| Reads | Native libraries, BundleConfig.pb |
 | Since | 0.1.0 |
 | Rule data | `[android.page_size]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does
 
-Reads the ELF program headers of every 64-bit native library (`arm64-v8a`, `x86_64`) and checks that each LOAD segment is aligned to 16 KB. For libraries stored uncompressed in an APK, it also checks that their data starts on a 16 KB boundary in the zip. For an App Bundle, it checks the alignment `BundleConfig.pb` asks bundletool to use.
+Reads the ELF program headers of every 64-bit native library (`arm64-v8a`, `x86_64`) and checks that each LOAD segment is aligned to 16 KB. In an APK, a library stored uncompressed must also start on a 16 KB boundary inside the zip. In an App Bundle, `BundleConfig.pb` must ask bundletool for 16 KB alignment.
 
 ## Why it matters
 
-Devices with 16 KB memory pages can't load libraries aligned to 4 KB. Google Play requires 16 KB support for apps that target API 35 or higher, and stops accepting updates without it on the date in the rule data.
+On devices with 16 KB memory pages, libraries aligned to 4 KB may fail to load (Android's compatibility mode covers only some apps). Google Play requires 16 KB support from apps that target API 35 or higher, and refuses updates without it from 2027-02-01.
 
 ## Example
 
@@ -29,15 +30,15 @@ Devices with 16 KB memory pages can't load libraries aligned to 4 KB. Google Pla
 
 ## How to fix
 
-Build native code with NDK r28 or newer (or link with `-Wl,-z,max-page-size=16384`), update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When storeready recognises the library, it names the SDK version that fixes it.
+Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=16384`. Update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When storeready recognises the library, the finding names the SDK version that fixes it.
 
 ## Limitations
 
 - The RELRO alignment rule on Google's page is not checked yet.
-- Files named `lib*.so` that aren't ELF libraries (scripts, archives) are ignored: Android never loads them.
+- Files named `lib*.so` that aren't ELF libraries, such as scripts and archives, are ignored because Android never loads them.
 
 ## References
 
 - <https://developer.android.com/guide/practices/page-sizes> (checked 2026-11-30)
 
-In the terminal: `storeready explain 16kb-pages`.
+Also: `storeready explain 16kb-pages`.

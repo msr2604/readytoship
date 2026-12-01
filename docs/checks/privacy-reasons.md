@@ -7,12 +7,13 @@ Privacy manifests are valid and use approved reasons.
 | | |
 |---|---|
 | Platform | iOS |
+| Reads | Privacy manifests |
 | Since | 0.2.0 |
 | Rule data | `[ios.privacy]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does
 
-Validates every privacy manifest in the app: that it is a readable property list, that keys have the right types, that categories exist, and that every reason code is one Apple approves for its category.
+Validates every privacy manifest in the app: that it is a readable property list, that its keys have the right types, that its categories exist, and that every reason code is one Apple approves for its category.
 
 ## Why it matters
 
@@ -31,7 +32,7 @@ Correct the file using Apple's reason codes, then check it with `plutil -lint`.
 
 ## Limitations
 
-- Rules Apple documents but App Store apps evidently break (an empty `NSPrivacyAccessedAPITypes` array, the tracking-domain combinations) are notes.
+- Some rules in Apple's TN3181 are broken by accepted App Store apps, such as an empty `NSPrivacyAccessedAPITypes` array and some tracking-domain combinations. Those are reported as notes.
 
 ## References
 
@@ -39,4 +40,4 @@ Correct the file using Apple's reason codes, then check it with `plutil -lint`.
 - <https://developer.apple.com/support/third-party-SDK-requirements/> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/technotes/tn3181-debugging-invalid-privacy-manifest> (checked 2026-11-30)
 
-In the terminal: `storeready explain privacy-reasons`.
+Also: `storeready explain privacy-reasons`.

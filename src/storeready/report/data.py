@@ -10,8 +10,7 @@ from storeready import __version__
 from storeready.core import Finding, Report
 
 SCHEMA = (
-    "https://raw.githubusercontent.com/msr2604/mobile-storeready/main/docs/schemas/"
-    "report-v1.schema.json"
+    "https://raw.githubusercontent.com/msr2604/storeready/main/docs/schemas/report-v1.schema.json"
 )
 
 

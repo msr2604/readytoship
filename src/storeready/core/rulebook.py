@@ -7,6 +7,7 @@ source, so the tool can say when its own knowledge may be out of date.
 
 from __future__ import annotations
 
+import re
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -89,3 +90,20 @@ class RuleBook:
 
         walk("", self._data)
         return found
+
+    def value(self, path: str) -> Any:
+        """A single value by dotted path, e.g. "android.page_size.deadline"."""
+        node: Any = self._data
+        for part in path.split("."):
+            if not isinstance(node, Mapping) or part not in node:
+                raise RuleError(f"rules.toml has no {path}")
+            node = node[part]
+        return node
+
+    def fill(self, text: str) -> str:
+        """Replaces {dotted.path} placeholders in documentation with rule values, so docs
+        state the dates and levels in the rule data instead of repeating them by hand."""
+        return _PLACEHOLDER.sub(lambda m: str(self.value(m.group(1))), text)
+
+
+_PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)\}")

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="413" viewBox="0 0 864 413" role="img" aria-label="storeready check element.apk">
+<rect width="100%" height="100%" rx="8" fill="#0d1117"/>
+<circle cx="20" cy="18" r="6" fill="#ff5f57"/><circle cx="40" cy="18" r="6" fill="#febc2e"/><circle cx="60" cy="18" r="6" fill="#28c840"/>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#c9d1d9" style="white-space:pre" xml:space="preserve">
+<text x="16.0" y="52" fill="#8b949e">$ <tspan fill="#c9d1d9">storeready check element.apk</tspan></text>
+<text x="16.0" y="71" fill="#c9d1d9">im.vector.app 1.6.62 (element.apk)  — rules as of 2026-11-30</text>
+<text x="16.0" y="90" fill="#c9d1d9">Frameworks found: React Native</text>
+<text x="16.0" y="109" fill="#c9d1d9">Result: blocker 1, breaks 1.</text>
+<text x="16.0" y="128" fill="#c9d1d9"></text>
+<text x="16.0" y="147"><tspan fill="#ff7b72" font-weight="bold">[BLOCKER]</tspan><tspan font-weight="bold"> target-api: Targets the API level Google Play requires</tspan></text>
+<text x="32.8" y="166" fill="#c9d1d9">- (blocker) Targets API 35; Google Play needs API 36.</text>
+<text x="66.4" y="185" fill="#8b949e">Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).</text>
+<text x="66.4" y="204" fill="#7ee787">Fix: Set targetSdk = 36 and test the behaviour changes of each level.</text>
+<text x="16.0" y="223" fill="#c9d1d9"></text>
+<text x="16.0" y="242"><tspan fill="#e3b341" font-weight="bold">[BREAKS]</tspan><tspan font-weight="bold"> large-screens: Screens work when large screens ignore orientation and size limits</tspan></text>
+<text x="32.8" y="261" fill="#c9d1d9">- (breaks) UCropActivity sets screenOrientation=&quot;portrait&quot;.</text>
+<text x="66.4" y="280" fill="#8b949e">Tablets and foldables ignore this once the app targets API 36. Google Play also requires apps</text>
+<text x="66.4" y="299" fill="#8b949e">to fill foldable displays without letterboxing from April 2027.</text>
+<text x="66.4" y="318" fill="#7ee787">Fix: Make this screen work in landscape and in resized windows and keep its state across</text>
+<text x="66.4" y="337" fill="#7ee787">configuration changes, then remove the limit. Test on a tablet or foldable emulator.</text>
+<text x="16.0" y="356" fill="#c9d1d9"></text>
+<text x="16.0" y="375"><tspan fill="#56d364" font-weight="bold">[OK]</tspan><tspan font-weight="bold"> 16kb-pages: All 21 64-bit native libraries support 16 KB pages.</tspan></text>
+<text x="16.0" y="394"><tspan fill="#56d364" font-weight="bold">[OK]</tspan><tspan font-weight="bold"> edge-to-edge: No theme opts out of edge-to-edge.</tspan></text>
+</g>
+</svg>

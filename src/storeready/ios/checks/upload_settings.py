@@ -8,6 +8,14 @@ from typing import Any
 from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 from storeready.ios.model import IosApp
 
+# Any of these provides a launch screen (TN3208).
+LAUNCH_SCREEN_KEYS = (
+    "UILaunchStoryboardName",
+    "UILaunchStoryboards",
+    "UILaunchScreen",
+    "UILaunchScreens",
+)
+
 _ATS_OVERRIDES = (
     "NSAllowsArbitraryLoadsForMedia",
     "NSAllowsArbitraryLoadsInWebContent",
@@ -16,15 +24,19 @@ _ATS_OVERRIDES = (
 
 
 DOC = CheckDoc(
+    reads=("Info.plist",),
     what="Checks three Info.plist settings that affect submission: a launch screen, the export "
     "compliance key `ITSAppUsesNonExemptEncryption`, and a blanket App Transport Security "
     "exception (`NSAllowsArbitraryLoads`).",
-    why="A launch screen is required for submission when building with the iOS 27 SDK. Without "
-    "the export compliance key, App Store Connect asks its questions on every upload. A blanket "
-    "ATS exception needs a justification in App Review.",
-    fix="Add a launch storyboard or `UILaunchScreen`; set `ITSAppUsesNonExemptEncryption`; "
-    "replace the blanket exception with per-domain exceptions.",
-    example="""[NOTE] upload-settings: Info.plist is set up for a smooth submission
+    why="Apps built with the iOS {ios.upload.launch_screen_required_from_sdk} SDK need a launch "
+    "screen to be submitted; Apple states this in TN3192, its note on retiring "
+    "`UIRequiresFullScreen`. Without the export compliance key, App Store Connect asks its "
+    "export questions on every upload. A blanket ATS exception has to be justified in App "
+    "Review.",
+    fix="Add a launch storyboard or a `UILaunchScreen` dictionary, set "
+    "`ITSAppUsesNonExemptEncryption`, and replace a blanket ATS exception with exceptions for "
+    "the domains that need it.",
+    example="""[NOTE] upload-settings: Info.plist has the keys App Store Connect asks about
   - (note) App Transport Security allows arbitrary loads.
       App Review asks for a justification when NSAllowsArbitraryLoads is YES.""",
     since="0.2.0",
@@ -35,7 +47,7 @@ class UploadSettings:
     info = CheckInfo(
         id="upload-settings",
         platform=Platform.IOS,
-        title="Info.plist is set up for a smooth submission",
+        title="Info.plist has the keys App Store Connect asks about",
         rules=("ios.upload",),
         doc=DOC,
     )
@@ -46,7 +58,7 @@ class UploadSettings:
         findings = []
 
         required_from: int = rule["launch_screen_required_from_sdk"]
-        if not app.has_setting("UILaunchStoryboardName") and not app.has_setting("UILaunchScreen"):
+        if not any(app.has_setting(key) for key in LAUNCH_SCREEN_KEYS):
             _, sdk = app.sdk
             built_late = sdk is not None and sdk >= required_from
             findings.append(

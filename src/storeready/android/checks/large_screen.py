@@ -3,32 +3,37 @@ limits for apps that target API 36+, with an opt-out that ends at API 37 (games 
 
 from __future__ import annotations
 
-from storeready.android.model import AndroidApp
+from storeready.android.model import REFERENCE, Activity, AndroidApp
 from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 
+OPT_OUT = "PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
 FIX = (
-    "Test this screen on a tablet or foldable emulator, in landscape and in resized "
-    "windows. Keep state across resizes; don't assume portrait."
+    "Make this screen work in landscape and in resized windows and keep its state across "
+    "configuration changes, then remove the limit. Test on a tablet or foldable emulator."
 )
 
 
 DOC = CheckDoc(
-    what="Lists every activity that locks its orientation (`screenOrientation`), refuses to "
-    'resize (`resizeableActivity="false"`) or limits its aspect ratio, and says whether the '
-    "limit still holds for the app's target API.",
-    why="On screens at least 600dp wide (tablets, unfolded foldables, desktop windows), Android "
-    "16 ignores these limits for apps that target API 36. An opt-out property keeps them until "
-    "the app targets API 37. Screens built for one orientation can then be stretched, "
-    "cut off or lose state. Games are exempt.",
-    fix="Make each listed screen work in landscape and in resized windows, keep its state "
-    "across configuration changes, then remove the limit. Test on a tablet or foldable emulator.",
+    reads=("Manifest",),
+    what="Lists the activities that lock their orientation (`screenOrientation`), refuse to "
+    'resize (`resizeableActivity="false"`) or limit their aspect ratio, and says whether '
+    "each limit still applies at the app's target API.",
+    why="On displays at least 600dp wide (tablets, unfolded foldables, desktop windows), Android "
+    "ignores these limits for apps that target API {android.large_screen.applies_from_target}. "
+    "The `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` property keeps them until the app "
+    "targets API {android.large_screen.opt_out_removed_at_target}. A screen built for one "
+    "orientation can then be stretched, cut off or lose its state. Games are exempt.",
+    fix="Make each listed screen work in landscape and in resized windows and keep its state "
+    "across configuration changes, then remove the limit. Test on a tablet or foldable "
+    "emulator.",
     example="""[BREAKS] large-screens: Screens work when large screens ignore orientation and size limits
   - (breaks) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
-      Kept only by the opt-out, which stops working at API 37.""",
+      The PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out keeps this limit until the app targets API 37.""",
     limitations=(
-        "Only limits declared in the manifest are seen; calls to `setRequestedOrientation()` "
-        "in code are not.",
-        "storeready reports the limits; whether a layout copes without them is a runtime question.",
+        "Only limits declared in the manifest are seen. Calls to `setRequestedOrientation()` in "
+        "code are not.",
+        "The check reports limits. Whether a layout copes without them can only be seen on a "
+        "device.",
     ),
 )
 
@@ -46,6 +51,8 @@ class LargeScreen:
         rule = ctx.rule("android.large_screen")
         applies: int = rule["applies_from_target"]
         no_opt_out: int = rule["opt_out_removed_at_target"]
+        play = (f"Google Play also requires apps to fill foldable displays without letterboxing "
+                f"from {rule['play_adaptive_from']}.")  # fmt: skip
         m = app.manifest
         target = m.target_sdk or 0
 
@@ -55,14 +62,18 @@ class LargeScreen:
                     self.info.id,
                     Level.NOTE,
                     subject="app",
-                    title="Marked as a game, so large-screen limits stay.",
-                    detail='android:appCategory="game" is exempt.',
-                    source=rule.source,
+                    title="Marked as a game, so Android keeps its large-screen limits.",
+                    detail='Games (android:appCategory="game") are exempt from the Android change, '
+                    "but Google Play requires games to meet its foldable quality standard from "
+                    f"{rule['play_games_from']}.",
+                    source=rule["play_source"],
                 )
             ]
+        findings = [self._by_reference(a, rule.source) for a in m.activities
+                    if a.orientation == REFERENCE]  # fmt: skip
         limited = [a for a in m.activities if a.restrictions]
         if not limited:
-            return [
+            return findings or [
                 Finding(
                     self.info.id,
                     Level.OK,
@@ -72,22 +83,22 @@ class LargeScreen:
                 )
             ]
 
-        findings = []
         for activity in limited:
             opted = activity.opts_out_of_resize or m.app_opts_out_of_resize
             if target < applies:
-                when = (
-                    f"Ignored on tablets and foldables once you target API {applies}, "
-                    "which Google Play now requires."
-                )
+                when = f"Tablets and foldables ignore this once the app targets API {applies}."
             elif target < no_opt_out and opted:
-                when = f"Kept only by the opt-out, which stops working at API {no_opt_out}."
+                when = (
+                    "The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which "
+                    f"stops working when it targets API {no_opt_out}. Google's pages disagree on "
+                    "whether it keeps orientation locks before then."
+                )
             elif target < no_opt_out:
-                when = "Ignored now on screens of sw600dp or more."
+                when = "Screens of sw600dp or more ignore this limit."
             else:
                 when = (
-                    f"Ignored on screens of sw600dp or more; at API {no_opt_out}+ there "
-                    "is no opt-out."
+                    f"Screens of sw600dp or more ignore this limit, and from API {no_opt_out} "
+                    "there is no opt-out."
                 )
             findings.append(
                 Finding(
@@ -96,9 +107,10 @@ class LargeScreen:
                     subject=activity.name,
                     title=f"{_short(activity.name)}{' (launcher)' if activity.is_launcher else ''} "
                     f"sets {', '.join(activity.restrictions)}.",
-                    detail=when,
-                    evidence=tuple(
-                        Evidence("manifest", r, activity.name) for r in activity.restrictions
+                    detail=f"{when} {play}",
+                    evidence=(
+                        *(Evidence("manifest", r, activity.name) for r in activity.restrictions),
+                        *((Evidence("manifest", OPT_OUT, activity.name),) if opted else ()),
                     ),
                     fix=FIX,
                     source=rule.source,
@@ -106,6 +118,19 @@ class LargeScreen:
                 )
             )
         return findings
+
+    def _by_reference(self, activity: Activity, source: str) -> Finding:
+        return Finding(
+            self.info.id,
+            Level.NOTE,
+            subject=f"{activity.name}:orientation-reference",
+            title=f"{_short(activity.name)} sets screenOrientation through a resource reference.",
+            detail="The value depends on the device configuration and isn't read from the "
+            "manifest. If it locks the orientation, large screens ignore it.",
+            evidence=(Evidence("manifest", "screenOrientation=@...", activity.name),),
+            fix="Check the value the reference resolves to on large screens.",
+            source=source,
+        )
 
 
 def _short(name: str) -> str:

@@ -7,16 +7,17 @@ Targets the API level Google Play requires.
 | | |
 |---|---|
 | Platform | Android |
+| Reads | Manifest |
 | Since | 0.1.0 |
 | Rule data | `[android.target_api]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does
 
-Reads `targetSdkVersion` from the manifest and compares it with the level Google Play requires for the app's form factor: phones and tablets, Wear OS, Android TV or Android Automotive OS (recognised from `<uses-feature>`).
+Compares `targetSdkVersion` with the level Google Play requires for the app's form factor. The form factor comes from `<uses-feature>`: phone and tablet (the default), Wear OS, Android TV or Android Automotive OS.
 
 ## Why it matters
 
-Google Play refuses new apps and app updates that target an API level below its current requirement. The requirement rises every August; developers can ask for a short extension.
+Google Play refuses new apps and app updates below the required level. The level rises each year: API 36 for phones and tablets from 2026-08-31, with extensions available until 2026-11-01.
 
 ## Example
 
@@ -29,14 +30,14 @@ Google Play refuses new apps and app updates that target an API level below its 
 
 ## How to fix
 
-Raise `targetSdk` to the required level, then test the behaviour changes of every level you skipped.
+Raise `targetSdk` to the required level and test the behaviour changes of each level you skip.
 
 ## Limitations
 
-- Android XR apps are checked against the phone and tablet level: Google's pages don't say how Play recognises them.
+- Android XR apps are held to the phone and tablet level, because Google's pages don't say how Play recognises them.
 
 ## References
 
 - <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-11-30)
 
-In the terminal: `storeready explain target-api`.
+Also: `storeready explain target-api`.

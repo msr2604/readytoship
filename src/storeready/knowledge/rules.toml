@@ -11,7 +11,7 @@ level = 36
 deadline = 2026-08-31
 extension_until = 2026-11-01   # developers could ask for this
 next_level = 37
-next_deadline = 2027-08-31     # announced as "anticipated" in the Jan 2025 blog post
+next_deadline = 2027-08-31     # "August 2027" (Play adaptive quality post, 2026-11-18); the day is assumed
 
 [android.target_api.wear]
 level = 35
@@ -36,8 +36,8 @@ checked = 2026-11-30
 
 [android.edge_to_edge]
 # Apps targeting API 35+ are drawn edge to edge. The theme attribute
-# android:windowOptOutEdgeToEdgeEnforcement opts out, but it is ignored for apps that target
-# API 36+ ("the enforcement is applied regardless").
+# android:windowOptOutEdgeToEdgeEnforcement opts out; for apps that target API 36 it is
+# "deprecated and disabled" on Android 16 devices (it still works on Android 15 devices).
 enforced_from_target = 35
 opt_out_removed_at_target = 36
 source = "https://developer.android.com/reference/android/R.attr#windowOptOutEdgeToEdgeEnforcement"
@@ -49,6 +49,11 @@ checked = 2026-11-30
 applies_from_target = 36
 opt_out_removed_at_target = 37
 source = "https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability"
+# Google Play: apps must meet adaptive-quality Tier 3 on foldables (no letterboxing or
+# compatibility modes) to publish or update; games from later. Month precision only.
+play_adaptive_from = "April 2027"
+play_games_from = "August 2027"
+play_source = "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards"
 checked = 2026-11-30
 
 [ios.sdk]
@@ -77,8 +82,8 @@ checked = 2026-11-30
 
 [ios.upload]
 # Info.plist settings that slow down or complicate submission.
-launch_screen_required_from_sdk = 27   # "Starting in iOS 27 ... a launch screen is required"
-source = "https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key"
+launch_screen_required_from_sdk = 27   # TN3208; the upload error is ITMS-90870
+source = "https://developer.apple.com/documentation/technotes/tn3208-preparing-your-apps-launch-screen-to-meet-app-store-requirements"
 encryption_source = "https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption"
 ats_source = "https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowsarbitraryloads"
 checked = 2026-11-30

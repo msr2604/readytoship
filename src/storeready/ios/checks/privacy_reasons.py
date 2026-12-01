@@ -27,20 +27,22 @@ from storeready.core import (
 from storeready.ios.model import IosApp, PrivacyManifest
 
 PREFIX = "NSPrivacyAccessedAPICategory"
-DOCUMENTED_ONLY = "Apple's TN3181 calls this invalid, but App Store apps ship like it."
+DOCUMENTED_ONLY = "Apple's TN3181 lists this as invalid, but accepted App Store apps contain it."
 
 
 DOC = CheckDoc(
-    what="Validates every privacy manifest in the app: that it is a readable property list, "
-    "that keys have the right types, that categories exist, and that every reason code is one "
-    "Apple approves for its category.",
+    reads=("Privacy manifests",),
+    what="Validates every privacy manifest in the app: that it is a readable property list, that "
+    "its keys have the right types, that its categories exist, and that every reason code is "
+    "one Apple approves for its category.",
     why="App Store Connect rejects apps with invalid privacy manifests (ITMS-91056).",
     fix="Correct the file using Apple's reason codes, then check it with `plutil -lint`.",
     example="""[BLOCKER] privacy-reasons: Privacy manifests are valid and use approved reasons
   - (blocker) PrivacyInfo.xcprivacy: UserDefaults reason 'C617.1' isn't approved""",
     limitations=(
-        "Rules Apple documents but App Store apps evidently break (an empty "
-        "`NSPrivacyAccessedAPITypes` array, the tracking-domain combinations) are notes.",
+        "Some rules in Apple's TN3181 are broken by accepted App Store apps, such as an empty "
+        "`NSPrivacyAccessedAPITypes` array and some tracking-domain combinations. Those are "
+        "reported as notes.",
     ),
     since="0.2.0",
 )
@@ -69,7 +71,9 @@ class PrivacyReasons:
         source: str = rule["reasons_source"]
         manifests = [m for b in app.bundles for m in b.manifests]
         findings = [
-            _finding(self.info.id, m, p, source) for m in manifests for p in problems(m, approved)
+            _finding(self.info.id, m, p, source)
+            for m in manifests
+            for p in _unique(problems(m, approved))
         ]
         if findings:
             return findings
@@ -93,6 +97,11 @@ def _finding(check: str, m: PrivacyManifest, p: Problem, source: str) -> Finding
         fix=p.fix,
         source=source,
     )
+
+
+def _unique(found: Iterator[Problem]) -> list[Problem]:
+    """One finding per problem: a manifest can repeat a broken entry."""
+    return list({p.key: p for p in found}.values())
 
 
 def problems(m: PrivacyManifest, approved: Mapping[str, Sequence[str]]) -> Iterator[Problem]:

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "storeready"
 dynamic = ["version"]
 description = "Find what the app stores will refuse in your Android or iOS build, before you upload it."
-readme = "README.md"
+readme = "docs/pypi.md"  # PyPI can't render the README's diagrams or relative links
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Mayuresh Raut" }]
@@ -30,14 +30,14 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/msr2604/mobile-storeready"
-Documentation = "https://github.com/msr2604/mobile-storeready/tree/main/docs"
-Source = "https://github.com/msr2604/mobile-storeready"
-Issues = "https://github.com/msr2604/mobile-storeready/issues"
-Changelog = "https://github.com/msr2604/mobile-storeready/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/msr2604/storeready"
+Documentation = "https://github.com/msr2604/storeready/tree/main/docs"
+Source = "https://github.com/msr2604/storeready"
+Issues = "https://github.com/msr2604/storeready/issues"
+Changelog = "https://github.com/msr2604/storeready/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+dev = ["pytest>=8", "ruff==0.17.6", "mypy==2.4.1"]  # pinned: new lint rules should land in a PR, not break CI
 
 [project.scripts]
 storeready = "storeready.cli:main"

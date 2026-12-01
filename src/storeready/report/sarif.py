@@ -2,8 +2,8 @@
 
 Each check is a rule; each finding a result located at the app file, with the subject as a
 logical location (a built app has no source lines to point at). Findings keep their stable id
-as the partial fingerprint, so code scanning tracks them across runs. Baselined and
-dismissed findings are emitted with a `suppressions` entry rather than dropped, as SARIF asks.
+as the partial fingerprint, so code scanning tracks them across runs. Baselined
+findings are emitted with a `suppressions` entry rather than dropped, as SARIF asks.
 """
 
 from __future__ import annotations
@@ -11,13 +11,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from storeready import __version__
 from storeready.core import Finding, Level, Report
 
 _LEVEL = {
     Level.BLOCKER: "error",
-    Level.DUE: "error",
+    Level.DUE: "warning",
     Level.BREAKS: "warning",
     Level.NOTE: "note",
 }
@@ -25,7 +26,7 @@ _LEVEL = {
 
 def _uri(path: Path) -> str:
     """A relative path as a forward-slash URI reference; an absolute one as a file: URI."""
-    return path.as_uri() if path.is_absolute() else path.as_posix()
+    return path.as_uri() if path.is_absolute() else quote(path.as_posix())
 
 
 def to_dict(report: Report) -> dict[str, Any]:
@@ -59,8 +60,7 @@ def to_dict(report: Report) -> dict[str, Any]:
             "properties": {"storereadyLevel": f.level.label, "owner": f.owner, "source": f.source},
         }
         if suppressed:
-            reason = "baseline" if "baseline" in f.tags else "feedback"
-            out["suppressions"] = [{"kind": "external", "justification": reason}]
+            out["suppressions"] = [{"kind": "external", "justification": "baseline"}]
         return out
 
     results = [result(f, False) for f in report.findings if f.level > Level.OK]
@@ -74,7 +74,7 @@ def to_dict(report: Report) -> dict[str, Any]:
                     "driver": {
                         "name": "storeready",
                         "version": __version__,
-                        "informationUri": "https://github.com/msr2604/mobile-storeready",
+                        "informationUri": "https://github.com/msr2604/storeready",
                         "rules": rules,
                     }
                 },

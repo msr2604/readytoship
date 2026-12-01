@@ -10,6 +10,7 @@ from helpers import Lib, apk, elf, manifest
 from storeready import advice
 from storeready.android import SUPPORT as ANDROID
 from storeready.core import (
+    SUPPRESSED,
     Context,
     Evidence,
     Facts,
@@ -50,9 +51,13 @@ def test_recognises_frameworks() -> None:
 
 def test_attaches_known_fix_and_owner() -> None:
     enrich = advice.advisor(["React Native"])
-    lib = Finding("16kb-pages", Level.DUE, "lib/arm64-v8a/libreactnative.so", "t")
-    fixed = enrich(lib)
+    rn = "lib/arm64-v8a/libreactnative.so"
+    load = (Evidence("elf", "LOAD segment aligned to 4096 bytes, need 16384", rn),)
+    fixed = enrich(Finding("16kb-pages", Level.DUE, rn, "t", evidence=load))
     assert fixed.owner == "sdk:React Native" and "0.77" in fixed.fix
+    # A library stored at an unaligned zip offset is a packaging problem, not the SDK's.
+    zip_only = (Evidence("zip", "data offset 1234 is not 16384-aligned", rn),)
+    assert enrich(Finding("16kb-pages", Level.DUE, rn, "t", evidence=zip_only)).owner == "app"
     other = enrich(Finding("16kb-pages", Level.DUE, "lib/arm64-v8a/libsqlcipher.so", "t"))
     assert other.owner == "app"
     expo = enrich(
@@ -78,8 +83,15 @@ def test_every_known_fix_cites_a_source() -> None:
 
 def test_text_report_groups_by_check(tmp_path: Path, ctx: Ctx) -> None:
     out = text.render(_report(tmp_path, ctx, (advice.advisor([]),)), ["Flutter"], verbose=True)
-    assert out.splitlines()[1] == "Built with: Flutter"
+    assert out.splitlines()[1] == "Frameworks found: Flutter"
     assert "[BLOCKER] target-api" in out and "Fix [ndk]" in out and "id: 16kb-pages:" in out
+
+
+def test_text_report_explains_shared_problems_once(tmp_path: Path, ctx: Ctx) -> None:
+    out = text.render(_report(tmp_path, ctx))
+    # limits.apk has four limited activities with the same explanation and fix
+    assert out.count("Fix: Make this screen work") == 1
+    assert "For all 4 above:" in out
 
 
 def test_json_and_sarif(tmp_path: Path, ctx: Ctx) -> None:
@@ -99,13 +111,25 @@ def test_baseline_round_trip(tmp_path: Path, ctx: Ctx) -> None:
     first = _report(tmp_path, ctx)
     path = tmp_path / "baseline.json"
     assert baseline.write(first, path) == sum(1 for f in first.findings if f.level > 0)
-    app_id, ids = baseline.load(path)
-    assert app_id == "com.example.limits"
-    again = _report(tmp_path, ctx, (baseline.suppressor(ids),))
+    app_id, accepted = baseline.load(path)
+    assert app_id == "android:com.example.limits"
+    again = _report(tmp_path, ctx, (baseline.suppressor(accepted),))
     assert not [f for f in again.findings if f.level > 0]
     assert len(again.suppressed) == len([f for f in first.findings if f.level > 0])
     with pytest.raises(UsageError):
         baseline.load(tmp_path / "missing.json")
+
+
+def test_baseline_shows_a_finding_again_once_it_gets_worse() -> None:
+    due = Finding("16kb-pages", Level.DUE, "lib/arm64-v8a/libold.so", "t")
+    hide = baseline.suppressor({due.id: Level.DUE})
+    assert SUPPRESSED in hide(due).tags
+    assert SUPPRESSED not in hide(due.with_(level=Level.BLOCKER)).tags
+
+
+def test_sarif_levels_and_uris(tmp_path: Path, ctx: Ctx) -> None:
+    assert sarif._LEVEL[Level.DUE] == "warning"  # not refused yet
+    assert sarif._uri(Path("my app/a b.apk")) == "my%20app/a%20b.apk"
 
 
 def test_exit_codes(tmp_path: Path, ctx: Ctx) -> None:

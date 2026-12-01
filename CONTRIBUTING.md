@@ -1,18 +1,17 @@
 # Contributing to storeready
 
-Thank you for helping. Bug reports, rule updates, new checks and documentation fixes are all
+Thank you for helping. Bug reports, rule updates, new checks and documentation fixes are
 welcome.
 
 ## Ways to help
 
-- **Report a wrong finding.** If storeready flags something the store accepted, or misses
-  something it rejected, [open an issue](https://github.com/msr2604/mobile-storeready/issues/new/choose).
-  These reports are the most valuable contribution: they show where the rules and the stores'
-  behaviour differ.
-- **Report a rule change.** Stores change deadlines and requirements every year. Use the
+- If storeready flags something the store accepted, or misses something it rejected,
+  [open an issue](https://github.com/msr2604/storeready/issues/new/choose). These reports are
+  the most useful, because they show where the rules and the stores' behaviour differ.
+- Stores change deadlines and requirements every year. To report a change, use the
   "Rule changed or missing" issue form and link the official page.
-- **Improve a check or add one.** Please open an issue first for a new check, so the rule and
-  its source can be agreed before the code.
+- To add a check, please open an issue first, so the rule and its source can be agreed before
+  the code.
 
 For security problems, follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
@@ -21,8 +20,8 @@ For security problems, follow [SECURITY.md](SECURITY.md) instead of opening an i
 storeready needs Python 3.12 or newer and has no runtime dependencies.
 
 ```bash
-git clone https://github.com/msr2604/mobile-storeready
-cd mobile-storeready
+git clone https://github.com/msr2604/storeready
+cd storeready
 python -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 ```
@@ -54,22 +53,26 @@ are not enough.
 
 ## Adding a check
 
-1. **Write down the rule first:** the official page, the sentence that states the rule, and
-   the date. A check without a primary source is not merged.
-2. **Add the rule data** to `rules.toml`, with `source` and `checked`.
-3. **Add a module** under `src/storeready/<platform>/checks/`. It defines a class with an
-   `info = CheckInfo(...)` and a `run(app, ctx) -> list[Finding]` method, and a `CheckDoc`
-   that documents it (what it does, why it matters, an example, how to fix, limitations).
-   A check reads only the platform model and `ctx`, and never imports another check.
-4. **Give every finding a stable subject** (an activity name, a library path, a bundle and
-   category) and the `Evidence` it rests on. If the evidence is weak, report a `NOTE` rather
-   than a blocker, and say why in the finding.
-5. **Register the check** in `<platform>/checks/__init__.py`.
-6. **If the model needs new facts,** add them to `<platform>/model.py` and fill them in
+1. Write down the rule first: the official page, the sentence that states the rule, and the
+   date. A check without a primary source is not merged.
+2. Add the rule data to `rules.toml`, with `source` and `checked`.
+3. Add a module under `src/storeready/<platform>/checks/`. It defines a class that implements
+   `core.Check`: an `info = CheckInfo(...)` attribute and a
+   `run(self, app, ctx: Context) -> Sequence[Finding]` method. Give the `CheckInfo` a
+   `CheckDoc` that documents the check (what it does, why it matters, an example, how to fix,
+   limitations). A check reads only the platform model and `ctx`, never prints or opens files,
+   and never imports another check. Use absolute imports.
+4. Give every finding a stable subject (an activity name, a library path, or a bundle plus an
+   API category) and the `Evidence` it rests on. If the evidence is weak, report a `note`
+   rather than a `blocker`, and say why in the finding.
+5. Register the check in `<platform>/checks/__init__.py`.
+6. If the model needs new facts, add them to `<platform>/model.py` and fill them in
    `<platform>/load.py`. Checks never read files.
-7. **Test it** with apps built in the test (`tests/helpers.py`, `tests/ios_helpers.py`). For
-   Android formats, compile fixtures with the real `aapt2` (`tests/fixtures/make.sh`).
-8. **Generate its documentation page:** `python scripts/gen_docs.py`.
+7. Test it with synthetic apps built by `tests/helpers.py` (Android) and `tests/ios_helpers.py`
+   (iOS). For Android formats, compile fixtures with the real `aapt2`
+   (`tests/fixtures/make.sh`).
+8. Generate its documentation page with `python scripts/gen_docs.py`, then run the checks
+   above. `tests/test_docs.py` fails if a generated page is out of date.
 
 ## Adding a known fix
 

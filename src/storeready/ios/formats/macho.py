@@ -10,6 +10,7 @@ _MH_MAGIC_64 = 0xFEEDFACF
 _MH_MAGIC_32 = 0xFEEDFACE
 _FAT_MAGIC = 0xCAFEBABE
 _FAT_MAGIC_64 = 0xCAFEBABF
+_MAX_SLICES = 16  # real fat binaries hold two or three architectures
 _LC_SYMTAB = 0x2
 _N_TYPE = 0x0E
 _N_EXT = 0x01
@@ -54,13 +55,18 @@ def imported_symbols(data: bytes) -> set[str]:
 
 def _fat(data: bytes, is_64: bool) -> set[str]:
     count = struct.unpack_from(">I", data, 4)[0]
+    if count > _MAX_SLICES:
+        raise MachOError(f"{count} architectures in a fat binary")
     entry, layout = (32, ">iiQQI") if is_64 else (20, ">iiIII")
     symbols: set[str] = set()
+    seen: set[int] = set()
     for i in range(count):
         _cpu, _sub, offset, size, _align = struct.unpack_from(layout, data, 8 + i * entry)
         if offset + size > len(data):
             raise MachOError("slice out of range")
-        symbols |= _thin(data, offset)
+        if offset not in seen:  # a crafted header can point every slice at the same bytes
+            seen.add(offset)
+            symbols |= _thin(data, offset)
     return symbols
 
 

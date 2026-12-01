@@ -12,6 +12,8 @@ import pytest
 from helpers import apk, manifest
 from storeready.cli import main
 
+DAY = ("--as-of", "2026-12-01")  # results must not depend on the day the tests run
+
 
 def _out(capsys: pytest.CaptureFixture[str]) -> str:
     return capsys.readouterr().out
@@ -24,22 +26,29 @@ def test_android_check_exit_codes_and_formats(
     old = apk(tmp_path / "old.apk", manifest("limits"))
     assert main(["check", str(good), "--as-of", "2026-12-01"]) == 0
     assert main(["check", str(old), "--as-of", "2026-12-01"]) == 1  # target 35 is refused
-    assert main(["check", str(old), "--only", "large-screens", "--fail-on", "breaks"]) == 1
-    assert main(["check", "--only", "large-screens,target-api", str(old)]) == 1
-    assert main(["check", str(old), "--only", "large-screens"]) == 0
+    assert main(["check", str(old), *DAY, "--only", "large-screens", "--fail-on", "breaks"]) == 1
+    assert main(["check", *DAY, "--only", "large-screens,target-api", str(old)]) == 1
+    assert main(["check", str(old), *DAY, "--only", "large-screens"]) == 0
     _out(capsys)
-    assert main(["check", str(good), "--format", "sarif"]) == 0
+    assert main(["check", str(good), *DAY, "--format", "sarif"]) == 0
     assert json.loads(_out(capsys))["version"] == "2.1.0"
     assert main(["check", str(good), "--only", "nope"]) == 2
     assert main(["check", str(tmp_path / "missing.apk")]) == 2
     assert main(["check", str(good), str(tmp_path / "x.ipa")]) == 2
+    assert main(["check", str(good), "--only", "large-screens", "--skip", "large-screens"]) == 2
+    with pytest.raises(SystemExit, match="2"):  # argparse rejects it
+        main(["check", str(good), "--fail-on", "ok"])
+    assert main(["check", str(good), "--write-baseline", str(tmp_path / "no" / "b.json")]) == 2
+    corrupt = tmp_path / "corrupt.apk"
+    corrupt.write_bytes(good.read_bytes()[:-40])  # central directory cut short
+    assert main(["check", str(corrupt)]) == 2
 
 
 def test_baseline_makes_ci_fail_only_on_new_findings(tmp_path: Path) -> None:
     old = apk(tmp_path / "old.apk", manifest("limits"))
     base = tmp_path / "baseline.json"
-    assert main(["check", str(old), "--write-baseline", str(base)]) == 1
-    assert main(["check", str(old), "--baseline", str(base)]) == 0
+    assert main(["check", str(old), *DAY, "--write-baseline", str(base)]) == 1
+    assert main(["check", str(old), *DAY, "--baseline", str(base)]) == 0
 
 
 def test_baseline_for_another_app_is_refused(tmp_path: Path) -> None:
@@ -58,7 +67,7 @@ def test_storeready_writes_nothing_it_was_not_asked_to(
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     good = apk(tmp_path / "good.apk", manifest("optout"))
-    assert main(["check", str(good)]) == 0
+    assert main(["check", str(good), *DAY]) == 0
     assert list(home.iterdir()) == []
 
 
@@ -77,7 +86,7 @@ def test_listings(capsys: pytest.CaptureFixture[str]) -> None:
 def test_runs_as_module(tmp_path: Path) -> None:
     good = apk(tmp_path / "good.apk", manifest("optout"))
     result = subprocess.run(
-        [sys.executable, "-m", "storeready", "check", str(good)],
+        [sys.executable, "-m", "storeready", "check", str(good), *DAY],
         capture_output=True,
         text=True,
         check=False,

@@ -7,6 +7,7 @@ Required-reason API use is declared.
 | | |
 |---|---|
 | Platform | iOS |
+| Reads | Binaries, Privacy manifests |
 | Since | 0.1.0 |
 | Rule data | `[ios.privacy]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
@@ -16,7 +17,7 @@ Finds the required-reason APIs (file timestamps, system boot time, disk space, a
 
 ## Why it matters
 
-Since May 2024, App Store Connect refuses apps whose code uses a required-reason API without declaring it, with an approved reason, in a `PrivacyInfo.xcprivacy`.
+Since 2024-05-01, App Store Connect refuses apps whose code uses a required-reason API without declaring it, with an approved reason, in a `PrivacyInfo.xcprivacy` (ITMS-91053).
 
 ## Example
 
@@ -31,9 +32,9 @@ Declare the category and an approved reason in the app's privacy manifest, or up
 
 ## Limitations
 
-- Use is found from imported symbols and selector names. Code that reaches an API another way (for example `dlsym`) is missed.
-- Apple documents that each framework declares its own use, but accepts apps where the app's manifest covers it, so per-framework gaps are notes.
-- Apple doesn't publish how its upload scan works. In tests against real rejection emails, everything storeready flagged was also flagged by Apple, but Apple found more in apps' own code.
+- Use is found from imported symbols and selector names, so code that reaches an API another way, such as `dlsym`, is missed.
+- Apple's documentation asks each framework to declare its own use, but App Store apps are accepted when the app's manifest covers it. Per-framework gaps are therefore notes.
+- Apple doesn't publish how its upload scan works. Against 17 rejection emails, every category storeready reported was also in Apple's email, and Apple found more in apps' own code.
 
 ## References
 
@@ -41,4 +42,4 @@ Declare the category and an approved reason in the app's privacy manifest, or up
 - <https://developer.apple.com/support/third-party-SDK-requirements/> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/technotes/tn3181-debugging-invalid-privacy-manifest> (checked 2026-11-30)
 
-In the terminal: `storeready explain privacy-manifest`.
+Also: `storeready explain privacy-manifest`.

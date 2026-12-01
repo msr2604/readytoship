@@ -1,5 +1,5 @@
 """Code that accesses a protected resource needs a purpose string in Info.plist: without one
-the app can crash on access, and App Review rejects it.
+the app can crash on access, and App Store Connect rejects the upload (ITMS-90683).
 
 Apple's key pages name the resource ("APIs that access the device's camera"), not symbols, so
 the classes and selectors below are storeready's mapping. A class reference is treated as
@@ -8,23 +8,28 @@ use; a selector name alone is weaker evidence, so it is only a note.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
-from storeready.ios.model import IosApp
+from storeready.ios.model import CodeBundle, IosApp, settings
 
 DOC = CheckDoc(
+    reads=("Binaries", "Info.plist"),
     what="Looks for code that uses protected resources (camera, microphone, photos, location, "
-    "contacts, calendars, Bluetooth, Face ID, motion, speech, tracking, health) and checks that "
-    "Info.plist has the matching `NS…UsageDescription` purpose string.",
-    why="Without a purpose string, accessing the resource can crash the app, and App Review "
-    "rejects apps that contain such code. SDKs count too, even for features the app never uses.",
+    "contacts, calendars, Bluetooth, Face ID, motion, speech, tracking, health) and checks "
+    "that Info.plist has the matching `NS…UsageDescription` purpose string.",
+    why="Without a purpose string, accessing the resource can crash the app, and App Store "
+    "Connect rejects the upload (ITMS-90683). Code in SDKs counts, even for features the app "
+    "never uses.",
     fix="Add the purpose string with a sentence that explains why the app needs access, or "
-    "remove the code (often an unused SDK feature).",
+    "remove the code, which is often an unused SDK feature.",
     example="""[BLOCKER] usage-descriptions: Protected resources the code uses have purpose strings
   - (blocker) Code uses the camera (Runner: AVCapturePhotoOutput) but Info.plist has no NSCameraUsageDescription.""",
     limitations=(
-        "Use is found from imported classes and symbols; a selector name alone is only a note.",
+        "Use is found from imported classes and symbols. A selector name on its own is weaker "
+        "evidence and is reported as a note.",
     ),
     since="0.2.0",
 )
@@ -67,7 +72,8 @@ RESOURCES = (
         ("NSLocationWhenInUseUsageDescription",),
         "location while in use",
         _c("CLLocationManager"),
-        ("requestWhenInUseAuthorization",),
+        # An "always" request needs the when-in-use string as well.
+        ("requestWhenInUseAuthorization", "requestAlwaysAuthorization"),
     ),
     Resource(
         ("NSLocationAlwaysAndWhenInUseUsageDescription",),
@@ -76,13 +82,15 @@ RESOURCES = (
     ),
     Resource(("NSContactsUsageDescription",), "contacts", _c("CNContactStore")),
     Resource(
-        (
-            "NSCalendarsFullAccessUsageDescription",
-            "NSCalendarsWriteOnlyAccessUsageDescription",
-            "NSCalendarsUsageDescription",
-        ),
+        # Since iOS 17, NSCalendarsUsageDescription alone gets every request denied.
+        ("NSCalendarsFullAccessUsageDescription", "NSCalendarsWriteOnlyAccessUsageDescription"),
         "calendars",
         _c("EKEventStore"),
+    ),
+    Resource(
+        ("NSRemindersFullAccessUsageDescription",),
+        "reminders",
+        selectors=("requestFullAccessToRemindersWithCompletion:",),
     ),
     Resource(
         ("NSBluetoothAlwaysUsageDescription",),
@@ -112,7 +120,11 @@ RESOURCES = (
         "tracking (AppTrackingTransparency)",
         _c("ATTrackingManager"),
     ),
-    Resource(("NSHealthShareUsageDescription",), "health data", _c("HKHealthStore")),
+    Resource(
+        ("NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription"),  # read or write
+        "health data",
+        _c("HKHealthStore"),
+    ),
 )
 
 
@@ -126,36 +138,19 @@ class UsageDescriptions:
     )
 
     def run(self, app: IosApp, ctx: Context) -> list[Finding]:
+        """Code is judged against the Info.plist that governs it: an extension's or a nested
+        app's own, and the app's for everything else (the app and its frameworks)."""
         rule = ctx.rule("ios.usage")
         findings = []
-        for resource in RESOURCES:
-            if any(_purpose(app.info.get(key)) for key in resource.keys):
-                continue
-            evidence = _evidence(app, resource)
-            if not evidence:
-                continue
-            strong = any(e.kind == "symbol" for e in evidence)
-            shown = ", ".join(f"{e.location}: {e.detail}" for e in evidence[:2])
-            key = resource.keys[0]
-            findings.append(
-                Finding(
-                    self.info.id,
-                    Level.BLOCKER if strong else Level.NOTE,
-                    subject=key,
-                    title=f"Code uses {resource.label} ({shown}) but Info.plist has no {key}.",
-                    detail="Without a purpose string, access can crash the app and App Review "
-                    "rejects it."
-                    + (
-                        ""
-                        if strong
-                        else " Only a selector name was found, so the code may never call it."
-                    ),
-                    evidence=evidence,
-                    fix=f"Add {key} to Info.plist with a sentence saying why the app needs "
-                    f"{resource.label}, or remove the code (often an unused SDK feature).",
-                    source=rule.source,
-                )
-            )
+        for owner, info, bundles in _plists(app):
+            for resource in RESOURCES:
+                if _has_purpose(info, resource):
+                    continue
+                evidence = _evidence(bundles, resource)
+                if not evidence:
+                    continue
+                host_has_it = owner != "the app" and _has_purpose(app.info, resource)
+                findings.append(self._finding(owner, resource, evidence, rule.source, host_has_it))
         if findings:
             return findings
         return [
@@ -168,12 +163,60 @@ class UsageDescriptions:
             )
         ]
 
+    def _finding(
+        self,
+        owner: str,
+        resource: Resource,
+        evidence: tuple[Evidence, ...],
+        source: str,
+        host_has_it: bool,
+    ) -> Finding:
+        strong = any(e.kind == "symbol" for e in evidence)
+        if host_has_it:
+            why = (
+                "The app's Info.plist has this key but the extension's doesn't, so access from "
+                "the extension is denied. App Store Connect accepts this: accepted App Store "
+                "apps ship like it."
+            )
+        else:
+            why = (
+                "Without a purpose string, access can crash the app, and App Store Connect "
+                "rejects the upload (ITMS-90683)."
+            )
+        if not strong:
+            why += " Only a selector name was found, so the code may never call it."
+        shown = ", ".join(f"{e.location}: {e.detail}" for e in evidence[:2])
+        key = resource.keys[0]
+        plist = "Info.plist" if owner == "the app" else f"{owner}/Info.plist"
+        return Finding(
+            self.info.id,
+            Level.BLOCKER if strong and not host_has_it else Level.NOTE,
+            subject=key if owner == "the app" else f"{owner}:{key}",
+            title=f"Code uses {resource.label} ({shown}) but {plist} has no {key}.",
+            detail=why,
+            evidence=evidence,
+            fix=f"Add {key} to {plist} with a sentence saying why the app needs "
+            f"{resource.label}, or remove the code (often an unused SDK feature).",
+            source=source,
+        )
 
-def _evidence(app: IosApp, resource: Resource) -> tuple[Evidence, ...]:
+
+def _has_purpose(info: Mapping[str, Any], resource: Resource) -> bool:
+    return any(_purpose(v) for key in resource.keys for v in settings(info, key))
+
+
+def _plists(app: IosApp) -> list[tuple[str, Mapping[str, Any], list[CodeBundle]]]:
+    """(owner label, governing Info.plist, the bundles whose code it governs)."""
+    own = [b for b in app.bundles if b.info is not None]
+    rest = [b for b in app.bundles if b.info is None]
+    return [("the app", app.info, rest)] + [(b.path, b.info, [b]) for b in own if b.info]
+
+
+def _evidence(bundles: list[CodeBundle], resource: Resource) -> tuple[Evidence, ...]:
     """Imported classes and symbols first (strong), then selector names (weak), per binary."""
     strong: set[Evidence] = set()
     weak: set[Evidence] = set()
-    for bundle in app.bundles:
+    for bundle in bundles:
         for binary in bundle.binaries:
             for symbol in (*resource.classes, *resource.symbols):
                 if symbol in binary.symbols:

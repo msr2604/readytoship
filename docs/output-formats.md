@@ -4,12 +4,13 @@ Choose a format with `--format`. Every format describes the same findings.
 
 ## Text
 
-The default. Made for people: one block per check, worst first, with each finding's level,
-title, explanation and fix. `--verbose` adds the evidence, the rule's source and the
-finding's id. See [Reading the report](getting-started.md#2-read-the-report).
+The default, for reading in a terminal. The header names the app, the frameworks storeready
+recognised (`Frameworks found:`) and a count of findings by level. Then comes one block per
+check, worst first, with each finding's level, title, explanation and fix. `--verbose` adds
+the evidence, the rule's source and the finding id. See
+[Reading the report](getting-started.md#2-read-the-report).
 
-The text format may change between releases to read better. Use JSON or SARIF when another
-program reads the output.
+The text format may change in any release. Programs should read JSON or SARIF.
 
 ## JSON
 
@@ -19,7 +20,7 @@ storeready check app.aab --format json > storeready.json
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/msr2604/mobile-storeready/main/docs/schemas/report-v1.schema.json",
+  "$schema": "https://raw.githubusercontent.com/msr2604/storeready/main/docs/schemas/report-v1.schema.json",
   "tool": { "name": "storeready", "version": "0.2.0" },
   "app": {
     "platform": "android",
@@ -37,8 +38,8 @@ storeready check app.aab --format json > storeready.json
       "level": "breaks",
       "subject": "org.openfoodfacts.app.MainActivity",
       "title": "MainActivity (launcher) sets screenOrientation=\"portrait\", resizeableActivity=\"false\".",
-      "detail": "Kept only by the opt-out, which stops working at API 37.",
-      "fix": "Test this screen on a tablet or foldable emulator, …",
+      "detail": "The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working when it targets API 37. …",
+      "fix": "Make this screen work in landscape and in resized windows and keep its state across configuration changes, then remove the limit. …",
       "owner": "app",
       "source": "https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability",
       "evidence": [
@@ -59,11 +60,11 @@ added; see [Versioning](versioning.md).
 
 | Field | Meaning |
 |---|---|
-| `findings[].id` | Stable across builds: the check plus the subject. Used by baselines and SARIF. |
+| `findings[].id` | The finding id, made from the check and the subject, so it stays the same across builds. Used by baselines and SARIF. |
 | `findings[].level` | `ok`, `note`, `breaks`, `due` or `blocker`. |
 | `findings[].owner` | Who has to act: `app`, `ndk`, or `sdk:<name>` when storeready recognises the SDK. |
 | `findings[].source` | The official page the rule comes from. |
-| `suppressed` | Findings hidden by `--baseline`. |
+| `suppressed` | Findings hidden by `--baseline`, in the same form as `findings`. |
 | `errors` | Checks that failed. When this isn't empty, the exit code is `3`. |
 | `stale_rules` | Rule sections not checked against their source for over 90 days. |
 
@@ -80,12 +81,13 @@ GitHub code scanning and other CI viewers read. storeready maps its report like 
 |---|---|
 | Check | `rule`, with the check id and title |
 | Finding | `result`, located at the app file, with the subject as a logical location |
-| `blocker`, `due` | `level: error` |
-| `breaks` | `level: warning` |
+| `blocker` | `level: error` |
+| `due`, `breaks` | `level: warning` |
 | `note` | `level: note` |
 | Finding id | `partialFingerprints["storeready/v1"]`, so viewers track a finding across runs |
-| Baselined finding | A result with a `suppressions` entry |
+| Baselined finding | A result with a `suppressions` entry (justification `baseline`) |
 | Failed check | `invocations[0].executionSuccessful: false`, with the error as a notification |
 
-Findings at level `ok` aren't included. See [Continuous integration](ci.md) for uploading the
-file to GitHub.
+Findings at level `ok` aren't included. GitHub code scanning hides results that have a
+`suppressions` entry by default, so baselined findings don't show up as alerts. See
+[Continuous integration](ci.md) for uploading the file to GitHub.

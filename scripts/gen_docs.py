@@ -41,24 +41,26 @@ def page(info: CheckInfo, book: RuleBook) -> str:
         "| | |",
         "|---|---|",
         f"| Platform | {PLATFORM[info.platform.value]} |",
+        f"| Reads | {', '.join(doc.reads)} |",
         f"| Since | {doc.since} |",
         f"| Rule data | {', '.join(f'`[{key}]`' for key in info.rules)} in "
         "[`rules.toml`](../../src/storeready/knowledge/rules.toml) |",
         "",
         "## What it does",
         "",
-        doc.what,
+        book.fill(doc.what),
         "",
         "## Why it matters",
         "",
-        doc.why,
+        book.fill(doc.why),
         "",
     ]
     if doc.example:
         lines += ["## Example", "", "```text", doc.example, "```", ""]
-    lines += ["## How to fix", "", doc.fix, ""]
+    lines += ["## How to fix", "", book.fill(doc.fix), ""]
     if doc.limitations:
-        lines += ["## Limitations", ""] + [f"- {item}" for item in doc.limitations] + [""]
+        lines += ["## Limitations", ""] + [f"- {book.fill(item)}" for item in doc.limitations]
+        lines += [""]
     lines += ["## References", ""]
     for key in info.rules:
         rule = book.rule(key)
@@ -66,7 +68,7 @@ def page(info: CheckInfo, book: RuleBook) -> str:
         extra: Any = [v for k, v in rule.data.items()
                       if k.endswith("_source") and isinstance(v, str)]  # fmt: skip
         lines += [f"- <{url}> (checked {rule.checked})" for url in extra]
-    lines += ["", f"In the terminal: `storeready explain {info.id}`.", ""]
+    lines += ["", f"Also: `storeready explain {info.id}`.", ""]
     return "\n".join(lines)
 
 
@@ -85,9 +87,122 @@ def index(infos: list[CheckInfo]) -> str:
         since = info.doc.since if info.doc else ""
         platform = PLATFORM[info.platform.value]
         lines.append(f"| [`{info.id}`]({info.id}.md) | {platform} | {info.title} | {since} |")
+    lines += ["", "## What each check reads", "", "| Check | Reads |", "|---|---|"]
+    lines += [
+        f"| [`{i.id}`]({i.id}.md) | {', '.join(i.doc.reads) if i.doc else ''} |" for i in infos
+    ]
+    lines += [""]
+    lines += [
+        "Levels are explained in [Reading the report](../getting-started.md#2-read-the-report).",
+        "Deadlines are on the [timeline](../deadlines.md).",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def deadlines(book: RuleBook) -> str:
+    """The dated rules as a table, straight from rules.toml."""
+    t = book.rule("android.target_api")
+    phone, wear, auto, tv = t["phone"], t["wear"], t["automotive"], t["tv"]
+    pages, sdk, privacy = (
+        book.rule("android.page_size"),
+        book.rule("ios.sdk"),
+        book.rule("ios.privacy"),
+    )
+    events = [
+        (
+            privacy["since"],
+            "App Store",
+            "Required-reason APIs must be declared",
+            "privacy-manifest",
+        ),
+        (
+            tv["deadline"],
+            "Google Play",
+            f"Android TV apps must target API {tv['level']}",
+            "target-api",
+        ),
+        (
+            sdk["sdk_since"],
+            "App Store",
+            f"Uploads need Xcode {sdk['min_xcode']} and the iOS {sdk['min_sdk']} SDK",
+            "xcode-sdk",
+        ),
+        (
+            phone["deadline"],
+            "Google Play",
+            f"Phone and tablet apps must target API {phone['level']}",
+            "target-api",
+        ),
+        (
+            wear["deadline"],
+            "Google Play",
+            f"Wear OS and Automotive apps must target API {wear['level']}",
+            "target-api",
+        ),
+        (
+            sdk["min_os_since"],
+            "App Store",
+            f"Uploads must set a minimum iOS version of {sdk['min_os']} or later",
+            "xcode-sdk",
+        ),
+        (
+            phone["extension_until"],
+            "Google Play",
+            f"Extensions to the API {phone['level']} requirement end",
+            "target-api",
+        ),
+        (
+            pages["deadline"],
+            "Google Play",
+            "Updates without 16 KB page support are refused",
+            "16kb-pages",
+        ),
+        (
+            phone["next_deadline"],
+            "Google Play",
+            f"API {phone['next_level']} required (anticipated; date not final)",
+            "target-api",
+        ),
+    ]
+    assert auto["deadline"] == wear["deadline"] and auto["level"] == wear["level"]
+    events.sort(key=lambda e: e[0])
+    lines = [
+        HEADER.replace("check's code", "rule data in rules.toml"),
+        "# Deadlines",
+        "",
+        "The dated rules in storeready's rule data. storeready judges each app against them on",
+        "the day it runs, or on the day given with `--as-of`, so a finding can move from **due**",
+        "to **blocker** when a date passes.",
+        "",
+        "| Date | Store | Change | Check |",
+        "|---|---|---|---|",
+    ]
+    lines += [
+        f"| {when.isoformat()} | {store} | {what} | [`{check}`](checks/{check}.md) |"
+        for when, store, what, check in events
+    ]
     lines += [
         "",
-        "Levels are explained in [Reading the report](../getting-started.md#reading-the-report).",
+        "## Changes tied to an SDK or a target level",
+        "",
+        "These apply when an app is built with a new SDK or raises its target API, whatever the",
+        "date.",
+        "",
+        "| When | Change | Check |",
+        "|---|---|---|",
+        "| Built with the iOS 27 SDK | `UIDesignRequiresCompatibility` is ignored; the app gets "
+        "the new design | [`liquid-glass`](checks/liquid-glass.md) |",
+        "| Built with the iOS 27 SDK | `UIRequiresFullScreen` no longer keeps iPad apps full "
+        "screen | [`ipad-multitasking`](checks/ipad-multitasking.md) |",
+        "| Built with the iOS 27 SDK | A launch screen is required for submission | "
+        "[`upload-settings`](checks/upload-settings.md) |",
+        "| Targeting API 36 | Large screens ignore orientation and size limits (opt-out until "
+        "API 37) | [`large-screens`](checks/large-screens.md) |",
+        "| Targeting API 36 | The edge-to-edge opt-out is ignored | "
+        "[`edge-to-edge`](checks/edge-to-edge.md) |",
+        "",
+        "Sources and the date each rule was last checked: `storeready rules`.",
         "",
     ]
     return "\n".join(lines)
@@ -96,7 +211,7 @@ def index(infos: list[CheckInfo]) -> str:
 def render() -> dict[Path, str]:
     book = RuleBook.load()
     infos = checks()
-    files = {OUT / "index.md": index(infos)}
+    files = {OUT / "index.md": index(infos), OUT.parent / "deadlines.md": deadlines(book)}
     files.update({OUT / f"{info.id}.md": page(info, book) for info in infos})
     return files
 
@@ -104,8 +219,12 @@ def render() -> dict[Path, str]:
 def main(argv: list[str]) -> int:
     files = render()
     if "--check" in argv:
-        stale = [p for p, text in files.items() if not p.exists() or p.read_text() != text]
-        extra = [p for p in OUT.glob("*.md") if p not in files]
+        stale = [
+            p
+            for p, text in files.items()
+            if not p.exists() or p.read_text(encoding="utf-8") != text
+        ]
+        extra = [p for p in OUT.glob("*.md") if p not in files]  # removed checks
         for p in stale + extra:
             print(f"out of date: {p.relative_to(OUT.parent.parent)}")
         if stale or extra:

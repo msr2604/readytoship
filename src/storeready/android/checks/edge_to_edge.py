@@ -15,18 +15,21 @@ FIX = (
 
 
 DOC = CheckDoc(
-    what="Reads the app's resource table and lists the themes (following their parents) that "
-    "set `windowOptOutEdgeToEdgeEnforcement`, and which activities use them.",
-    why="Apps that target API 35 or higher are drawn edge to edge: content goes under the status "
-    "and navigation bars. The theme opt-out is ignored once an app targets API 36, which Google "
-    "Play now requires.",
-    fix="Handle window insets on every screen (status bar, navigation bar, display cutout), "
-    "then remove the opt-out from the theme.",
+    reads=("Manifest", "Resources"),
+    what="Reads the app's resource table and lists the themes, including those that inherit it "
+    "from a parent, that set `windowOptOutEdgeToEdgeEnforcement`, and which activities use them.",
+    why="Apps that target API {android.edge_to_edge.enforced_from_target} or higher are drawn "
+    "edge to edge, under the status and navigation bars. The theme opt-out is ignored once an "
+    "app targets API {android.edge_to_edge.opt_out_removed_at_target}, which Google Play "
+    "requires for new apps and updates from {android.target_api.phone.deadline}.",
+    fix="Handle window insets on every screen (status bar, navigation bar, display cutout), then "
+    "remove the opt-out from the theme.",
     example="""[BREAKS] edge-to-edge: Screens handle being drawn edge to edge
   - (breaks) Theme AppTheme opts out of edge-to-edge (used by MainActivity).
-      Works until you target API 36, which Google Play now requires.""",
+      Works until the app targets API 36.""",
     limitations=(
-        "Themes set from code are not seen; a theme no activity uses directly is a note.",
+        "Themes set in code are not seen. An opt-out theme that no activity uses directly is "
+        "reported as a note.",
     ),
     since="0.2.0",
 )
@@ -56,8 +59,8 @@ class EdgeToEdge:
                     subject="app",
                     title=f"Targets API {target}; screens are drawn edge to edge once it targets "
                     f"API {enforced}.",
-                    detail=f"Google Play now requires a target above API {enforced}, so content "
-                    "will draw under the status and navigation bars unless it handles "
+                    detail="Content will then draw under the status and navigation bars "
+                    "unless the app handles window "
                     "insets.",
                     evidence=(
                         Evidence("manifest", f"targetSdkVersion={target}", "AndroidManifest.xml"),
@@ -93,12 +96,14 @@ class EdgeToEdge:
             if target >= removed:
                 level, when = (
                     Level.BREAKS,
-                    (f"Ignored: apps that target API {removed}+ are always drawn edge to edge."),
+                    (
+                        f"Ignored on Android 16 and later for apps that target API {removed} or higher."
+                    ),
                 )
             else:
                 level, when = (
                     Level.BREAKS,
-                    (f"Works until you target API {removed}, which Google Play now requires."),
+                    (f"Works until the app targets API {removed}."),
                 )
             if where is None:
                 level = Level.NOTE

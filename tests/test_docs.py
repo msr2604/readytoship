@@ -32,7 +32,7 @@ def test_relative_links_in_docs_resolve() -> None:
     pages = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", *ROOT.joinpath("docs").rglob("*.md")]
     broken = []
     for page in pages:
-        for target in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", page.read_text()):
+        for target in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", page.read_text(encoding="utf-8")):
             if target.startswith(("http://", "https://", "mailto:")):
                 continue
             if not (page.parent / target).exists():
@@ -43,7 +43,9 @@ def test_relative_links_in_docs_resolve() -> None:
 def test_json_report_matches_its_schema(tmp_path: Path) -> None:
     """Every field the schema requires is in a real report, and every field in the report is
     in the schema. (The schema is simple enough to walk without a jsonschema dependency.)"""
-    schema = json.loads((ROOT / "docs" / "schemas" / "report-v1.schema.json").read_text())
+    schema = json.loads(
+        (ROOT / "docs" / "schemas" / "report-v1.schema.json").read_text(encoding="utf-8")
+    )
     lib = Lib("lib/arm64-v8a/x.so", elf([4096]))
     app = SUPPORT.load([apk(tmp_path / "a.apk", manifest("limits"), (lib,))])
     report = run(app, SUPPORT.checks, Context(date(2026, 11, 30), RuleBook.load()))

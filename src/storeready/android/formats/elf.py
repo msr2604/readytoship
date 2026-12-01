@@ -34,6 +34,21 @@ class Elf:
         return tuple(s for s in self.segments if s.kind == PT_LOAD)
 
 
+def headers_end(data: bytes) -> int | None:
+    """Where an ELF file's program headers end, from its first 64 bytes; None if the bytes
+    don't start an ELF header. Lets a reader fetch just enough of a large file."""
+    if len(data) < 64 or data[:4] != b"\x7fELF" or data[4] not in (1, 2) or data[5] not in (1, 2):
+        return None
+    end = "<" if data[5] == 1 else ">"
+    if data[4] == 2:
+        phoff = struct.unpack_from(end + "Q", data, 0x20)[0]
+        phentsize, phnum = struct.unpack_from(end + "HH", data, 0x36)
+    else:
+        phoff = struct.unpack_from(end + "I", data, 0x1C)[0]
+        phentsize, phnum = struct.unpack_from(end + "HH", data, 0x2A)
+    return int(phoff + phentsize * phnum)
+
+
 @guarded(ElfError)
 def parse(data: bytes) -> Elf:
     if len(data) < 52 or data[:4] != b"\x7fELF":

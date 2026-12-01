@@ -7,6 +7,7 @@ Protected resources the code uses have purpose strings.
 | | |
 |---|---|
 | Platform | iOS |
+| Reads | Binaries, Info.plist |
 | Since | 0.2.0 |
 | Rule data | `[ios.usage]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
@@ -16,7 +17,7 @@ Looks for code that uses protected resources (camera, microphone, photos, locati
 
 ## Why it matters
 
-Without a purpose string, accessing the resource can crash the app, and App Review rejects apps that contain such code. SDKs count too, even for features the app never uses.
+Without a purpose string, accessing the resource can crash the app, and App Store Connect rejects the upload (ITMS-90683). Code in SDKs counts, even for features the app never uses.
 
 ## Example
 
@@ -27,14 +28,14 @@ Without a purpose string, accessing the resource can crash the app, and App Revi
 
 ## How to fix
 
-Add the purpose string with a sentence that explains why the app needs access, or remove the code (often an unused SDK feature).
+Add the purpose string with a sentence that explains why the app needs access, or remove the code, which is often an unused SDK feature.
 
 ## Limitations
 
-- Use is found from imported classes and symbols; a selector name alone is only a note.
+- Use is found from imported classes and symbols. A selector name on its own is weaker evidence and is reported as a note.
 
 ## References
 
 - <https://developer.apple.com/documentation/uikit/requesting-access-to-protected-resources> (checked 2026-11-30)
 
-In the terminal: `storeready explain usage-descriptions`.
+Also: `storeready explain usage-descriptions`.

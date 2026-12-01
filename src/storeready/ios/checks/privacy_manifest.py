@@ -20,23 +20,25 @@ FIX = (
 
 
 DOC = CheckDoc(
+    reads=("Binaries", "Privacy manifests"),
     what="Finds the required-reason APIs (file timestamps, system boot time, disk space, active "
     "keyboards, user defaults) that each binary in the app imports, and checks that a privacy "
     "manifest declares each category.",
-    why="Since May 2024, App Store Connect refuses apps whose code uses a required-reason API "
-    "without declaring it, with an approved reason, in a `PrivacyInfo.xcprivacy`.",
+    why="Since {ios.privacy.since}, App Store Connect refuses apps whose code uses a "
+    "required-reason API without declaring it, with an approved reason, in a "
+    "`PrivacyInfo.xcprivacy` (ITMS-91053).",
     fix="Declare the category and an approved reason in the app's privacy manifest, or update "
     "the SDK that uses the API to a version that ships its own manifest.",
     example="""[BLOCKER] privacy-manifest: Required-reason API use is declared
   - (blocker) Frameworks/Mpv.framework uses disk space (_fstatfs); nothing in the app declares it.""",
     limitations=(
-        "Use is found from imported symbols and selector names. Code that reaches an API "
-        "another way (for example `dlsym`) is missed.",
-        "Apple documents that each framework declares its own use, but accepts apps where the "
-        "app's manifest covers it, so per-framework gaps are notes.",
-        "Apple doesn't publish how its upload scan works. In tests against real rejection "
-        "emails, everything storeready flagged was also flagged by Apple, but Apple found more "
-        "in apps' own code.",
+        "Use is found from imported symbols and selector names, so code that reaches an API "
+        "another way, such as `dlsym`, is missed.",
+        "Apple's documentation asks each framework to declare its own use, but App Store apps "
+        "are accepted when the app's manifest covers it. Per-framework gaps are therefore notes.",
+        "Apple doesn't publish how its upload scan works. Against 17 rejection emails, every "
+        "category storeready reported was also in Apple's email, and Apple found more in apps' "
+        "own code.",
     ),
 )
 

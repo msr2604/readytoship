@@ -1,28 +1,28 @@
 # Python API
 
-storeready's parts can be used from Python on their own. This API is not yet covered by the
-[stability promise](versioning.md): it may change in minor releases until 1.0.0.
+The readers, loaders and checks are importable. This API is not covered by the
+[stability promise](versioning.md) and may change in any minor release before 1.0.0.
 
 ## Readers
 
-The readers depend only on the standard library. Each raises its own error on malformed
-input.
+The readers need nothing outside the standard library. Each raises its own error on malformed input.
 
 ```python
 import zipfile
+from pathlib import Path
 
-from storeready.android.formats import arsc, axml, bundle, elf
+from storeready.android.formats import axml, bundle, elf
 from storeready.ios.formats import macho
 
 apk = zipfile.ZipFile("app.apk")
-manifest = axml.parse(apk.read("AndroidManifest.xml"))            # binary XML
+apk_manifest = axml.parse(apk.read("AndroidManifest.xml"))  # binary XML
 segments = elf.parse(apk.read("lib/arm64-v8a/libapp.so")).load_segments
 
 aab = zipfile.ZipFile("app.aab")
-manifest = bundle.read_xml(aab.read("base/manifest/AndroidManifest.xml"))  # protobuf XML
+aab_manifest = bundle.read_xml(aab.read("base/manifest/AndroidManifest.xml"))  # protobuf XML
 alignment = bundle.page_alignment(aab.read("BundleConfig.pb"))
 
-symbols = macho.imported_symbols(open("MyApp", "rb").read())     # thin or universal Mach-O
+symbols = macho.imported_symbols(Path("MyApp").read_bytes())  # thin or universal Mach-O
 ```
 
 ## Loading an app
@@ -48,6 +48,7 @@ from datetime import date
 from storeready.android.checks import PageSize
 from storeready.core import Context, RuleBook
 
+# app from the section above
 ctx = Context(today=date.today(), rules=RuleBook.load())
 for finding in PageSize().run(app, ctx):
     print(finding.level.label, finding.title)
@@ -61,8 +62,9 @@ from storeready.android import SUPPORT
 from storeready.core import run
 from storeready.report import data, text
 
+# app and ctx from the sections above
 frameworks = advice.frameworks(SUPPORT.platform, app.facts())
 report = run(app, SUPPORT.checks, ctx, enrichers=[advice.advisor(frameworks)])
 print(text.render(report, frameworks))
-report_dict = data.to_dict(report, frameworks)   # the JSON report as a dict
+report_dict = data.to_dict(report, frameworks)  # the JSON report as a dict
 ```

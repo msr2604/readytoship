@@ -7,36 +7,38 @@ Screens work when large screens ignore orientation and size limits.
 | | |
 |---|---|
 | Platform | Android |
+| Reads | Manifest |
 | Since | 0.1.0 |
 | Rule data | `[android.large_screen]` in [`rules.toml`](../../src/storeready/knowledge/rules.toml) |
 
 ## What it does
 
-Lists every activity that locks its orientation (`screenOrientation`), refuses to resize (`resizeableActivity="false"`) or limits its aspect ratio, and says whether the limit still holds for the app's target API.
+Lists the activities that lock their orientation (`screenOrientation`), refuse to resize (`resizeableActivity="false"`) or limit their aspect ratio, and says whether each limit still applies at the app's target API.
 
 ## Why it matters
 
-On screens at least 600dp wide (tablets, unfolded foldables, desktop windows), Android 16 ignores these limits for apps that target API 36. An opt-out property keeps them until the app targets API 37. Screens built for one orientation can then be stretched, cut off or lose state. Games are exempt.
+On displays at least 600dp wide (tablets, unfolded foldables, desktop windows), Android ignores these limits for apps that target API 36. The `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` property keeps them until the app targets API 37. A screen built for one orientation can then be stretched, cut off or lose its state. Games are exempt.
 
 ## Example
 
 ```text
 [BREAKS] large-screens: Screens work when large screens ignore orientation and size limits
   - (breaks) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
-      Kept only by the opt-out, which stops working at API 37.
+      The PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out keeps this limit until the app targets API 37.
 ```
 
 ## How to fix
 
-Make each listed screen work in landscape and in resized windows, keep its state across configuration changes, then remove the limit. Test on a tablet or foldable emulator.
+Make each listed screen work in landscape and in resized windows and keep its state across configuration changes, then remove the limit. Test on a tablet or foldable emulator.
 
 ## Limitations
 
-- Only limits declared in the manifest are seen; calls to `setRequestedOrientation()` in code are not.
-- storeready reports the limits; whether a layout copes without them is a runtime question.
+- Only limits declared in the manifest are seen. Calls to `setRequestedOrientation()` in code are not.
+- The check reports limits. Whether a layout copes without them can only be seen on a device.
 
 ## References
 
 - <https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability> (checked 2026-11-30)
+- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-11-30)
 
-In the terminal: `storeready explain large-screens`.
+Also: `storeready explain large-screens`.

@@ -25,6 +25,10 @@ LOCKED_ORIENTATIONS = frozenset(
 
 RESIZE_OPT_OUT = "android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
 
+# An attribute set through a resource reference (@integer/..., @string/...), whose value
+# depends on the device configuration and isn't read from the manifest.
+REFERENCE = "(resource reference)"
+
 
 class FormFactor(StrEnum):
     """What Google Play treats the app as; its target-API levels differ per form factor."""
@@ -68,6 +72,7 @@ class Manifest:
     split: str | None  # set on config split APKs, None on the base
     min_sdk: int | None
     target_sdk: int | None
+    target_sdk_is_reference: bool
     is_game: bool
     form_factor: FormFactor
     app_opts_out_of_resize: bool

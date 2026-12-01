@@ -8,53 +8,24 @@ All notable changes to storeready are listed here. The format follows
 
 ## 0.2.0 - 2026-11-30
 
+First public release, published on PyPI (`pipx install storeready`).
+
 ### Added
 
-- **Android App Bundles:** `.aab` files are read directly, including feature modules and the
-  native-library alignment in `BundleConfig.pb`.
-- **Checks:** `edge-to-edge` (Android), `usage-descriptions`, `privacy-reasons` and
-  `upload-settings` (iOS).
-- `target-api` applies Google Play's level for the app's form factor: phone and tablet,
-  Wear OS, Android TV or Android Automotive OS.
-- `ipad-multitasking` and `liquid-glass` report the behaviour of builds made with the iOS 27
-  SDK.
-- **Known fixes:** findings name who has to act and, when storeready recognises the SDK, the
-  version that fixes the problem, with a source.
-- **Framework detection:** the report names the framework an app was built with.
-- **Output:** SARIF 2.1.0 (`--format sarif`) for GitHub code scanning, and a JSON Schema for
-  the JSON report.
-- **Baselines:** `--write-baseline` and `--baseline` let CI fail only on new findings.
-- **Commands:** `storeready explain CHECK` and `storeready rules`; `--fail-on`, `--only`,
-  `--skip` and `--as-of`.
-- Reports warn when rule data hasn't been checked against its source for 90 days.
-- Documentation: getting started, CI, command line, output formats, versioning, FAQ,
-  architecture, and a page per check generated from the code.
-
-### Changed
-
-- Rebuilt as independent modules with written contracts between them; see
-  [docs/architecture.md](docs/architecture.md).
-- iOS privacy findings: a category used by the code and declared nowhere in the app is a
-  blocker; use covered only by another bundle's manifest, or seen only as a selector name, is
-  a note.
-- Rules Apple documents but App Store apps evidently don't follow (an empty
-  `NSPrivacyAccessedAPITypes` array) are notes, not blockers.
-
-### Fixed
-
-- Malformed files no longer crash storeready; each reader fails with a clear error (fuzz
-  tested).
-- Files named `lib*.so` that aren't libraries are no longer reported for 16 KB alignment.
-- Flutter plugin bundles with underscores in their names are matched to Apple's SDK list.
-- `.ipa` files without a `Payload` folder, `~ipad` and `~iphone` Info.plist keys, and nested
-  apps (App Clips, Watch apps) are handled.
-- Rule data is now included in the built package.
-
-## 0.1.0 - 2026-11-30
-
-First version, created by Mayuresh Raut.
-
-- Android checks: `target-api`, `16kb-pages`, `large-screens`, for APKs and their splits.
-- iOS checks: `xcode-sdk`, `liquid-glass`, `ipad-multitasking`, `privacy-manifest`,
-  `sdk-manifests`, for `.ipa` files and `.app` folders.
-- Text and JSON output; `--as-of` to judge deadlines on a future date.
+- Checks built Android apps: an `.aab`, a universal `.apk`, or a base `.apk` with its split
+  APKs. Feature modules in an `.aab` and feature split APKs are included.
+- Checks built iOS apps: an `.ipa` or a `.app` folder, including the frameworks, app
+  extensions and nested apps inside it.
+- Android checks: `target-api`, `16kb-pages`, `large-screens` and `edge-to-edge`.
+- iOS checks: `xcode-sdk`, `upload-settings`, `usage-descriptions`, `privacy-manifest`,
+  `privacy-reasons`, `sdk-manifests`, `liquid-glass` and `ipad-multitasking`.
+- Each finding has a level (`blocker`, `due`, `breaks` or `note`), links to the Google or
+  Apple page its rule comes from, and says how to fix it. When storeready recognises the SDK
+  involved, the fix names who has to act and, where known, the version that fixes it.
+- Text, JSON and SARIF 2.1.0 output, with a JSON Schema for the JSON report.
+- Baselines (`--write-baseline`, `--baseline`) so CI fails only on new findings or on
+  findings that got worse.
+- Exit codes for CI, and `--fail-on`, `--only`, `--skip` and `--as-of`.
+- `storeready checks`, `storeready explain CHECK` and `storeready rules` commands.
+- Rule data records the date each section was last checked against its source; reports warn
+  when a section hasn't been checked for more than 90 days.

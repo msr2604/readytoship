@@ -8,20 +8,22 @@ from storeready.android.model import AndroidApp
 from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 
 DOC = CheckDoc(
-    what="Reads `targetSdkVersion` from the manifest and compares it with the level Google Play "
-    "requires for the app's form factor: phones and tablets, Wear OS, Android TV or Android "
-    "Automotive OS (recognised from `<uses-feature>`).",
-    why="Google Play refuses new apps and app updates that target an API level below its "
-    "current requirement. The requirement rises every August; developers can ask for a short "
-    "extension.",
-    fix="Raise `targetSdk` to the required level, then test the behaviour changes of every "
-    "level you skipped.",
+    reads=("Manifest",),
+    what="Compares `targetSdkVersion` with the level Google Play requires for the app's form "
+    "factor. The form factor comes from `<uses-feature>`: phone and tablet (the default), Wear "
+    "OS, Android TV or Android Automotive OS.",
+    why="Google Play refuses new apps and app updates below the required level. The level rises "
+    "each year: API {android.target_api.phone.level} for phones and tablets from "
+    "{android.target_api.phone.deadline}, with extensions available until "
+    "{android.target_api.phone.extension_until}.",
+    fix="Raise `targetSdk` to the required level and test the behaviour changes of each level "
+    "you skip.",
     example="""[BLOCKER] target-api: Targets the API level Google Play requires
   - (blocker) Targets API 35; Google Play needs API 36.
       Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).
       Fix: Set targetSdk = 36 and test the behaviour changes of each level.""",
     limitations=(
-        "Android XR apps are checked against the phone and tablet level: Google's pages don't "
+        "Android XR apps are held to the phone and tablet level, because Google's pages don't "
         "say how Play recognises them.",
     ),
 )
@@ -55,6 +57,16 @@ class TargetApi:
                 source=rule.source,
             )
 
+        if target is None and app.manifest.target_sdk_is_reference:
+            return [
+                finding(
+                    Level.NOTE,
+                    "targetSdkVersion is set through a resource reference, which storeready "
+                    "doesn't resolve.",
+                    f"Check that it resolves to API {levels['level']} or higher.",
+                    "Set targetSdkVersion as a number in the build file.",
+                )
+            ]
         if target is None:
             return [finding(Level.BLOCKER, "No target SDK in the manifest.")]
 
