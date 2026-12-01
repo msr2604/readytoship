@@ -142,7 +142,7 @@ def test_design_and_ipad_keys_change_with_the_sdk(tmp_path: Path, ctx: Ctx) -> N
     phone = IpadMultitasking().run(
         _app(tmp_path / "d", {}, UIRequiresFullScreen=True, UIDeviceFamily=[1]), ctx()
     )
-    assert _levels(phone) == [Level.OK]
+    assert _levels(phone) == [Level.BREAKS]  # TN3192: iOS 27 resizes iPhone apps too
 
 
 # --- upload-settings ------------------------------------------------------------------
@@ -351,7 +351,7 @@ def test_listed_sdks_need_manifests(tmp_path: Path, ctx: Ctx) -> None:
         "sdk:Flutter": "sdk:Flutter",
         "sdk:Kingfisher": "sdk:Kingfisher",
     }
-    assert set(_levels(findings)) == {Level.BLOCKER}
+    assert set(_levels(findings)) == {Level.NOTE}
 
 
 # --- review regressions -----------------------------------------------------------------

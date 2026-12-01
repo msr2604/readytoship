@@ -4,7 +4,10 @@ ITMS-90683).
 
 Apple's key pages name the resource ("APIs that access the device's camera"), not symbols, so
 the classes and selectors below are readytoship's mapping. A class reference is treated as
-use; a selector name alone is weaker evidence, so it is only a note.
+use; a selector name alone is weaker evidence, so it is only a note. For calendars and tracking
+it is the other way round: the class is also used without asking for access (EventKitUI's
+editor, reading the tracking status), so only the selector that requests access is treated as
+use and the class alone is a note.
 """
 
 from __future__ import annotations
@@ -23,15 +26,16 @@ from readytoship.core import (
     Platform,
     is_array,
 )
-from readytoship.ios.model import CodeBundle, IosApp, setting
+from readytoship.ios.model import CodeBundle, IosApp, setting, settings
 
 DOC = CheckDoc(
     reads=("Binaries", "Info.plist"),
     what="Looks for code that uses protected resources (camera, microphone, photos, location, "
     "contacts, calendars, Bluetooth, Face ID, motion, speech, tracking, health) and checks "
     "that Info.plist has the matching `NS…UsageDescription` purpose string.",
-    why="Without a purpose string, accessing the resource crashes the app, and App Review "
-    "rejects apps whose code accesses these resources without one; App Store Connect also "
+    why="Without a purpose string, accessing the resource crashes the app (for calendars, iOS "
+    "17 and later deny the request instead), and App Review rejects apps whose code accesses "
+    "these resources without one; App Store Connect also "
     "flags it on upload (ITMS-90683). Code in SDKs counts, even for features the app never "
     "uses.",
     fix="Add the purpose string with a sentence that explains why the app needs access, or "
@@ -41,18 +45,43 @@ DOC = CheckDoc(
     limitations=(
         "Use is found from imported classes and symbols. A selector name on its own is weaker "
         "evidence and is reported as a note.",
+        "Calendars and tracking are judged by the selectors that request access "
+        "(`requestFullAccessToEventsWithCompletion:`, `requestWriteOnlyAccessToEventsWithCompletion:`, "
+        "`requestAccessToEntityType:completion:`, `requestTrackingAuthorizationWithCompletionHandler:`). "
+        "`EKEventStore` or `ATTrackingManager` alone is only a note: presenting EventKitUI's editor "
+        "needs no calendar access on iOS 17 and later, and reading the tracking status needs no "
+        "purpose string.",
+        "Since iOS 17, calendar access needs `NSCalendarsFullAccessUsageDescription` or "
+        "`NSCalendarsWriteOnlyAccessUsageDescription`; with only the older "
+        "`NSCalendarsUsageDescription`, iOS denies every request instead of crashing, so that "
+        "is reported as breaks.",
+        "Code in an extension is judged against the extension's own Info.plist; if only the "
+        "app has the key, that is a note. App Clips and Watch apps run as their own apps, so "
+        "they are judged like the app.",
     ),
     since="0.2.0",
 )
+
+
+CRASHES = "access crashes the app"
 
 
 @dataclass(frozen=True)
 class Resource:
     keys: tuple[str, ...]  # any one of these satisfies it
     label: str
-    classes: tuple[str, ...] = ()
-    selectors: tuple[str, ...] = ()
-    symbols: tuple[str, ...] = ()
+    classes: tuple[str, ...] = ()  # strong evidence
+    selectors: tuple[str, ...] = ()  # weak evidence: a selector name alone
+    symbols: tuple[str, ...] = ()  # strong evidence
+    requests: tuple[str, ...] = ()  # selectors that request access: strong evidence
+    weak_classes: tuple[str, ...] = ()  # classes also used without access: weak evidence
+    # Evidence `shared_with` explains instead (EKEventStore and requestAccessToEntityType:
+    # serve reminders too): with one of those keys present, shared classes don't count and
+    # shared requests are only weak.
+    shared: tuple[str, ...] = ()
+    shared_with: tuple[str, ...] = ()
+    legacy: tuple[str, ...] = ()  # older keys iOS no longer honours: requests are denied
+    effect: str = CRASHES  # what happens without the key
 
 
 def _c(*names: str) -> tuple[str, ...]:
@@ -94,11 +123,22 @@ RESOURCES = (
         selectors=("requestAlwaysAuthorization",),
     ),
     Resource(("NSContactsUsageDescription",), "contacts", _c("CNContactStore")),
+    # "Accessing the event store" (EventKit): on iOS 17 and later EventKitUI's editor runs out
+    # of process and needs no calendar access, and with no key or only NSCalendarsUsageDescription
+    # iOS denies every access request.
     Resource(
-        # Since iOS 17, NSCalendarsUsageDescription alone gets every request denied.
         ("NSCalendarsFullAccessUsageDescription", "NSCalendarsWriteOnlyAccessUsageDescription"),
         "calendars",
-        _c("EKEventStore"),
+        requests=(
+            "requestFullAccessToEventsWithCompletion:",
+            "requestWriteOnlyAccessToEventsWithCompletion:",
+            "requestAccessToEntityType:completion:",
+        ),
+        weak_classes=_c("EKEventStore"),
+        shared=("_OBJC_CLASS_$_EKEventStore", "requestAccessToEntityType:completion:"),
+        shared_with=("NSRemindersFullAccessUsageDescription", "NSRemindersUsageDescription"),
+        legacy=("NSCalendarsUsageDescription",),
+        effect="iOS 17 and later deny every access request",
     ),
     Resource(
         ("NSRemindersFullAccessUsageDescription",),
@@ -128,10 +168,12 @@ RESOURCES = (
     Resource(
         ("NSSpeechRecognitionUsageDescription",), "speech recognition", _c("SFSpeechRecognizer")
     ),
+    # Only the request needs the key; ad SDKs reference ATTrackingManager to read the status.
     Resource(
         ("NSUserTrackingUsageDescription",),
         "tracking (AppTrackingTransparency)",
-        _c("ATTrackingManager"),
+        requests=("requestTrackingAuthorizationWithCompletionHandler:",),
+        weak_classes=_c("ATTrackingManager"),
     ),
     Resource(
         ("NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription"),  # read or write
@@ -157,18 +199,29 @@ class UsageDescriptions:
         findings = []
         devices = _devices(app)
         localized = {b.label: b.localized_keys for b in app.bundles}
-        for owner, info, bundles in _plists(app):
+        for owner, kind, info, bundles in _plists(app):
             for resource in RESOURCES:
-                if _has_purpose(info, resource, devices):
+                if _has_purpose(info, resource.keys, devices):
                     continue
-                evidence = _evidence(bundles, resource)
+                explained = _has_any(info, resource.shared_with)
+                evidence, strong = _evidence(bundles, resource, explained)
                 if not evidence:
                     continue
-                host_has_it = owner != "the app" and _has_purpose(app.info, resource, devices)
+                # Only an extension borrows its host's permission; App Clips and Watch apps
+                # are apps of their own and crash or are denied like one.
+                host_has_it = kind == "extension" and _has_purpose(app.info, resource.keys, devices)
                 only_localized = bool(localized.get(owner, frozenset()) & set(resource.keys))
+                legacy = bool(resource.legacy) and _has_purpose(info, resource.legacy, devices)
                 findings.append(
                     self._finding(
-                        owner, resource, evidence, rule.source, host_has_it, only_localized
+                        owner,
+                        resource,
+                        evidence,
+                        strong,
+                        rule.source,
+                        host_has_it,
+                        only_localized,
+                        legacy,
                     )
                 )
         findings += _unreadable(self.info.id, app, rule.source)
@@ -189,36 +242,53 @@ class UsageDescriptions:
         owner: str,
         resource: Resource,
         evidence: tuple[Evidence, ...],
+        strong: bool,
         source: str,
         host_has_it: bool,
         only_localized: bool = False,
+        legacy: bool = False,
     ) -> Finding:
-        strong = any(e.kind == "symbol" for e in evidence)
+        key = resource.keys[0]
+        plist = "Info.plist" if owner == "the app" else f"{owner}/Info.plist"
+        level = Level.BLOCKER if strong else Level.NOTE
         if only_localized:
+            level = Level.NOTE
             why = (
                 "The key is only in a localized InfoPlist.strings, which is meant to translate "
                 "keys already in Info.plist. App Store Connect accepts this: accepted App Store "
                 "apps ship like it. Add the key to Info.plist too, to be safe."
             )
         elif host_has_it:
+            level = Level.NOTE
             why = (
                 "The app's Info.plist has this key but the extension's doesn't, so access from "
                 "the extension is denied. App Store Connect accepts this: accepted App Store "
                 "apps ship like it."
             )
+        elif legacy:
+            level = Level.BREAKS if strong else Level.NOTE
+            why = (
+                f"{plist} has only the older {', '.join(resource.legacy)}. Since iOS 17, "
+                f"iOS denies every access request unless {' or '.join(resource.keys)} is set."
+            )
         else:
             why = (
-                "Without a purpose string, access crashes the app, and App Review rejects apps "
+                f"Without a purpose string, {resource.effect}, and App Review rejects apps "
                 "with such code (App Store Connect flags it as ITMS-90683)."
             )
         if not strong:
-            why += " Only a selector name was found, so the code may never call it."
+            if resource.requests:
+                names = ", ".join(n.removeprefix("_OBJC_CLASS_$_") for n in resource.weak_classes)
+                why += (
+                    f" No request for access was found, only {names} or a selector name, "
+                    "which is also used without asking for access."
+                )
+            else:
+                why += " Only a selector name was found, so the code may never call it."
         shown = ", ".join(f"{e.location}: {e.detail}" for e in evidence[:2])
-        key = resource.keys[0]
-        plist = "Info.plist" if owner == "the app" else f"{owner}/Info.plist"
         return Finding(
             self.info.id,
-            Level.BLOCKER if strong and not host_has_it and not only_localized else Level.NOTE,
+            level,
             subject=key if owner == "the app" else f"{owner}:{key}",
             title=f"Code uses {resource.label} ({shown}) but {plist} has no {key}.",
             detail=why,
@@ -229,12 +299,15 @@ class UsageDescriptions:
         )
 
 
-def _has_purpose(info: Mapping[str, Any], resource: Resource, devices: Sequence[str]) -> bool:
+def _has_purpose(info: Mapping[str, Any], keys: Sequence[str], devices: Sequence[str]) -> bool:
     """A purpose string for every device the app runs on: "key~ipad" alone doesn't cover
     iPhone."""
-    return all(
-        any(_purpose(setting(info, key, device)) for key in resource.keys) for device in devices
-    )
+    return all(any(_purpose(setting(info, key, device)) for key in keys) for device in devices)
+
+
+def _has_any(info: Mapping[str, Any], keys: Sequence[str]) -> bool:
+    """A purpose string for any device."""
+    return any(_purpose(v) for key in keys for v in settings(info, key))
 
 
 def _devices(app: IosApp) -> tuple[str, ...]:
@@ -244,37 +317,53 @@ def _devices(app: IosApp) -> tuple[str, ...]:
     return found or ("iphone",)
 
 
-def _plists(app: IosApp) -> list[tuple[str, Mapping[str, Any], list[CodeBundle]]]:
-    """(owner label, governing Info.plist, the bundles whose code it governs). Code is
-    governed by the nearest enclosing extension or nested app with its own Info.plist,
-    including the frameworks inside it, and by the app's Info.plist otherwise."""
-    hosts = {b.path: b for b in app.bundles if b.info is not None}
-    out: list[tuple[str, Mapping[str, Any], list[CodeBundle]]] = [("the app", app.info, [])]
-    by_host = {"": out[0][2]}
+def _plists(app: IosApp) -> list[tuple[str, str, Mapping[str, Any], list[CodeBundle]]]:
+    """(owner label, owner kind, governing Info.plist, the bundles whose code it governs).
+    Code is governed by the nearest enclosing extension or nested app with its own
+    Info.plist, including the frameworks inside it, and by the app's Info.plist otherwise."""
+    hosts = {b.path: b for b in app.bundles if b.info is not None and b.path}
+    out: list[tuple[str, str, Mapping[str, Any], list[CodeBundle]]] = [
+        ("the app", "app", app.info, [])
+    ]
+    by_host = {"": out[0][3]}
     for path, b in hosts.items():
         assert b.info is not None
-        out.append((path, b.info, []))
-        by_host[path] = out[-1][2]
+        out.append((path, b.kind, b.info, []))
+        by_host[path] = out[-1][3]
     for b in app.bundles:
         by_host.get(b.host, by_host[""]).append(b)
     return out
 
 
-def _evidence(bundles: list[CodeBundle], resource: Resource) -> tuple[Evidence, ...]:
-    """Imported classes and symbols first (strong), then selector names (weak), per binary."""
+def _evidence(
+    bundles: list[CodeBundle], resource: Resource, explained: bool = False
+) -> tuple[tuple[Evidence, ...], bool]:
+    """(evidence, whether any of it is strong): strong evidence first, then weak, per binary.
+    `explained`: a `shared_with` key is present, so shared evidence counts less."""
     strong: set[Evidence] = set()
     weak: set[Evidence] = set()
+
+    def symbol(name: str) -> Evidence:
+        return Evidence("symbol", name.removeprefix("_OBJC_CLASS_$_").lstrip("_"), path)
+
     for bundle in bundles:
         for binary in bundle.binaries:
-            for symbol in (*resource.classes, *resource.symbols):
-                if symbol in binary.symbols:
-                    name = symbol.removeprefix("_OBJC_CLASS_$_").lstrip("_")
-                    strong.add(Evidence("symbol", name, binary.path))
+            path = binary.path
+            for name in (*resource.classes, *resource.symbols):
+                if name in binary.symbols:
+                    strong.add(symbol(name))
+            for name in resource.weak_classes:
+                if name in binary.symbols and not (explained and name in resource.shared):
+                    weak.add(symbol(name))
+            for selector in resource.requests:
+                if binary.has_selector(selector):
+                    found = Evidence("selector", selector, path)
+                    (weak if explained and selector in resource.shared else strong).add(found)
             for selector in resource.selectors:
                 if binary.has_selector(selector):
-                    weak.add(Evidence("selector", selector, binary.path))
+                    weak.add(Evidence("selector", selector, path))
     order = lambda e: (e.location, e.detail)  # noqa: E731
-    return (*sorted(strong, key=order), *sorted(weak, key=order))
+    return (*sorted(strong, key=order), *sorted(weak, key=order)), bool(strong)
 
 
 def _purpose(value: object) -> bool:

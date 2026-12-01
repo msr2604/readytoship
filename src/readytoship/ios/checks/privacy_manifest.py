@@ -27,7 +27,8 @@ DOC = CheckDoc(
     why="Since {ios.privacy.since}, Apple's documentation requires apps whose code uses a "
     "required-reason API to declare it, with an approved reason, in a `PrivacyInfo.xcprivacy`, "
     "and App Store Connect sends an ITMS-91053 notice when it finds undeclared use. In practice "
-    "it isn't a refusal: App Store apps were updated in 2026 with no privacy manifest at all, "
+    "it isn't a refusal: App Store apps were updated in 2026 with no privacy manifest at all "
+    "(https://github.com/msr2604/readytoship/blob/main/studies/appstore-crosscheck/README.md), "
     "so readytoship reports it as a note. Declare it anyway; Apple can enforce the rule at any "
     "time.",
     fix="Declare the category and an approved reason in the app's privacy manifest, or update "

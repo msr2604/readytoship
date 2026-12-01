@@ -6,7 +6,7 @@ import plistlib
 import re
 import zipfile
 import zlib
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
@@ -17,6 +17,8 @@ from readytoship.ios.model import Binary, CodeBundle, IosApp, PrivacyManifest, R
 MANIFEST = "PrivacyInfo.xcprivacy"
 MAX_FILE = 1 << 30  # 1 GiB: a larger single file is refused (zip bombs, corrupt sizes)
 MAX_CODE = 3 << 29  # 1.5 GiB: the most binary code read from one app, all bundles together
+MAX_DATA_FILE = 16 << 20  # 16 MiB: the largest property list or .strings file read
+MAX_DATA = 64 << 20  # 64 MiB: the most property-list and .strings bytes read from one app
 _BUNDLE_SUFFIXES = (".framework", ".appex", ".app")  # each has its own code and manifest
 
 
@@ -118,10 +120,25 @@ def _app_root(path: Path, listing: list[str]) -> str:
 def _build(path: Path, source: _Source) -> IosApp:
     names = source.names()
     code_read = 0
+    data_read = 0
     if "Info.plist" not in names:
         raise LoadError(f"{path} has no Info.plist")
+
+    def read_data(name: str) -> bytes:
+        """A property list or .strings file, within the per-file and per-app data limits."""
+        nonlocal data_read
+        size = source.size(name)
+        if size > MAX_DATA_FILE:
+            raise LoadError(f"{name} is larger than {MAX_DATA_FILE >> 20} MiB; refusing to "
+                            "read it")  # fmt: skip
+        data_read += size
+        if data_read > MAX_DATA:
+            raise LoadError(f"the app has more than {MAX_DATA >> 20} MiB of property lists and "
+                            ".strings files; refusing to read them all")  # fmt: skip
+        return source.read(name)
+
     try:
-        info = _plist(_read(source, "Info.plist"))
+        info = _plist(read_data("Info.plist"))
     except ValueError as e:
         raise LoadError(f"{path}: unreadable Info.plist ({e})") from e
 
@@ -147,7 +164,7 @@ def _build(path: Path, source: _Source) -> IosApp:
         for n in own:
             if "/" in n[len(prefix) :] and not n.endswith(".dylib"):
                 continue  # only top-level files and dylibs are this bundle's code
-            if not macho.is_macho(source.head(n, 4)):
+            if not macho.is_macho(source.head(n, 8)):
                 continue  # read whole files only when they are code
             nonlocal code_read
             code_read += source.size(n)
@@ -162,7 +179,7 @@ def _build(path: Path, source: _Source) -> IosApp:
             except macho.MachOError as e:
                 binaries.append(Binary(n, frozenset(), Binary.names_in(data), error=str(e)))
         manifests = tuple(
-            _manifest(n, source)
+            _manifest(n, read_data(n))
             for n in own
             if PurePosixPath(n).name == MANIFEST
             and (n == prefix + MANIFEST or _in_resource_bundle(n, prefix))
@@ -170,14 +187,16 @@ def _build(path: Path, source: _Source) -> IosApp:
         own_info = None
         if kind in ("extension", "nested-app") and prefix + "Info.plist" in names:
             try:
-                own_info = _plist(_read(source, prefix + "Info.plist"))
+                own_info = _plist(read_data(prefix + "Info.plist"))
+            except LoadError:
+                raise  # a size limit: refuse the app, as for every other file
             except ValueError:
                 own_info = None
         localized = frozenset(
             key
             for n in own
             if kind != "framework" and _is_info_strings(n[len(prefix) :])
-            for key in _strings_keys(_read(source, n))
+            for key in _strings_keys(read_data(n))
         )
         return CodeBundle(
             prefix.rstrip("/"),
@@ -213,9 +232,9 @@ def _read(source: _Source, name: str) -> bytes:
     return source.read(name)
 
 
-def _manifest(name: str, source: _Source) -> PrivacyManifest:
+def _manifest(name: str, data: bytes) -> PrivacyManifest:
     try:
-        return PrivacyManifest(name, _plist(_read(source, name)))
+        return PrivacyManifest(name, _plist(data))
     except ValueError as e:
         return PrivacyManifest(name, None, str(e))
 
@@ -250,7 +269,60 @@ def _is_info_strings(rest: str) -> bool:
     return parts[0].endswith(".lproj") and parts[1].lower() == "infoplist.strings"
 
 
-_STRINGS_ENTRY = re.compile(r'"((?:[^"\\]|\\.)+)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;')
+# One token of a text .strings file, after any whitespace. Every alternative moves forward
+# without backtracking, and an unclosed comment or string runs to the end of the file, so the
+# scan is linear in the file size (a single pattern for a whole entry is quadratic on "\"\"\"...).
+_STRINGS_TOKEN = re.compile(
+    r"""\s*+(?:(?P<comment>//[^\n]*+|/\*(?:[^*]++|\*(?!/))*+(?:\*/)?)
+    |"(?P<quoted>(?:[^"\\]++|\\.?)*+)(?P<closed>"?)
+    |(?P<word>[\w$+/:.\-]++)
+    |(?P<mark>.)
+    |\Z)""",
+    re.VERBOSE | re.DOTALL,
+)
+_STRINGS_ESCAPE = re.compile(r"\\(U[0-9a-fA-F]{4}|.)", re.DOTALL)
+_STRINGS_ESCAPES = {"n": "\n", "t": "\t", "r": "\r"}
+
+
+def _unescape(text: str) -> str:
+    def one(m: re.Match[str]) -> str:
+        e = m.group(1)
+        return chr(int(e[1:], 16)) if len(e) == 5 else _STRINGS_ESCAPES.get(e, e)
+
+    return _STRINGS_ESCAPE.sub(one, text)
+
+
+def _strings_entries(text: str) -> Iterator[tuple[str, str]]:
+    """The `key = value;` pairs of an old-style .strings file, in one pass. Keys and values are
+    quoted (with backslash escapes) or bare words; comments are skipped. A malformed entry is
+    dropped and scanning carries on at the next string."""
+    key = value = None
+    step = 0  # 0: want a key, 1: want "=", 2: want a value, 3: want ";"
+    for m in _STRINGS_TOKEN.finditer(text):
+        kind = m.lastgroup
+        if kind in ("quoted", "closed"):
+            if not m["closed"]:
+                return  # the file ends inside a string
+            token: str | None = _unescape(m["quoted"])
+        elif kind == "word":
+            token = m["word"]
+        elif kind == "mark":
+            token = None
+        else:
+            continue  # a comment, or the end of the file
+        mark = m["mark"]
+        if step == 1 and mark == "=":
+            step = 2
+        elif step == 2 and token is not None:
+            value, step = token, 3
+        elif step == 3 and mark == ";":
+            assert key is not None and value is not None
+            yield key, value
+            step = 0
+        elif token is not None:
+            key, step = token, 1  # a new entry starts here
+        else:
+            step = 0
 
 
 def _strings_keys(data: bytes) -> frozenset[str]:
@@ -265,7 +337,7 @@ def _strings_keys(data: bytes) -> frozenset[str]:
         text = data.decode(encoding)
     except UnicodeDecodeError:
         return frozenset()
-    return frozenset(k for k, v in _STRINGS_ENTRY.findall(text) if v.strip())
+    return frozenset(k for k, v in _strings_entries(text) if v.strip())
 
 
 def _plist(data: bytes) -> Mapping[str, Any]:

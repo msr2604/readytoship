@@ -16,6 +16,10 @@ LAUNCH_SCREEN_KEYS = (
     "UILaunchScreens",
 )
 
+# TN3208's launch-screen requirement covers iPhone and iPad apps, not tvOS, visionOS or
+# watchOS builds.
+_IOS = {"iphoneos", "iphonesimulator"}
+
 _ATS_OVERRIDES = (
     "NSAllowsArbitraryLoadsForMedia",
     "NSAllowsArbitraryLoadsInWebContent",
@@ -28,14 +32,18 @@ DOC = CheckDoc(
     what="Checks three Info.plist settings that affect submission: a launch screen, the export "
     "compliance key `ITSAppUsesNonExemptEncryption`, and a blanket App Transport Security "
     "exception (`NSAllowsArbitraryLoads`).",
-    why="Apps built with the iOS {ios.upload.launch_screen_required_from_sdk} SDK need a launch "
-    "screen to be submitted; Apple states this in TN3208, and App Store Connect rejects such "
+    why="iPhone and iPad apps built with the iOS {ios.upload.launch_screen_required_from_sdk} "
+    "SDK need a launch screen to be submitted; Apple states this in TN3208, and App Store Connect rejects such "
     "uploads with ITMS-90870. Without the export compliance key, App Store Connect asks its "
     "export questions on every upload. A blanket ATS exception has to be justified in App "
     "Review.",
     fix="Add a launch storyboard or a `UILaunchScreen` dictionary, set "
     "`ITSAppUsesNonExemptEncryption`, and replace a blanket ATS exception with exceptions for "
     "the domains that need it.",
+    limitations=(
+        "The launch screen is checked only for iPhone and iPad builds (an `iphoneos` or "
+        "`iphonesimulator` SDK, or an unknown one), not for tvOS, visionOS or watchOS.",
+    ),
     example="""[NOTE] upload-settings: Info.plist has the keys App Store Connect asks about
   - (note) App Transport Security allows arbitrary loads.
       App Review asks for a justification when NSAllowsArbitraryLoads is YES.""",
@@ -58,8 +66,9 @@ class UploadSettings:
         findings = []
 
         required_from: int = rule["launch_screen_required_from_sdk"]
-        if not any(app.has_setting(key) for key in LAUNCH_SCREEN_KEYS):
-            _, sdk = app.sdk
+        platform, sdk = app.sdk
+        is_ios = platform in _IOS or sdk is None
+        if is_ios and not any(app.has_setting(key) for key in LAUNCH_SCREEN_KEYS):
             built_late = sdk is not None and sdk >= required_from
             findings.append(
                 Finding(

@@ -11,6 +11,7 @@ _MH_MAGIC_32 = 0xFEEDFACE
 _FAT_MAGIC = 0xCAFEBABE
 _FAT_MAGIC_64 = 0xCAFEBABF
 _MAX_SLICES = 16  # real fat binaries hold two or three architectures
+_MAX_NAME = 4096  # longer symbol names are skipped (real ones are well under 1 KiB)
 _LC_SYMTAB = 0x2
 _N_TYPE = 0x0E
 _N_EXT = 0x01
@@ -22,11 +23,17 @@ class MachOError(ValueError):
 
 
 def is_macho(data: bytes) -> bool:
+    """Whether the first 8 bytes of a file start a Mach-O. A universal header must also give a
+    sane architecture count: 0xCAFEBABE is the Java .class magic too, where the next 4 bytes are
+    the class version (45 or more)."""
     if len(data) < 4:
         return False
-    le = struct.unpack_from("<I", data)[0]
-    be = struct.unpack_from(">I", data)[0]
-    return le in (_MH_MAGIC_64, _MH_MAGIC_32) or be in (_FAT_MAGIC, _FAT_MAGIC_64)
+    if struct.unpack_from("<I", data)[0] in (_MH_MAGIC_64, _MH_MAGIC_32):
+        return True
+    if len(data) < 8 or struct.unpack_from(">I", data)[0] not in (_FAT_MAGIC, _FAT_MAGIC_64):
+        return False
+    count: int = struct.unpack_from(">I", data, 4)[0]
+    return 1 <= count <= _MAX_SLICES
 
 
 def _guard(fn: Callable[[bytes], set[str]]) -> Callable[[bytes], set[str]]:
@@ -108,11 +115,19 @@ def _undefined(
     if base + symoff + nsyms * nlist_size > len(data):
         raise MachOError("symbol table out of range")
     names = set()
+    budget = 4 * len(data) + (1 << 20)  # the most name bytes kept, so memory follows file size
     for i in range(nsyms):
         strx, ntype, _sect, _desc, _value = struct.unpack_from(
             "<IBBH" + value, data, base + symoff + i * nlist_size
         )
         if ntype & _N_EXT and (ntype & _N_TYPE) == _N_UNDF and strx < len(strings):
-            end = strings.find(b"\0", strx)
-            names.add(strings[strx : end if end >= 0 else None].decode("utf-8", "replace"))
+            end = strings.find(b"\0", strx, strx + _MAX_NAME + 1)
+            if end < 0:
+                if len(strings) - strx > _MAX_NAME:
+                    continue  # no name ends within the limit
+                end = len(strings)
+            budget -= end - strx
+            if budget < 0:
+                raise MachOError("symbol names larger than the binary allows")
+            names.add(strings[strx:end].decode("utf-8", "replace"))
     return names
