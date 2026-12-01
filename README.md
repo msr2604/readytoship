@@ -124,7 +124,7 @@ storeready is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOT
 attribution. "Android" and "Google Play" are trademarks of Google LLC; "Apple", "App Store",
 "iOS" and "Xcode" are trademarks of Apple Inc. storeready is not affiliated with either.
 
-[pypi-badge]: https://img.shields.io/pypi/v/storeready
+[pypi-badge]: https://img.shields.io/pypi/v/storeready?color=blue
 [pypi]: https://pypi.org/project/storeready/
 [ci-badge]: https://github.com/msr2604/storeready/actions/workflows/ci.yml/badge.svg?branch=main
 [ci]: https://github.com/msr2604/storeready/actions/workflows/ci.yml
