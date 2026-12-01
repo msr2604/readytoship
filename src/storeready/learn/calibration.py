@@ -9,8 +9,9 @@ that signal's counts. Counts come from two places:
 - the local ledger, this machine's own history.
 
 The policy is deliberately simple and visible: the estimated precision is the posterior mean
-of a Beta(1, 1) prior, (right + 1) / (right + wrong + 2). With enough outcomes,
-  - a NOTE whose evidence has proven reliable is promoted to its strong_level;
+of a Beta(1, 1) prior, (right + 1) / (right + wrong + 2). With at least MIN_OUTCOMES,
+  - a NOTE whose evidence has proven reliable is promoted to its strong_level (precision
+    >= 0.9, which with this estimate means at least 8 right and none wrong, or 17 and 1);
   - a BREAKS-or-worse finding whose evidence is usually wrong is demoted to NOTE.
 Every change is written into the finding (Finding.learned), so the report says what was
 learned and from how much history. Nothing is hidden in a model.
@@ -96,6 +97,7 @@ class Calibration:
             ):
                 return finding.with_(
                     level=finding.strong_level,
+                    original_level=finding.level,
                     learned=Learned(
                         c.right, c.wrong, f"raised to {finding.strong_level.label}: {history}."
                     ),
@@ -104,6 +106,7 @@ class Calibration:
                 return finding.with_(
                     level=Level.NOTE,
                     strong_level=finding.level,
+                    original_level=finding.level,
                     learned=Learned(c.right, c.wrong, f"lowered to note: {history}."),
                 )
         return finding.with_(learned=Learned(c.right, c.wrong, f"{history}."))

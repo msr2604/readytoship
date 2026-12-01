@@ -15,7 +15,12 @@ _MARK = {
 }
 
 
-def render(report: Report, frameworks: Sequence[str] = (), verbose: bool = False) -> str:
+def render(
+    report: Report,
+    frameworks: Sequence[str] = (),
+    verbose: bool = False,
+    show_suppressed: bool = False,
+) -> str:
     ident = report.app.identity
     lines = [f"{ident.label}  — rules as of {report.ctx.today}"]
     if frameworks:
@@ -26,25 +31,35 @@ def render(report: Report, frameworks: Sequence[str] = (), verbose: bool = False
     for info in sorted(report.checks, key=lambda i: -_worst(report.for_check(i.id))):
         found = report.for_check(info.id)
         problems = [f for f in found if f.level > Level.OK]
-        if not problems:
+        failed = [e for e in report.errors if e.check == info.id]
+        if failed:
+            lines.append(f"[ERROR] {info.id}: {info.title}")
+            lines.extend(f"  - the check failed: {e.message}" for e in failed)
+        elif not problems:
             ok = next((f for f in found if f.level is Level.OK), None)
             lines.append(f"[OK] {info.id}: {ok.title if ok else info.title}")
             if verbose and ok and ok.detail:
                 lines.append(f"    {ok.detail}")
             continue
-        worst = _worst(problems)
-        lines.append(f"[{_MARK[worst]}] {info.id}: {info.title}")
+        else:
+            lines.append(f"[{_MARK[_worst(problems)]}] {info.id}: {info.title}")
         for f in problems:
             lines.extend(_finding(f, verbose))
         lines.append("")
 
+    checks = {i.id for i in report.checks}
     for error in report.errors:
-        lines.append(f"[ERROR] {error.check}: the check failed ({error.message}).")
+        if error.check not in checks:  # enrichers and other non-check failures
+            lines.append(f"[ERROR] {error.check}: {error.message}")
     if report.suppressed:
-        lines.append(
-            f"Suppressed by baseline or feedback: {len(report.suppressed)} "
-            "(--show-suppressed to list)."
-        )
+        if show_suppressed:
+            lines.append("Suppressed by baseline or feedback:")
+            lines.extend(f"  - {f.title} ({f.id})" for f in report.suppressed)
+        else:
+            lines.append(
+                f"Suppressed by baseline or feedback: {len(report.suppressed)} "
+                "(--show-suppressed to list)."
+            )
     if report.stale_rules:
         lines.append(
             "Rules not re-checked against their sources for over 90 days: "

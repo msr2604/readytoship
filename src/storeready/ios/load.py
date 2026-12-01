@@ -4,37 +4,81 @@ from __future__ import annotations
 
 import plistlib
 import zipfile
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Protocol
 
-from storeready.core import LoadError
+from storeready.core import LoadError, freeze
 from storeready.ios.formats import macho
 from storeready.ios.model import Binary, CodeBundle, IosApp, PrivacyManifest, ResourceBundle
 
 MANIFEST = "PrivacyInfo.xcprivacy"
+MAX_FILE = 1 << 30  # 1 GiB: larger files in an app are refused (zip bombs, corrupt sizes)
+_BUNDLE_SUFFIXES = (".framework", ".appex", ".app")  # each has its own code and manifest
+
+
+class _Source(Protocol):
+    """The files of one .app, from a folder or from inside an .ipa."""
+
+    def names(self) -> list[str]: ...
+    def size(self, name: str) -> int: ...
+    def head(self, name: str, n: int) -> bytes: ...
+    def read(self, name: str) -> bytes: ...
+
+
+class _Folder:
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def names(self) -> list[str]:
+        return [p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file()]
+
+    def size(self, name: str) -> int:
+        return (self.root / name).stat().st_size
+
+    def head(self, name: str, n: int) -> bytes:
+        with (self.root / name).open("rb") as f:
+            return f.read(n)
+
+    def read(self, name: str) -> bytes:
+        return (self.root / name).read_bytes()
+
+
+class _Zip:
+    def __init__(self, zf: zipfile.ZipFile, root: str) -> None:
+        self.zf, self.root = zf, root
+
+    def names(self) -> list[str]:
+        return [
+            n[len(self.root) :]
+            for n in self.zf.namelist()
+            if n.startswith(self.root) and n != self.root and not n.endswith("/")
+        ]
+
+    def size(self, name: str) -> int:
+        return self.zf.getinfo(self.root + name).file_size
+
+    def head(self, name: str, n: int) -> bytes:
+        with self.zf.open(self.root + name) as f:
+            return f.read(n)
+
+    def read(self, name: str) -> bytes:
+        return self.zf.read(self.root + name)
 
 
 def load(paths: Sequence[Path]) -> IosApp:
     if len(paths) != 1:
         raise LoadError("check one iOS app at a time")
     path = paths[0]
-    if path.is_dir() and path.suffix == ".app":
-        names = [p.relative_to(path).as_posix() for p in path.rglob("*") if p.is_file()]
-        return _build(path, names, lambda n: (path / n).read_bytes())
+    if path.is_dir() and path.suffix.lower() == ".app":
+        return _build(path, _Folder(path))
     if path.suffix.lower() == ".ipa":
         try:
             zf = zipfile.ZipFile(path)
         except (zipfile.BadZipFile, OSError) as e:
             raise LoadError(f"cannot open {path}: {e}") from e
         with zf:
-            root = _app_root(path, zf.namelist())
-            names = [
-                n[len(root) :]
-                for n in zf.namelist()
-                if n.startswith(root) and n != root and not n.endswith("/")
-            ]
-            return _build(path, names, lambda n: zf.read(root + n))
+            return _build(path, _Zip(zf, _app_root(path, zf.namelist())))
     raise LoadError(f"{path} is not an .ipa or a .app folder")
 
 
@@ -42,20 +86,21 @@ def _app_root(path: Path, listing: list[str]) -> str:
     roots = {
         "/".join(n.split("/")[:2])
         for n in listing
-        if n.startswith("Payload/") and n.split("/")[1].endswith(".app")
+        if n.startswith("Payload/") and n.split("/")[1].lower().endswith(".app")
     }
     if not roots:  # some build scripts zip the .app without the Payload folder
-        roots = {n.split("/")[0] for n in listing if n.split("/")[0].endswith(".app")}
+        roots = {n.split("/")[0] for n in listing if n.split("/")[0].lower().endswith(".app")}
     if len(roots) != 1:
         raise LoadError(f"{path} must hold exactly one Payload/*.app")
     return roots.pop() + "/"
 
 
-def _build(path: Path, names: list[str], read: Callable[[str], bytes]) -> IosApp:
+def _build(path: Path, source: _Source) -> IosApp:
+    names = source.names()
     if "Info.plist" not in names:
         raise LoadError(f"{path} has no Info.plist")
     try:
-        info = _plist(read("Info.plist"))
+        info = _plist(_read(source, "Info.plist"))
     except ValueError as e:
         raise LoadError(f"{path}: unreadable Info.plist ({e})") from e
 
@@ -65,15 +110,16 @@ def _build(path: Path, names: list[str], read: Callable[[str], bytes]) -> IosApp
         for n in own:
             if "/" in n[len(prefix) :] and not n.endswith(".dylib"):
                 continue  # only top-level files and dylibs are this bundle's code
-            data = read(n)
-            if macho.is_macho(data):
-                try:
-                    symbols = frozenset(macho.imported_symbols(data))
-                except macho.MachOError:
-                    symbols = frozenset()
-                binaries.append(Binary(n, symbols, data))
+            if not macho.is_macho(source.head(n, 4)):
+                continue  # read whole files only when they are code
+            data = _read(source, n)
+            try:
+                symbols = frozenset(macho.imported_symbols(data))
+            except macho.MachOError:
+                symbols = frozenset()
+            binaries.append(Binary(n, symbols, data))
         manifests = tuple(
-            _manifest(n, read)
+            _manifest(n, source)
             for n in own
             if PurePosixPath(n).name == MANIFEST
             and (n == prefix + MANIFEST or _in_resource_bundle(n, prefix))
@@ -82,28 +128,39 @@ def _build(path: Path, names: list[str], read: Callable[[str], bytes]) -> IosApp
 
     bundles = [bundle("", str(info.get("CFBundleName", path.stem)), "app")]
     for prefix in sorted({_owner(n) for n in names} - {""}):
-        kind = "framework" if prefix.endswith(".framework/") else "extension"
-        bundles.append(bundle(prefix, PurePosixPath(prefix).stem, kind))
+        bundles.append(bundle(prefix, PurePosixPath(prefix).stem, _kind(prefix)))
     resources = sorted(
         {n.split("/")[0] for n in names if n.split("/")[0].endswith(".bundle") and "/" in n}
     )
     resource_bundles = tuple(ResourceBundle(r, f"{r}/{MANIFEST}" in names) for r in resources)
-    return IosApp((path,), info, tuple(bundles), resource_bundles)
+    return IosApp((path,), freeze(info), tuple(bundles), resource_bundles)
 
 
-def _manifest(name: str, read: Callable[[str], bytes]) -> PrivacyManifest:
+def _read(source: _Source, name: str) -> bytes:
+    if source.size(name) > MAX_FILE:
+        raise LoadError(f"{name} is larger than {MAX_FILE >> 20} MB; refusing to read it")
+    return source.read(name)
+
+
+def _manifest(name: str, source: _Source) -> PrivacyManifest:
     try:
-        return PrivacyManifest(name, _plist(read(name)))
+        return PrivacyManifest(name, freeze(_plist(_read(source, name))))
     except ValueError as e:
         return PrivacyManifest(name, None, str(e))
 
 
+def _kind(prefix: str) -> str:
+    suffix = PurePosixPath(prefix).suffix
+    return {".framework": "framework", ".appex": "extension"}.get(suffix, "nested-app")
+
+
 def _owner(name: str) -> str:
-    """The innermost framework or extension folder holding a file, or "" for the app."""
+    """The innermost framework, extension or nested app (App Clip, Watch app) folder holding a
+    file, or "" for the app itself."""
     parts = name.split("/")
     owner = ""
     for i, part in enumerate(parts[:-1]):
-        if part.endswith((".framework", ".appex")):
+        if part.endswith(_BUNDLE_SUFFIXES):
             owner = "/".join(parts[: i + 1]) + "/"
     return owner
 
@@ -117,8 +174,8 @@ def _in_resource_bundle(name: str, prefix: str) -> bool:
 def _plist(data: bytes) -> dict[str, Any]:
     try:
         value = plistlib.loads(data)
-    except (plistlib.InvalidFileException, ValueError, OverflowError) as e:
-        raise ValueError(str(e) or "not a property list") from e
+    except Exception as e:  # plistlib raises many types on malformed input (expat, binascii...)
+        raise ValueError(f"not a property list ({type(e).__name__}: {e})") from e
     if not isinstance(value, dict):
         raise ValueError("the top level is not a dictionary")
     return value

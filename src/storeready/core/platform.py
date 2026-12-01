@@ -16,6 +16,11 @@ class LoadError(ValueError):
     """The input is not an app this platform can read. The message is shown to the user."""
 
 
+class UsageError(ValueError):
+    """The command was used wrongly (bad option, unknown check, wrong baseline...). The
+    message is shown to the user."""
+
+
 @dataclass(frozen=True)
 class PlatformSupport:
     platform: Platform

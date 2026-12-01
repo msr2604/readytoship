@@ -1,19 +1,33 @@
-"""Every privacy manifest must be a valid property list, and every declared category must
-use approved reason codes (App Store Connect rejects invalid manifests, ITMS-91056)."""
+"""Every privacy manifest must be valid: App Store Connect rejects invalid ones (ITMS-91056).
+The rules are Apple's TN3181: key types, approved reason codes per category, and the tracking
+combinations.
+
+Not every rule in TN3181 is enforced the same way. Unreadable files, wrong types, unknown
+categories and unapproved reasons are blockers. Popular SDKs inside App Store apps ship empty
+NSPrivacyAccessedAPITypes arrays (seen in Mattermost 2.46: Starscream, SwiftyJSON,
+SQLite.swift), so the structural rules are notes with their own claim, which calibration can
+raise once stores are seen rejecting them.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
-from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
+from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform, is_array
 from storeready.ios.model import IosApp, PrivacyManifest
 
-TOP_LEVEL = {
-    "NSPrivacyTracking": bool,
-    "NSPrivacyTrackingDomains": list,
-    "NSPrivacyCollectedDataTypes": list,
-    "NSPrivacyAccessedAPITypes": list,
-}
+PREFIX = "NSPrivacyAccessedAPICategory"
+DOCUMENTED_ONLY = "Apple's TN3181 calls this invalid, but App Store apps ship like it."
+
+
+@dataclass(frozen=True)
+class Problem:
+    key: str  # stable within the manifest, used for the finding's subject
+    what: str
+    fix: str
+    enforced: bool = True  # False: documented by Apple but seen in accepted apps
 
 
 class PrivacyReasons:
@@ -26,95 +40,142 @@ class PrivacyReasons:
 
     def run(self, app: IosApp, ctx: Context) -> list[Finding]:
         rule = ctx.rule("ios.privacy")
-        approved: dict[str, list[str]] = rule["reasons"]
-        findings: list[Finding] = []
+        approved: Mapping[str, Sequence[str]] = rule["reasons"]
+        source: str = rule["reasons_source"]
         manifests = [m for b in app.bundles for m in b.manifests]
-        for manifest in manifests:
-            for problem in _problems(manifest, approved):
-                findings.append(
-                    Finding(
-                        self.info.id,
-                        Level.BLOCKER,
-                        subject=f"{manifest.path}:{problem[0]}",
-                        title=f"{manifest.path}: {problem[1]}",
-                        detail="App Store Connect rejects apps whose privacy manifests are "
-                        "invalid (ITMS-91056).",
-                        evidence=(Evidence("manifest", problem[1], manifest.path),),
-                        fix=problem[2],
-                        source=rule["reasons_source"],
-                    )
-                )
+        findings = [
+            _finding(self.info.id, m, p, source) for m in manifests for p in problems(m, approved)
+        ]
         if findings:
             return findings
-        count = len(manifests)
-        return [
-            Finding(
-                self.info.id,
-                Level.OK,
-                "app",
-                f"{count} privacy manifest{'s' if count != 1 else ''} valid."
-                if count
-                else "No privacy manifests to validate.",
-                source=rule["reasons_source"],
-            )
-        ]
+        n = len(manifests)
+        title = (
+            f"{n} privacy manifest{'s' if n != 1 else ''} valid." if n else "No privacy manifests."
+        )
+        return [Finding(self.info.id, Level.OK, "app", title, source=source)]
 
 
-def _problems(m: PrivacyManifest, approved: dict[str, list[str]]) -> list[tuple[str, str, str]]:
-    """(stable key, what is wrong, how to fix it) for each problem in one manifest."""
+def _finding(check: str, m: PrivacyManifest, p: Problem, source: str) -> Finding:
+    return Finding(
+        check,
+        Level.BLOCKER if p.enforced else Level.NOTE,
+        subject=f"{m.path}:{p.key}",
+        title=f"{m.path}: {p.what}",
+        detail="App Store Connect rejects apps whose privacy manifests are invalid (ITMS-91056)."
+        if p.enforced
+        else DOCUMENTED_ONLY,
+        evidence=(Evidence("manifest", p.what, m.path),),
+        fix=p.fix,
+        source=source,
+        strong_level=None if p.enforced else Level.BLOCKER,
+        claim="" if p.enforced else "documented-only",
+    )
+
+
+def problems(m: PrivacyManifest, approved: Mapping[str, Sequence[str]]) -> Iterator[Problem]:
     if m.content is None:
-        return [
-            (
-                "unreadable",
-                f"not a readable property list ({m.error})",
-                "Recreate it from Xcode's App Privacy file template.",
+        yield Problem(
+            "unreadable",
+            f"not a readable property list ({m.error})",
+            "Recreate it from Xcode's App Privacy file template; check it with `plutil -lint`.",
+        )
+        return
+    yield from _tracking(m.content)
+    yield from _api_types(m.content, approved)
+    collected = m.content.get("NSPrivacyCollectedDataTypes")
+    if collected is not None and not is_array(collected):
+        yield Problem(
+            "NSPrivacyCollectedDataTypes",
+            "NSPrivacyCollectedDataTypes must be an array",
+            "Make it an array of dictionaries.",
+        )
+
+
+def _tracking(c: Mapping[str, Any]) -> Iterator[Problem]:
+    tracking = c.get("NSPrivacyTracking")
+    domains = c.get("NSPrivacyTrackingDomains")
+    if tracking is not None and not isinstance(tracking, bool):
+        yield Problem(
+            "NSPrivacyTracking", "NSPrivacyTracking must be a Boolean", "Set it to YES or NO."
+        )
+    if domains is not None:
+        if not is_array(domains) or not all(isinstance(d, str) for d in domains):
+            yield Problem(
+                "NSPrivacyTrackingDomains",
+                "NSPrivacyTrackingDomains must be an array of strings",
+                "List host names only.",
             )
-        ]
-    found: list[tuple[str, str, str]] = []
-    for key, kind in TOP_LEVEL.items():
-        if key in m.content and not isinstance(m.content[key], kind):
-            found.append(
-                (
-                    key,
-                    f"{key} must be a {kind.__name__}, not {type(m.content[key]).__name__}",
-                    f"Make {key} a {kind.__name__}.",
+            return
+        for d in domains:
+            if "/" in d or "?" in d:
+                yield Problem(
+                    f"domain:{d}",
+                    f"tracking domain {d!r} has a path, query or trailing slash",
+                    "Use the host name only, e.g. ads.example.com.",
+                    enforced=False,
                 )
-            )
-    entries: Any = m.content.get("NSPrivacyAccessedAPITypes") or []
-    if not isinstance(entries, list):
-        return found
+    has_domains = is_array(domains) and len(domains) > 0
+    if tracking is True and not has_domains:
+        yield Problem(
+            "tracking-without-domains",
+            "NSPrivacyTracking is YES but no tracking domains are listed",
+            "List the domains used for tracking.",
+            enforced=False,
+        )
+    if tracking is False and has_domains:
+        yield Problem(
+            "domains-without-tracking",
+            "tracking domains are listed but NSPrivacyTracking is NO",
+            "Set NSPrivacyTracking to YES or remove the domains.",
+            enforced=False,
+        )
+
+
+def _api_types(c: Mapping[str, Any], approved: Mapping[str, Sequence[str]]) -> Iterator[Problem]:
+    entries = c.get("NSPrivacyAccessedAPITypes")
+    if entries is None:
+        return
+    if not is_array(entries):
+        yield Problem(
+            "NSPrivacyAccessedAPITypes",
+            "NSPrivacyAccessedAPITypes must be an array of dictionaries",
+            "Fix its type.",
+        )
+        return
+    if not entries:
+        yield Problem(
+            "NSPrivacyAccessedAPITypes:empty",
+            "NSPrivacyAccessedAPITypes is empty",
+            "Remove the empty array.",
+            enforced=False,
+        )
     for i, entry in enumerate(entries):
-        if not isinstance(entry, dict):
-            found.append((f"entry{i}", f"API entry {i} is not a dictionary", "Fix the entry."))
+        if not isinstance(entry, Mapping):
+            yield Problem(f"entry{i}", f"API entry {i + 1} is not a dictionary", "Fix the entry.")
             continue
         category = entry.get("NSPrivacyAccessedAPIType")
-        reasons = entry.get("NSPrivacyAccessedAPITypeReasons")
-        if category not in approved:
-            found.append(
-                (
-                    f"type:{category}",
-                    f"unknown API category {category!r}",
-                    "Use one of Apple's NSPrivacyAccessedAPIType values.",
-                )
+        if not isinstance(category, str) or category not in approved:
+            shown = category if isinstance(category, str) else type(category).__name__
+            yield Problem(
+                f"type:{shown}",
+                f"unknown API category {shown!r}",
+                "Use one of Apple's NSPrivacyAccessedAPIType values.",
             )
             continue
-        short = str(category).removeprefix("NSPrivacyAccessedAPICategory")
-        if not isinstance(reasons, list) or not reasons:
-            found.append(
-                (
-                    f"{short}:none",
-                    f"{short} has no reasons",
-                    f"Add an approved reason: {', '.join(approved[category])}.",
-                )
+        short = category.removeprefix(PREFIX)
+        codes = approved[category]
+        reasons = entry.get("NSPrivacyAccessedAPITypeReasons")
+        if not is_array(reasons) or not reasons:
+            yield Problem(
+                f"{short}:none",
+                f"{short} has no reasons",
+                f"Add an approved reason: {', '.join(codes)}.",
             )
             continue
         for reason in reasons:
-            if reason not in approved[category]:
-                found.append(
-                    (
-                        f"{short}:{reason}",
-                        f"{short} reason {reason!r} isn't approved",
-                        f"Use one of {', '.join(approved[category])}.",
-                    )
+            if not isinstance(reason, str) or reason not in codes:
+                yield Problem(
+                    f"{short}:{reason}",
+                    f"{short} reason {reason!r} isn't approved",
+                    f"Use one of {', '.join(codes)}.",
                 )
-    return found

@@ -8,6 +8,7 @@ used below names its fields so the mapping can be checked against those files.
 from __future__ import annotations
 
 from storeready.android.formats import axml
+from storeready.android.formats._guard import guarded
 from storeready.android.formats.protobuf import Field, ProtoError, fields, first
 from storeready.android.model import PageAlignment
 
@@ -17,6 +18,7 @@ __all__ = ["ProtoError", "page_alignment", "read_xml", "styles_with_flag"]
 # --- XmlAttribute {name=2, value=3, resource_id=5, compiled_item=6}
 
 
+@guarded(ProtoError)
 def read_xml(data: bytes) -> axml.Element:
     element = first(data, 1)
     if element is None:
@@ -78,7 +80,7 @@ def _primitive(data: bytes) -> tuple[int, int]:
         if f.number == 3:
             return axml.TYPE_FLOAT, f.uint
         if f.number == 6:
-            return axml.TYPE_INT_DEC, f.sint32 & 0xFFFFFFFF
+            return axml.TYPE_INT_DEC, f.int32 & 0xFFFFFFFF
         if f.number == 7:
             return axml.TYPE_INT_HEX, f.uint
         if f.number == 8:
@@ -97,6 +99,7 @@ _ALIGNMENTS = {
 }
 
 
+@guarded(ProtoError)
 def page_alignment(data: bytes) -> PageAlignment | None:
     """How APKs built from the bundle will store native libraries; None when not set."""
     optimizations = first(data, 2)
@@ -117,6 +120,7 @@ def page_alignment(data: bytes) -> PageAlignment | None:
 # --- Style.Entry {key=3 (Reference), item=4}
 
 
+@guarded(ProtoError)
 def styles_with_flag(data: bytes, attr: int) -> dict[int, str]:
     """Resource id -> name of every style whose effective value of `attr` is true in at
     least one configuration, counting values inherited from parent styles."""

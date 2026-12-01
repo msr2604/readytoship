@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import functools
 import struct
+from collections.abc import Callable
 
 _MH_MAGIC_64 = 0xFEEDFACF
 _MH_MAGIC_32 = 0xFEEDFACE
@@ -26,6 +28,22 @@ def is_macho(data: bytes) -> bool:
     return le in (_MH_MAGIC_64, _MH_MAGIC_32) or be in (_FAT_MAGIC, _FAT_MAGIC_64)
 
 
+def _guard(fn: Callable[[bytes], set[str]]) -> Callable[[bytes], set[str]]:
+    """Malformed binaries fail with MachOError only (see android.formats._guard)."""
+
+    @functools.wraps(fn)
+    def inner(data: bytes) -> set[str]:
+        try:
+            return fn(data)
+        except MachOError:
+            raise
+        except (struct.error, IndexError, ValueError, OverflowError, UnicodeError) as e:
+            raise MachOError(f"malformed binary ({type(e).__name__}: {e})") from e
+
+    return inner
+
+
+@_guard
 def imported_symbols(data: bytes) -> set[str]:
     """Undefined external symbols, from every architecture slice."""
     magic_be = struct.unpack_from(">I", data)[0] if len(data) >= 4 else 0

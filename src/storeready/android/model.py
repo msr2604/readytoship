@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -76,11 +77,11 @@ class Manifest:
 
 @dataclass(frozen=True)
 class NativeLib:
-    path: str  # e.g. lib/arm64-v8a/libfoo.so (APK) or base/lib/arm64-v8a/libfoo.so (AAB)
+    path: str  # lib/arm64-v8a/libfoo.so; in an AAB feature module, <module>/lib/<abi>/x.so
     abi: str
     compressed: bool
     data_offset: int | None  # where its bytes start in the APK; None inside an AAB
-    data: bytes  # the file, or at least its first bytes (enough for the ELF headers)
+    data: bytes  # the file's first bytes, enough for the ELF headers (load.LIB_PREFIX)
 
     @property
     def name(self) -> str:
@@ -106,7 +107,7 @@ class AndroidApp:
     bundle_alignment: PageAlignment | None = None  # from BundleConfig.pb; None if not set
     # Resource ids of styles (themes) that set windowOptOutEdgeToEdgeEnforcement=true,
     # mapped to their names; None when the resource table couldn't be read.
-    edge_to_edge_opt_outs: dict[int, str] | None = field(default=None)
+    edge_to_edge_opt_outs: Mapping[int, str] | None = field(default=None)
 
     @property
     def identity(self) -> Identity:

@@ -73,6 +73,8 @@ class Finding:
     owner: str = ""  # who has to act: "app" or "sdk:<name>"; filled by advice
     source: str = ""  # the rule's source page
     strong_level: Level | None = None
+    claim: str = ""  # what kind of statement this is, when one check makes several
+    original_level: Level | None = None  # set by calibration when it changes the level
     learned: Learned | None = None
     tags: tuple[str, ...] = field(default=())
 
@@ -83,10 +85,13 @@ class Finding:
 
     @property
     def signal(self) -> str:
-        """The learning key: the check plus the kinds of evidence behind the finding, e.g.
-        "privacy-manifest/selector". Findings with the same signal share statistics."""
+        """The learning key: the check, the claim (when a check makes more than one kind of
+        statement) and the kinds of evidence behind it, e.g.
+        "privacy-manifest:undeclared/selector". Findings with the same signal share
+        statistics, so a signal must stand for one kind of statement on one kind of evidence."""
         kinds = "+".join(sorted({e.kind for e in self.evidence})) or "none"
-        return f"{self.check}/{kinds}"
+        claim = f":{self.claim}" if self.claim else ""
+        return f"{self.check}{claim}/{kinds}"
 
     def with_(self, **changes: object) -> Finding:
         return replace(self, **changes)  # type: ignore[arg-type]

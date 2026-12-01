@@ -139,9 +139,20 @@ def test_engine_applies_enrichers_in_order_and_separates_suppressed() -> None:
     assert [f.subject for f in report.suppressed] == ["hide"]
 
 
-def test_engine_rejects_findings_for_another_check() -> None:
-    with pytest.raises(ValueError, match="returned a finding"):
-        run(FakeApp(), [Emits("a", Finding("b", Level.NOTE, "s", "t"))], ctx())
+def test_engine_records_bad_findings_and_broken_enrichers_as_errors() -> None:
+    wrong_check = Finding("b", Level.NOTE, "s", "t")
+    first = Finding("a", Level.NOTE, "same", "one")
+    duplicate = Finding("a", Level.NOTE, "same", "two")
+
+    def broken(f: Finding) -> Finding:
+        raise RuntimeError("enricher bug")
+
+    report = run(FakeApp(), [Emits("a", wrong_check, first, duplicate)], ctx(), [broken])
+    assert [f.title for f in report.findings] == ["one"]  # kept, unenriched
+    messages = [e.message for e in report.errors]
+    assert any("another check" in m for m in messages)
+    assert any("same subject" in m for m in messages)
+    assert any("enricher bug" in m for m in messages)
 
 
 def test_engine_lists_stale_rules() -> None:

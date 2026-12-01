@@ -5,6 +5,8 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
+from storeready.android.formats._guard import guarded
+
 PT_LOAD = 1
 
 
@@ -32,6 +34,7 @@ class Elf:
         return tuple(s for s in self.segments if s.kind == PT_LOAD)
 
 
+@guarded(ElfError)
 def parse(data: bytes) -> Elf:
     if len(data) < 52 or data[:4] != b"\x7fELF":
         raise ElfError("not an ELF file")

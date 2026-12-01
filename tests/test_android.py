@@ -126,7 +126,7 @@ def test_loads_an_app_bundle(tmp_path: Path) -> None:
     )
     app = load([path])
     assert app.is_bundle and app.manifest.package == "com.example.themed"
-    assert [lib.path for lib in app.native_libs] == ["base/lib/arm64-v8a/libok.so"]
+    assert [lib.path for lib in app.native_libs] == ["lib/arm64-v8a/libok.so"]  # as in an APK
     assert app.bundle_alignment is PageAlignment.K16
     assert set((app.edge_to_edge_opt_outs or {}).values()) == {"Base", "Child"}
 

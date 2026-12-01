@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from storeready.core import Evidence, Finding, Level
 from storeready.learn import calibration, messages, share
 from storeready.learn.calibration import Calibration, Counts
@@ -71,81 +73,136 @@ contributors = 5
 
 # --- Sharing --------------------------------------------------------------------------
 
+INSTALL_A, INSTALL_B = "a" * 32, "b" * 32
 
-def test_export_holds_only_counts() -> None:
-    body = share.export({"privacy-manifest/selector": Counts(3, 1)}, {"x/missed:91053": 2})
-    assert set(body) == {"format", "tool_version", "signals", "misses", "id"}
+
+def test_export_holds_only_counts_and_an_install_id() -> None:
+    body = share.export(
+        {"privacy-manifest/selector": Counts(3, 1)}, {"x/missed:91053": 2}, INSTALL_A
+    )
+    assert set(body) == {"format", "tool_version", "install", "exported_at", "signals", "misses"}
     assert body["signals"] == {"privacy-manifest/selector": {"right": 3, "wrong": 1}}
 
 
-def test_merge_caps_each_export_and_drops_duplicates() -> None:
-    honest = share.export({"s/symbol": Counts(10, 0)}, {})
-    flood = share.export({"s/symbol": Counts(0, 1000)}, {})
-    merged = share.merge([honest, honest, flood])  # the duplicate counts once
+def test_merge_counts_each_install_once_and_caps_it() -> None:
+    old = share.export({"s/symbol": Counts(2, 0)}, {}, INSTALL_A)
+    new = share.export({"s/symbol": Counts(10, 0)}, {}, INSTALL_A)  # same install, later
+    flood = share.export({"s/symbol": Counts(0, 1000)}, {}, INSTALL_B)
+    merged, skipped = share.merge([old, new, flood])
     c = merged["s/symbol"]
-    assert (c.right, c.wrong, c.contributors) == (10, share.CAP_PER_EXPORT, 2)
-    toml = share.to_toml(merged)
-    assert calibration.load_prior(toml) == {}  # 2 contributors: not enough yet
+    assert (c.right, c.wrong, c.contributors) == (10, share.CAP_PER_INSTALL, 2)
+    assert skipped == []
+    assert calibration.load_prior(share.to_toml(merged)) == {}  # 2 installs: not enough yet
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"s/symbol": {"right": -5, "wrong": 0}},
+        {"s/symbol": {"right": 1.5, "wrong": 0}},
+        {'x"]\ncontributors = 99\n[signals."y/z': {"right": 1, "wrong": 0}},
+    ],
+)
+def test_merge_rejects_malformed_exports(bad: dict[str, object]) -> None:
+    body = share.export({}, {}, INSTALL_A)
+    body["signals"] = bad
+    merged, skipped = share.merge([body])
+    assert merged == {} and len(skipped) == 1
 
 
 # --- Store messages -------------------------------------------------------------------
+# The wording below follows real App Store Connect emails quoted in public GitHub issues,
+# including their quirks: curly quotes, "-Your" with no space, an en dash, a no-break space.
 
 EMAIL = """
 Dear Developer,
-We identified one or more issues with a recent delivery for the following app:
-ITMS-91053: Missing API declaration - Your app's code in the "Frameworks/Net.framework/Net"
-file references one or more APIs that require reasons, including the following API
-categories: NSPrivacyAccessedAPICategoryUserDefaults.
+ITMS-91053: Missing API declaration - Your app’s code in the “PlugIns/NSE.appex/NSE” file
+references one or more APIs that require reasons, including the following API categories:
+NSPrivacyAccessedAPICategoryUserDefaults. While no action is required at this time...
 
-ITMS-91053: Missing API declaration - Your app's code in the "Example" file references one or
-more APIs that require reasons, including: NSPrivacyAccessedAPICategoryDiskSpace.
+ITMS-91053: Missing API declaration - Your app’s code in the “Example” file references one
+or more APIs that require reasons, including: NSPrivacyAccessedAPICategoryDiskSpace.
 
-ITMS-90683: Missing purpose string in Info.plist - Your app's code references one or more APIs
-that access sensitive user data. The Info.plist file should contain a NSCameraUsageDescription.
+ITMS-90683: Missing Purpose String in Info.plist - Your app's code references one or more
+APIs that access sensitive user data. The Info.plist file for the “Example.app” bundle
+should contain a NSCameraUsageDescription key with a user-facing purpose string.
 
-ITMS-90999: Something storeready doesn't know.
+ITMS-91061: Missing privacy manifest -Your app includes "Frameworks/Stipop.framework/Stipop",
+which includes OneSignalOutcomes, an SDK that was identified in the documentation as a
+commonly used third-party SDK.
+
+ITMS-91065: Missing signature – Your app includes "Frameworks/Stipop.framework/Stipop".
 """
 
 
-def test_reads_store_email_and_matches_findings() -> None:
-    issues, unknown = messages.parse(EMAIL)
-    assert unknown == ["90999"]
-    assert {i.key for i in issues} == {
-        "Frameworks/Net.framework:UserDefaults",
+def test_reads_real_email_wording() -> None:
+    parsed = messages.parse(EMAIL)
+    assert {i.key for i in parsed.issues} == {
+        "PlugIns/NSE.appex:UserDefaults",
         "the app:DiskSpace",
         "NSCameraUsageDescription",
+        "sdk:OneSignalOutcomes",  # the SDK named, not the framework that contains it
     }
+    assert parsed.unknown == ["91065"] and parsed.unreadable == []
+
+
+def test_bare_codes_and_unreadable_issues_yield_nothing() -> None:
+    subject_only = messages.parse("Subject: ITMS-91061: Missing privacy manifest\n")
+    assert subject_only.issues == [] and subject_only.unreadable == []
+    truncated = messages.parse("ITMS-91061: Missing privacy manifest - Your app includes …")
+    assert truncated.issues == [] and truncated.unreadable == ["91061"]
+
+
+def test_matches_api_categories_across_executable_and_framework() -> None:
+    """Apple names the executable; storeready names the framework where it found the API."""
+    issues = messages.parse(EMAIL).issues
     findings = [
         RunFinding(
             "p1",
             "privacy-manifest",
-            "Frameworks/Net.framework:UserDefaults",
-            "note",
-            "privacy-manifest/symbol",
+            "Frameworks/OneSignalCore.framework:UserDefaults",
+            Level.NOTE,
+            Level.BLOCKER,
+            "privacy-manifest:declared-elsewhere/symbol",
+        ),
+        RunFinding(
+            "p2",
+            "privacy-manifest",
+            "the app:FileTimestamp",
+            Level.BLOCKER,
+            None,
+            "privacy-manifest:undeclared/symbol",
         ),
         RunFinding(
             "u1",
             "usage-descriptions",
             "NSCameraUsageDescription",
-            "blocker",
+            Level.BLOCKER,
+            None,
             "usage-descriptions/symbol",
         ),
         RunFinding(
-            "p2", "privacy-manifest", "the app:FileTimestamp", "blocker", "privacy-manifest/symbol"
+            "s1", "sdk-manifests", "sdk:Lottie", Level.BLOCKER, None, "sdk-manifests/bundle"
         ),
     ]
     result = messages.match(issues, findings)
     assert {f.finding_id for f in result.right} == {"p1", "u1"}
-    assert [i.key for i in result.missed] == ["the app:DiskSpace"]
+    assert {i.key for i in result.missed} == {"the app:DiskSpace", "sdk:OneSignalOutcomes"}
 
 
-def test_ledger_round_trip(tmp_path: Path) -> None:
-    from storeready.learn.ledger import Ledger
+def test_ledger_outcomes_are_idempotent_and_latest_verdict_wins(tmp_path: Path) -> None:
+    from storeready.learn.ledger import Ledger, Run
 
     ledger = Ledger(tmp_path / "l.sqlite3")
-    ledger.outcome("com.x", "f1", "c/symbol", "right", "user")
-    ledger.outcome("com.x", "f2", "c/symbol", "wrong", "user")
-    ledger.outcome("com.x", None, "c/missed:91053", "missed", "store-email")
-    assert ledger.counts() == {"c/symbol": Counts(1, 1)}
+    run_ = Run(1, "ios", "com.x", "1.0", ())
+    f1 = RunFinding("f1", "c", "s1", Level.BLOCKER, None, "c/symbol")
+    f2 = RunFinding("f2", "c", "s2", Level.NOTE, Level.BLOCKER, "c/symbol")
+    assert ledger.outcome(run_, f1, "right", "store-email")
+    assert not ledger.outcome(run_, f1, "right", "store-email")  # repeated: not counted again
+    ledger.outcome(run_, f2, "wrong", "user")
+    ledger.outcome(run_, f2, "right", "user")  # the user changed their mind
+    ledger.outcome(run_, None, "missed", "store-email", signal="c/missed:91053", key="k")
+    assert ledger.counts() == {"c/symbol": Counts(2, 0)}
     assert ledger.misses() == {"c/missed:91053": 1}
-    assert ledger.rejected("com.x") == {"f2"}
+    assert ledger.rejected("com.x") == frozenset()
+    assert f2.claims_refusal and f1.claims_refusal

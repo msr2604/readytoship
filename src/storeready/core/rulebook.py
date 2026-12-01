@@ -8,10 +8,13 @@ source, so the tool can say when its own knowledge may be out of date.
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from importlib import resources
 from typing import Any
+
+from storeready.core.frozen import freeze
 
 STALE_AFTER_DAYS = 90
 
@@ -25,7 +28,7 @@ class Rule:
     """One section of rules.toml, for example android.target_api."""
 
     key: str
-    data: dict[str, Any]
+    data: Mapping[str, Any]  # read-only, all the way down
 
     def __getitem__(self, name: str) -> Any:
         try:
@@ -50,8 +53,8 @@ class Rule:
 
 
 class RuleBook:
-    def __init__(self, data: dict[str, Any]) -> None:
-        self._data = data
+    def __init__(self, data: Mapping[str, Any]) -> None:
+        self._data: Mapping[str, Any] = freeze(data)
 
     @classmethod
     def load(cls, text: str | None = None) -> RuleBook:
@@ -66,10 +69,10 @@ class RuleBook:
     def rule(self, key: str) -> Rule:
         node: Any = self._data
         for part in key.split("."):
-            if not isinstance(node, dict) or part not in node:
+            if not isinstance(node, Mapping) or part not in node:
                 raise RuleError(f"rules.toml has no [{key}]")
             node = node[part]
-        if not isinstance(node, dict):
+        if not isinstance(node, Mapping):
             raise RuleError(f"rules.toml [{key}] is not a section")
         return Rule(key, node)
 
@@ -77,11 +80,11 @@ class RuleBook:
         """Every leaf section (one that has a `source`), e.g. 'ios.privacy'."""
         found: list[str] = []
 
-        def walk(prefix: str, node: dict[str, Any]) -> None:
+        def walk(prefix: str, node: Mapping[str, Any]) -> None:
             if "source" in node:
                 found.append(prefix)
             for name, child in node.items():
-                if isinstance(child, dict):
+                if isinstance(child, Mapping):
                     walk(f"{prefix}.{name}" if prefix else name, child)
 
         walk("", self._data)

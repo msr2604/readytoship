@@ -55,6 +55,7 @@ class PrivacyManifest:
                             evidence=evidence,
                             fix=FIX,
                             source=rule.source,
+                            claim="undeclared",
                         )
                     )
                 elif use.symbols:
@@ -72,6 +73,7 @@ class PrivacyManifest:
                             f"in {bundle.label}.",
                             source=rule.source,
                             strong_level=Level.BLOCKER,
+                            claim="declared-elsewhere",
                         )
                     )
                 elif not privacy.covered(use.selectors, cat, anywhere):
@@ -88,6 +90,7 @@ class PrivacyManifest:
                             fix=FIX,
                             source=rule.source,
                             strong_level=Level.BLOCKER,
+                            claim="undeclared",
                         )
                     )
         if not findings:

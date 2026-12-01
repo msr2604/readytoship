@@ -114,31 +114,11 @@ class UsageDescriptions:
         for resource in RESOURCES:
             if any(_purpose(app.info.get(key)) for key in resource.keys):
                 continue
-            strong = sorted(
-                {
-                    f"{b.path}: {s.removeprefix('_OBJC_CLASS_$_').lstrip('_')}"
-                    for bundle in app.bundles
-                    for b in bundle.binaries
-                    for s in (*resource.classes, *resource.symbols)
-                    if s in b.symbols
-                }
-            )
-            weak = sorted(
-                {
-                    f"{b.path}: {s}"
-                    for bundle in app.bundles
-                    for b in bundle.binaries
-                    for s in resource.selectors
-                    if b.has_selector(s)
-                }
-            )
-            if not strong and not weak:
+            evidence = _evidence(app, resource)
+            if not evidence:
                 continue
-            evidence = tuple(
-                [Evidence("symbol", e.split(": ", 1)[1], e.split(": ", 1)[0]) for e in strong]
-                + [Evidence("selector", e.split(": ", 1)[1], e.split(": ", 1)[0]) for e in weak]
-            )
-            shown = ", ".join((strong or weak)[:2])
+            strong = any(e.kind == "symbol" for e in evidence)
+            shown = ", ".join(f"{e.location}: {e.detail}" for e in evidence[:2])
             key = resource.keys[0]
             findings.append(
                 Finding(
@@ -160,17 +140,34 @@ class UsageDescriptions:
                     strong_level=None if strong else Level.BLOCKER,
                 )
             )
-        if not findings:
-            return [
-                Finding(
-                    self.info.id,
-                    Level.OK,
-                    "app",
-                    "Every protected resource the code uses has a purpose string.",
-                    source=rule.source,
-                )
-            ]
-        return findings
+        if findings:
+            return findings
+        return [
+            Finding(
+                self.info.id,
+                Level.OK,
+                "app",
+                "Every protected resource the code uses has a purpose string.",
+                source=rule.source,
+            )
+        ]
+
+
+def _evidence(app: IosApp, resource: Resource) -> tuple[Evidence, ...]:
+    """Imported classes and symbols first (strong), then selector names (weak), per binary."""
+    strong: set[Evidence] = set()
+    weak: set[Evidence] = set()
+    for bundle in app.bundles:
+        for binary in bundle.binaries:
+            for symbol in (*resource.classes, *resource.symbols):
+                if symbol in binary.symbols:
+                    name = symbol.removeprefix("_OBJC_CLASS_$_").lstrip("_")
+                    strong.add(Evidence("symbol", name, binary.path))
+            for selector in resource.selectors:
+                if binary.has_selector(selector):
+                    weak.add(Evidence("selector", selector, binary.path))
+    order = lambda e: (e.location, e.detail)  # noqa: E731
+    return (*sorted(strong, key=order), *sorted(weak, key=order))
 
 
 def _purpose(value: object) -> bool:

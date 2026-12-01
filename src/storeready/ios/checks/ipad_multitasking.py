@@ -23,7 +23,7 @@ class IpadMultitasking:
     def run(self, app: IosApp, ctx: Context) -> list[Finding]:
         rule = ctx.rule("ios.full_screen")
         ignored_from: int = rule["ignored_from_sdk"]
-        if not app.supports_ipad or app.info.get("UIRequiresFullScreen") is not True:
+        if not app.supports_ipad or app.setting("UIRequiresFullScreen", "ipad") is not True:
             return [
                 Finding(
                     self.info.id,

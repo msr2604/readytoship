@@ -37,11 +37,8 @@ class Field:
         return self.data.decode("utf-8", errors="replace")
 
     @property
-    def float32(self) -> float:
-        return float(struct.unpack("<f", struct.pack("<I", self.uint & 0xFFFFFFFF))[0])
-
-    @property
-    def sint32(self) -> int:
+    def int32(self) -> int:
+        """The value as a protobuf int32 (two's complement in a varint)."""
         value = self.uint & 0xFFFFFFFF
         return value - (1 << 32) if value >= 1 << 31 else value
 
@@ -78,10 +75,6 @@ def fields(data: bytes) -> Iterator[Field]:
 
 def first(data: bytes, number: int) -> Field | None:
     return next((f for f in fields(data) if f.number == number), None)
-
-
-def all_of(data: bytes, number: int) -> list[Field]:
-    return [f for f in fields(data) if f.number == number]
 
 
 def _varint(data: bytes, pos: int) -> tuple[int, int]:

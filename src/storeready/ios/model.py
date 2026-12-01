@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from storeready.core import Facts, Identity, Platform
+from storeready.core import Facts, Identity, Platform, is_array
 
 
 @dataclass(frozen=True)
@@ -17,24 +18,28 @@ class Binary:
     data: bytes  # kept to look for Objective-C selector names
 
     def has_selector(self, name: str) -> bool:
-        return name.encode() + b"\0" in self.data
+        """Selector names sit NUL-separated in __objc_methname; require both NULs so that
+        "systemUptime" doesn't match "_systemUptime"."""
+        return b"\0" + name.encode() + b"\0" in self.data
 
 
 @dataclass(frozen=True)
 class PrivacyManifest:
     path: str  # relative to the .app
-    content: dict[str, Any] | None  # None when the file isn't a readable property list
+    content: Mapping[str, Any] | None  # read-only; None when not a readable property list
     error: str = ""
 
     @property
     def declared(self) -> frozenset[str]:
         if not self.content:
             return frozenset()
-        types = self.content.get("NSPrivacyAccessedAPITypes") or []
+        types = self.content.get("NSPrivacyAccessedAPITypes")
+        if not is_array(types):
+            return frozenset()  # privacy-reasons reports the malformed value
         return frozenset(
             t["NSPrivacyAccessedAPIType"]
             for t in types
-            if isinstance(t, dict) and isinstance(t.get("NSPrivacyAccessedAPIType"), str)
+            if isinstance(t, Mapping) and isinstance(t.get("NSPrivacyAccessedAPIType"), str)
         )
 
 
@@ -44,7 +49,7 @@ class CodeBundle:
 
     path: str  # "" for the app, e.g. "Frameworks/Flutter.framework"
     name: str
-    kind: str  # "app", "framework" or "extension"
+    kind: str  # "app", "framework", "extension" or "nested-app" (App Clip, Watch app)
     binaries: tuple[Binary, ...]
     manifests: tuple[PrivacyManifest, ...]  # its own, plus its resource bundles' (static SDKs)
 
@@ -77,7 +82,7 @@ class ResourceBundle:
 @dataclass(frozen=True)
 class IosApp:
     files: tuple[Path, ...]
-    info: dict[str, Any]
+    info: Mapping[str, Any]  # Info.plist, read-only
     bundles: tuple[CodeBundle, ...]
     resource_bundles: tuple[ResourceBundle, ...] = ()
 
@@ -91,10 +96,7 @@ class IosApp:
         )
 
     def facts(self) -> Facts:
-        return Facts(
-            frameworks=frozenset(b.name for b in self.bundles if b.kind == "framework"),
-            resource_bundles=frozenset(r.name for r in self.resource_bundles),
-        )
+        return Facts(frameworks=frozenset(b.name for b in self.bundles if b.kind == "framework"))
 
     @property
     def declared(self) -> frozenset[str]:
@@ -118,10 +120,21 @@ class IosApp:
     def is_simulator_build(self) -> bool:
         return self.sdk[0].endswith("simulator")
 
+    def setting(self, key: str, device: str = "") -> Any:
+        """An Info.plist value, honouring device-specific keys: with device="ipad",
+        "UIRequiresFullScreen~ipad" wins over "UIRequiresFullScreen"."""
+        if device and f"{key}~{device}" in self.info:
+            return self.info[f"{key}~{device}"]
+        return self.info.get(key)
+
+    def has_setting(self, key: str) -> bool:
+        """Set for any device: the plain key or any "key~device" variant."""
+        return any(k == key or k.startswith(key + "~") for k in self.info)
+
     @property
     def supports_ipad(self) -> bool:
-        families = self.info.get("UIDeviceFamily", [])
-        return isinstance(families, list) and 2 in families
+        families = self.info.get("UIDeviceFamily", ())
+        return is_array(families) and 2 in families
 
     def imports(self, *symbols: str) -> list[str]:
         """Binaries (paths) anywhere in the app that import any of these symbols."""

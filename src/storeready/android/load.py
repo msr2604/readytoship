@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import struct
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import BinaryIO
 
 from storeready.android import manifest as manifest_mod
 from storeready.android.formats import arsc, axml, bundle
 from storeready.android.model import AndroidApp, Manifest, NativeLib
-from storeready.core import LoadError
+from storeready.core import LoadError, freeze
 
 _LOCAL_HEADER = 30
 _ARSC = "resources.arsc"
+# The checks read only ELF headers, so libraries are read up to this size; whole libraries
+# can be hundreds of megabytes (or a zip bomb).
+LIB_PREFIX = 64 * 1024
 
 
 def load(paths: Sequence[Path]) -> AndroidApp:
@@ -32,7 +35,7 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
         raise LoadError("no APK given")
     base: Manifest | None = None
     libs: list[NativeLib] = []
-    opt_outs: dict[int, str] | None = None
+    opt_outs: Mapping[int, str] | None = None
     for path in paths:
         with _open_zip(path) as zf, path.open("rb") as raw:
             manifest = manifest_mod.from_tree(_tree(zf, path))
@@ -56,10 +59,18 @@ def load_bundle(path: Path) -> AndroidApp:
             raise LoadError(f"{path} has no base/manifest/AndroidManifest.xml") from None
         except bundle.ProtoError as e:
             raise LoadError(f"{path}: unreadable bundle manifest ({e})") from e
+        # Native code can sit in any module: base/lib/... and <feature>/lib/<abi>/x.so.
+        # Base libraries get the same path as in an APK, so a library keeps its finding id.
         libs = [
-            NativeLib(info.filename, info.filename.split("/")[2], True, None, zf.read(info))
+            NativeLib(
+                _bundle_lib_path(info.filename),
+                info.filename.split("/")[2],
+                True,
+                None,
+                _head(zf, info),
+            )
             for info in zf.infolist()
-            if _is_lib(info, prefix="base/")
+            if _is_bundle_lib(info)
         ]
         try:
             alignment = bundle.page_alignment(zf.read("BundleConfig.pb"))
@@ -92,25 +103,36 @@ def _tree(zf: zipfile.ZipFile, path: Path) -> axml.Element:
         raise LoadError(f"{path}: unreadable manifest ({e})") from e
 
 
-def _edge_to_edge(zf: zipfile.ZipFile, name: str, proto: bool = False) -> dict[int, str] | None:
+def _edge_to_edge(zf: zipfile.ZipFile, name: str, proto: bool = False) -> Mapping[int, str] | None:
     """Styles that opt out of edge-to-edge, or None when the table can't be read."""
     try:
         data = zf.read(name)
     except KeyError:
         return None
     try:
-        if proto:
-            return bundle.styles_with_flag(data, axml.ATTR_EDGE_TO_EDGE_OPT_OUT)
-        return arsc.styles_with_flag(data, axml.ATTR_EDGE_TO_EDGE_OPT_OUT)
+        read = bundle.styles_with_flag if proto else arsc.styles_with_flag
+        return freeze(read(data, axml.ATTR_EDGE_TO_EDGE_OPT_OUT))  # type: ignore[no-any-return]
     except (arsc.ArscError, bundle.ProtoError):
         return None
 
 
-def _is_lib(info: zipfile.ZipInfo, prefix: str = "") -> bool:
-    if not info.filename.startswith(prefix):
-        return False
-    parts = info.filename[len(prefix) :].split("/")
+def _is_lib(info: zipfile.ZipInfo) -> bool:
+    parts = info.filename.split("/")
     return len(parts) == 3 and parts[0] == "lib" and parts[2].endswith(".so")
+
+
+def _is_bundle_lib(info: zipfile.ZipInfo) -> bool:
+    parts = info.filename.split("/")
+    return len(parts) == 4 and parts[1] == "lib" and parts[3].endswith(".so")
+
+
+def _bundle_lib_path(name: str) -> str:
+    return name.removeprefix("base/")
+
+
+def _head(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
+    with zf.open(info) as f:
+        return f.read(LIB_PREFIX)
 
 
 def _native_lib(zf: zipfile.ZipFile, raw: BinaryIO, info: zipfile.ZipInfo) -> NativeLib:
@@ -119,7 +141,7 @@ def _native_lib(zf: zipfile.ZipFile, raw: BinaryIO, info: zipfile.ZipInfo) -> Na
         abi=info.filename.split("/")[1],
         compressed=info.compress_type != zipfile.ZIP_STORED,
         data_offset=_data_offset(raw, info),
-        data=zf.read(info),
+        data=_head(zf, info),
     )
 
 

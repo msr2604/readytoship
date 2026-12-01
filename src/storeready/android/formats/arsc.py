@@ -9,6 +9,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+from storeready.android.formats._guard import guarded
 from storeready.android.formats.axml import TYPE_BOOLEAN, read_string_pool
 
 _TABLE = 0x0002
@@ -41,6 +42,7 @@ class _Table:
     styles: dict[int, _Style] = field(default_factory=dict)
 
 
+@guarded(ArscError)
 def styles_with_flag(data: bytes, attr: int) -> dict[int, str]:
     """Resource id -> name of every style whose effective value of `attr` is true in at
     least one configuration, counting values inherited from parent styles."""

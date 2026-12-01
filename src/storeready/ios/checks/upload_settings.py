@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
@@ -28,7 +29,7 @@ class UploadSettings:
         findings = []
 
         required_from: int = rule["launch_screen_required_from_sdk"]
-        if "UILaunchStoryboardName" not in info and "UILaunchScreen" not in info:
+        if not app.has_setting("UILaunchStoryboardName") and not app.has_setting("UILaunchScreen"):
             _, sdk = app.sdk
             built_late = sdk is not None and sdk >= required_from
             findings.append(
@@ -90,7 +91,7 @@ class UploadSettings:
 
         ats: Any = info.get("NSAppTransportSecurity")
         if (
-            isinstance(ats, dict)
+            isinstance(ats, Mapping)
             and ats.get("NSAllowsArbitraryLoads") is True
             and not any(k in ats for k in _ATS_OVERRIDES)
         ):

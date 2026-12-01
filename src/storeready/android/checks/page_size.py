@@ -27,7 +27,13 @@ class PageSize:
         alignment: int = rule["alignment"]
         deadline: date = rule["deadline"]
         abis: list[str] = rule["abis"]
-        level = Level.BLOCKER if ctx.today >= deadline else Level.DUE
+        applies: int = rule["applies_from_target"]
+        if (app.manifest.target_sdk or 0) < applies:
+            # Google Play's rule covers apps targeting API 35+; this app can't be uploaded
+            # anyway (target-api says so), but the library still fails on 16 KB devices.
+            level = Level.BREAKS
+        else:
+            level = Level.BLOCKER if ctx.today >= deadline else Level.DUE
         when = (
             f"Google Play refuses updates without 16 KB support from {deadline}; on 16 KB "
             "devices the library may fail to load."

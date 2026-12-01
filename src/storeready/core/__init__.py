@@ -4,7 +4,8 @@ from storeready.core.artifact import Artifact, Facts, Identity, Platform
 from storeready.core.check import Check, CheckInfo, Context
 from storeready.core.engine import SUPPRESSED, CheckError, Enricher, Report, run
 from storeready.core.finding import Evidence, Finding, Learned, Level
-from storeready.core.platform import LoadError, PlatformSupport
+from storeready.core.frozen import freeze, is_array
+from storeready.core.platform import LoadError, PlatformSupport, UsageError
 from storeready.core.rulebook import Rule, RuleBook, RuleError
 
 __all__ = [
@@ -28,5 +29,8 @@ __all__ = [
     "RuleBook",
     "RuleError",
     "SUPPRESSED",
+    "UsageError",
+    "freeze",
+    "is_array",
     "run",
 ]

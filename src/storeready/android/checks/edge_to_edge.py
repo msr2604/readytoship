@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from storeready.android.model import AndroidApp
 from storeready.core import CheckInfo, Context, Evidence, Finding, Level, Platform
 
@@ -86,7 +88,7 @@ class EdgeToEdge:
                 Finding(
                     self.info.id,
                     level,
-                    subject=f"style/{name}",
+                    subject=_style_subject(style_id, name),
                     title=f"Theme {name} opts out of edge-to-edge"
                     + (f" (used by {where})." if where else "."),
                     detail=when,
@@ -102,13 +104,21 @@ class EdgeToEdge:
         return findings
 
     @staticmethod
-    def _themes_in_use(app: AndroidApp, opt_outs: dict[int, str]) -> dict[int, str]:
+    def _themes_in_use(app: AndroidApp, opt_outs: Mapping[int, str]) -> dict[int, str]:
         used: dict[int, str] = {}
         m = app.manifest
         for activity in m.activities:
             theme = activity.theme or m.app_theme
-            if theme in opt_outs:
+            if theme is not None and theme in opt_outs:
                 used.setdefault(theme, activity.name.rsplit(".", 1)[-1])
-        if m.app_theme in opt_outs:
+        if m.app_theme is not None and m.app_theme in opt_outs:
             used.setdefault(m.app_theme, "the application")
         return used
+
+
+def _style_subject(style_id: int, name: str) -> str:
+    """Style names are stable across builds, ids are not, so name the subject by the style's
+    name, unless a resource shrinker obfuscated it."""
+    if not name or name == "?" or "obfuscated" in name:
+        return f"style/0x{style_id:08x}"
+    return f"style/{name}"

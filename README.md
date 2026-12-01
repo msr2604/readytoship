@@ -85,7 +85,8 @@ storeready rules                               # every rule, its source and chec
 ```
 
 Exit codes: `0` clean, `1` a finding at or above `--fail-on` (default `blocker`), `2` bad
-input, `3` a check failed. To adopt it on an existing app, record today's findings with
+input, `3` a check failed, `4` storeready itself failed. In CI (when `CI` is set) results
+never depend on the machine: local history is neither used nor recorded. To adopt it on an existing app, record today's findings with
 `--write-baseline baseline.json` and run with `--baseline baseline.json`: CI then fails only
 on new problems.
 
@@ -113,7 +114,8 @@ See [`studies/validation`](studies/validation/README.md). Android: the readers a
 F-Droid's index (3,264 / 3,264 apps), `aapt2`, `zipalign` and pyelftools (627 / 627
 libraries), and App Bundle (protobuf) manifests read identically to their APK form. iOS:
 calibrated on six real release apps (native Swift, Flutter, React Native, Compose
-Multiplatform), one of them on the App Store. [`studies/fdroid`](studies/fdroid/README.md)
+Multiplatform), one of them on the App Store, and checked against 17 real App Store Connect
+rejection emails. Readers are fuzz-tested with mutated real files. [`studies/fdroid`](studies/fdroid/README.md)
 scanned every F-Droid app updated in the past year: 35.8% hit at least one Android rule.
 
 ## Limits

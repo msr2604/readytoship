@@ -9,6 +9,8 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+from storeready.android.formats._guard import guarded
+
 _STRING_POOL = 0x0001
 _XML = 0x0003
 _START_ELEMENT = 0x0102
@@ -109,6 +111,7 @@ class Element:
         return next((c for c in self.children if c.tag == tag), None)
 
 
+@guarded(AxmlError)
 def parse(data: bytes) -> Element:
     """Parses a binary XML document and returns its root element."""
     if len(data) < 8:
@@ -174,10 +177,13 @@ def _read_start(
     return element
 
 
+@guarded(AxmlError)
 def read_string_pool(data: bytes, pos: int) -> list[str]:
     _kind, header_size, _size, count, _styles, flags, strings_start, _ = struct.unpack_from(
         "<HHIIIIII", data, pos
     )
+    if pos + header_size + 4 * count > len(data):
+        raise AxmlError(f"string pool claims {count} strings, more than the data holds")
     offsets = struct.unpack_from(f"<{count}I", data, pos + header_size)
     base = pos + strings_start
     utf8 = bool(flags & _UTF8_FLAG)

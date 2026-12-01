@@ -6,7 +6,7 @@ through this protocol, so it never depends on Android or iOS types.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -38,8 +38,6 @@ class Facts:
 
     native_libraries: frozenset[str] = frozenset()  # file names, e.g. libflutter.so
     frameworks: frozenset[str] = frozenset()  # bundle names, e.g. Flutter, hermes
-    resource_bundles: frozenset[str] = frozenset()  # e.g. Kingfisher_Kingfisher.bundle
-    strings: frozenset[str] = field(default=frozenset())  # marker strings found in code
 
 
 @runtime_checkable

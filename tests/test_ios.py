@@ -222,8 +222,9 @@ def test_framework_gaps_and_selectors_are_notes_that_can_be_promoted(
     selector = findings["the app:SystemBootTime"]
     for f in (framework, selector):
         assert f.level is Level.NOTE and f.strong_level is Level.BLOCKER
-    assert framework.signal == "privacy-manifest/symbol"
-    assert selector.signal == "privacy-manifest/selector"
+    # Different claims learn separately, even on the same kind of evidence.
+    assert framework.signal == "privacy-manifest:declared-elsewhere/symbol"
+    assert selector.signal == "privacy-manifest:undeclared/selector"
 
 
 def test_getattrlist_is_covered_by_either_category(tmp_path: Path, ctx: Ctx) -> None:
@@ -259,7 +260,7 @@ def test_privacy_manifest_validation(tmp_path: Path, ctx: Ctx) -> None:
     titles = [
         f.title for f in check.run(_app(tmp_path / "c", {"PrivacyInfo.xcprivacy": bad_type}), ctx())
     ]
-    assert any("NSPrivacyTracking must be a bool" in t for t in titles)
+    assert any("NSPrivacyTracking must be a Boolean" in t for t in titles)
     assert any("unknown API category" in t for t in titles)
     broken = _app(tmp_path / "d", {"PrivacyInfo.xcprivacy": b"nope"})
     assert "not a readable property list" in check.run(broken, ctx())[0].title
@@ -287,3 +288,57 @@ def test_listed_sdks_need_manifests(tmp_path: Path, ctx: Ctx) -> None:
         "sdk:Kingfisher": "sdk:Kingfisher",
     }
     assert set(_levels(findings)) == {Level.BLOCKER}
+
+
+# --- review regressions -----------------------------------------------------------------
+
+
+def test_device_specific_keys(tmp_path: Path, ctx: Ctx) -> None:
+    per_device = _app(
+        tmp_path / "a",
+        {},
+        UILaunchStoryboardName=None,
+        **{"UILaunchStoryboardName~iphone": "Launch", "UILaunchStoryboardName~ipad": "Launch"},
+    )
+    assert _levels(UploadSettings().run(per_device, ctx())) == [Level.OK]
+    ipad_only = _app(tmp_path / "b", {}, **{"UIRequiresFullScreen~ipad": True})
+    assert _levels(IpadMultitasking().run(ipad_only, ctx())) == [Level.BREAKS]
+
+
+def test_nested_apps_are_their_own_bundles(tmp_path: Path, ctx: Ctx) -> None:
+    app = _app(tmp_path, {"AppClips/Clip.app/Clip": macho([NS_DEFAULTS])})
+    kinds = {b.path: b.kind for b in app.bundles}
+    assert kinds["AppClips/Clip.app"] == "nested-app"
+    subjects = {f.subject for f in PrivacyManifest().run(app, ctx())}
+    assert "AppClips/Clip.app:UserDefaults" in subjects
+
+
+def test_selector_must_match_exactly(tmp_path: Path, ctx: Ctx) -> None:
+    lookalike = {"Example": macho([], extra=b"\0_systemUptime\0")}
+    assert _levels(PrivacyManifest().run(_app(tmp_path, lookalike), ctx())) == [Level.OK]
+
+
+def test_tracking_rules(tmp_path: Path, ctx: Ctx) -> None:
+    bad = plistlib.dumps({"NSPrivacyTracking": True, "NSPrivacyTrackingDomains": []})
+    titles = [
+        f.title
+        for f in PrivacyReasons().run(_app(tmp_path / "a", {"PrivacyInfo.xcprivacy": bad}), ctx())
+    ]
+    assert any("no tracking domains" in t for t in titles)
+    paths = plistlib.dumps(
+        {"NSPrivacyTracking": True, "NSPrivacyTrackingDomains": ["ads.example.com/track"]}
+    )
+    titles = [
+        f.title
+        for f in PrivacyReasons().run(_app(tmp_path / "b", {"PrivacyInfo.xcprivacy": paths}), ctx())
+    ]
+    assert any("path, query or trailing slash" in t for t in titles)
+
+
+def test_empty_api_types_is_only_a_note(tmp_path: Path, ctx: Ctx) -> None:
+    """TN3181 calls it invalid, but App Store apps ship it (Starscream, SwiftyJSON in
+    Mattermost 2.46), so it is a note calibration can raise, not a blocker."""
+    empty = plistlib.dumps({"NSPrivacyTracking": False, "NSPrivacyAccessedAPITypes": []})
+    (f,) = PrivacyReasons().run(_app(tmp_path, {"PrivacyInfo.xcprivacy": empty}), ctx())
+    assert f.level is Level.NOTE and f.strong_level is Level.BLOCKER
+    assert f.signal == "privacy-reasons:documented-only/manifest"

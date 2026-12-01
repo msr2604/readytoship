@@ -54,3 +54,41 @@ Six release `.ipa` files from GitHub releases, read only, never installed:
 
 Not checked: agreement with Apple's own upload scan (ITMS-91053) beyond one accepted app.
 Apple does not publish how it detects use, so the privacy check is a careful estimate.
+
+## Against real App Store Connect emails (2026-11-30)
+
+17 real rejection emails quoted in public GitHub issues (ITMS-91053, 91061, 90683; 2020–2026),
+plus the exact SDK binaries two of them named (OneSignal 5.0.5, NativeScript 8.6.4, from their
+official releases; read, never run).
+
+- **Reading the emails.** After fixes, all 17 parse correctly. The fixes came from the real
+  wording: "-Your" with no space, an en dash, a no-break space before the dash, SDKs named
+  inside another framework ("…Stipop.framework…, which includes OneSignalOutcomes, an SDK"),
+  and bare codes in subject lines (now ignored instead of matching everything).
+- **Detection.** On the two SDK binaries, everything storeready flagged was in Apple's email
+  (3 of 3 categories), but it found 3 of Apple's 6: the rest came from the apps' own
+  executables, which can't be rebuilt from public sources. For 91061, 8 of 9 named SDKs were
+  flagged; the miss is an SDK merged inside another framework.
+- **Matching.** Apple names the executable (the app or an extension); storeready names the
+  framework where it found the API. Matching required the same bundle, so emails confirmed
+  nothing. Matching is now by category, preferring the same bundle.
+
+The study's data and scripts are kept outside the repository.
+
+## Independent code review (2026-11-30)
+
+A separate review of the rebuilt code reported 24 issues, six reproduced with crafted input.
+All were fixed, each with a test: readers that let low-level errors escape on malformed input
+(now guarded and fuzz-tested), feedback recorded against the wrong app, opposite claims
+sharing one learning signal, double-counted outcomes, an export id that let one install count
+as several contributors, unvalidated merges, a failed check shown as `[OK]`, `~ipad` and
+`~iphone` keys ignored, App Bundle feature modules skipped, nested apps (App Clips, Watch
+apps) not scanned, and results that depended on the machine in CI.
+
+## Calibrated on an App Store app again
+
+The stricter manifest check first flagged Mattermost 2.46 (accepted by the App Store) for
+empty `NSPrivacyAccessedAPITypes` arrays in popular SDKs' manifests, which Apple's TN3181 calls
+invalid. Rules Apple documents but evidently doesn't enforce are now notes with their own
+learning signal (`privacy-reasons:documented-only/manifest`), which calibration can raise if
+stores start rejecting them.

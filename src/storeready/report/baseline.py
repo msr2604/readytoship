@@ -10,7 +10,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-from storeready.core import SUPPRESSED, Finding, Report
+from storeready.core import SUPPRESSED, Finding, Report, UsageError
 
 VERSION = 1
 
@@ -26,19 +26,24 @@ def write(report: Report, path: Path) -> int:
             },
             indent=2,
         )
-        + "\n"
+        + "\n",
+        encoding="utf-8",
     )
     return len(ids)
 
 
-def load(path: Path) -> frozenset[str]:
+def load(path: Path) -> tuple[str, frozenset[str]]:
+    """The app the baseline was written for, and its finding ids."""
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
-        raise ValueError(f"cannot read baseline {path}: {e}") from e
+        raise UsageError(f"cannot read baseline {path}: {e}") from e
     if not isinstance(data, dict) or data.get("version") != VERSION:
-        raise ValueError(f"{path} is not a storeready baseline (version {VERSION})")
-    return frozenset(str(i) for i in data.get("findings", []))
+        raise UsageError(f"{path} is not a storeready baseline (version {VERSION})")
+    ids = data.get("findings", [])
+    if not isinstance(ids, list) or not isinstance(data.get("app"), str):
+        raise UsageError(f"{path} is not a storeready baseline (app and findings missing)")
+    return data["app"], frozenset(str(i) for i in ids)
 
 
 def suppressor(ids: frozenset[str]) -> Callable[[Finding], Finding]:

@@ -33,7 +33,7 @@ boundary fails CI.
 | `knowledge` | Data only: rules with sources and check dates, known fixes, framework markers, the community prior | — |
 | `android.formats`, `ios.formats` | Byte-level readers: binary XML, protobuf, resource tables, ELF, Mach-O | standard library (bundle also the model's enums) |
 | `android`, `ios` | `load` (files → model), the model every check reads, and the platform's `SUPPORT` | its own formats and model, `core` |
-| `android.checks`, `ios.checks` | One module per store rule | its platform's model (and, on iOS, `ios.privacy`), `core` — never another check |
+| `android.checks`, `ios.checks` | One module per store rule | its platform's model and formats (and, on iOS, `ios.privacy`), `core`: never another check, never the loader |
 | `advice` | Recognises frameworks and attaches known, sourced fixes | `core` |
 | `learn` | Ledger, calibration, store-email reading, sharing | `core` |
 | `report` | Text, JSON, SARIF, baselines, exit codes | `core` |
@@ -54,8 +54,11 @@ the engine can warn when they are stale.
 category...). `check` + `subject` give a stable `id` used by baselines, feedback and SARIF, so
 subjects never contain run-specific text. Every finding carries its `Evidence`; the evidence
 kinds form its *signal* (`privacy-manifest/selector`), the unit the learning module keeps
-statistics for. `strong_level` is the level a finding would carry if its evidence were
-trusted; calibration may raise it there once that evidence has a track record.
+statistics for. When one check makes different kinds of statement (privacy-manifest says
+both "declared nowhere" and "declared only elsewhere"), each carries a `claim`, which is part of
+the signal, so opposite statements never share a track record. `strong_level` is the level a
+finding would carry if its evidence were trusted; calibration may raise it there once that
+evidence has a track record, and records the `original_level` it changed.
 
 **Enricher.** `Finding -> Finding`, applied in order by the engine: advice, calibration,
 feedback suppression, baseline suppression. The engine knows nothing about what they do.
@@ -70,17 +73,34 @@ last checked against its source; sections older than 90 days are reported as sta
 
 ## Error handling
 
-- Bad input (unreadable file, wrong mix of files) raises `core.LoadError`; the CLI prints it and
-  exits 2.
-- A check that raises is isolated by the engine: the other checks still run, the report lists
-  the failure, and the exit code is 3 so CI never mistakes an incomplete report for a pass.
+- Every reader guards its entry points: whatever malformed bytes make it trip over (bad
+  offsets, truncation, bad encodings) becomes that format's own error. Fuzz tests mutate real
+  files to hold readers to this (`tests/test_robustness.py`).
+- Bad input (unreadable app, wrong mix of files, bad option) raises `LoadError` or
+  `UsageError`; the CLI prints it and exits 2.
+- The engine isolates everything a check or enricher can do wrong (raise, return a finding for
+  another check, return two findings with one id): the rest still runs, the report lists the
+  failure as `[ERROR]`, and the exit code is 3, so CI never mistakes an incomplete report for a
+  pass.
 - A malformed privacy manifest or resource table does not stop loading: it becomes a finding
   (`privacy-reasons`) or a note (`edge-to-edge`).
+- Learning never costs a report: a ledger that can't be opened or written is a warning.
+- Anything else is a bug in storeready: exit 4 with a trace to report.
+
+## Immutability
+
+Models, rule data and parsed property lists are frozen all the way down (`core.freeze`:
+read-only mappings and tuples), so no check can change what a later check sees.
+
+## Limits on input
+
+Libraries are read only up to their headers (64 KB); iOS files are read whole only when they
+are code (checked by their first bytes) and refused above 1 GB, which also stops zip bombs.
 
 ## Exit codes
 
 `0` nothing at or above `--fail-on` (default `blocker`) · `1` something is · `2` bad input ·
-`3` a check failed.
+`3` a check failed · `4` storeready itself failed.
 
 See [MODULES.md](MODULES.md) for using each part on its own, [LEARNING.md](LEARNING.md) for how
 storeready learns, and [CONTRIBUTING.md](../CONTRIBUTING.md) for adding a check or a rule.

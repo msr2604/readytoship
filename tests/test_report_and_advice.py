@@ -9,7 +9,17 @@ import pytest
 from helpers import Lib, apk, elf, manifest
 from storeready import advice
 from storeready.android import SUPPORT as ANDROID
-from storeready.core import Context, Evidence, Facts, Finding, Level, Platform, Report, run
+from storeready.core import (
+    Context,
+    Evidence,
+    Facts,
+    Finding,
+    Level,
+    Platform,
+    Report,
+    UsageError,
+    run,
+)
 from storeready.report import baseline, data, policy, sarif, text
 
 Ctx = Callable[..., Context]
@@ -89,10 +99,12 @@ def test_baseline_round_trip(tmp_path: Path, ctx: Ctx) -> None:
     first = _report(tmp_path, ctx)
     path = tmp_path / "baseline.json"
     assert baseline.write(first, path) == sum(1 for f in first.findings if f.level > 0)
-    again = _report(tmp_path, ctx, (baseline.suppressor(baseline.load(path)),))
+    app_id, ids = baseline.load(path)
+    assert app_id == "com.example.limits"
+    again = _report(tmp_path, ctx, (baseline.suppressor(ids),))
     assert not [f for f in again.findings if f.level > 0]
     assert len(again.suppressed) == len([f for f in first.findings if f.level > 0])
-    with pytest.raises(ValueError):
+    with pytest.raises(UsageError):
         baseline.load(tmp_path / "missing.json")
 
 
@@ -102,3 +114,31 @@ def test_exit_codes(tmp_path: Path, ctx: Ctx) -> None:
     clean = _report(tmp_path, ctx, (lambda f: f.with_(level=Level.NOTE),))
     assert policy.exit_code(clean) == policy.OK
     assert policy.exit_code(clean, Level.NOTE) == policy.FAILED
+
+
+class _Boom:
+    from storeready.core import CheckInfo, Platform
+
+    info = CheckInfo("boom", Platform.ANDROID, "Always fails", ())
+
+    def run(self, app: object, ctx: Context) -> list[Finding]:
+        raise RuntimeError("kaput")
+
+
+def test_failed_check_is_an_error_everywhere(tmp_path: Path, ctx: Ctx) -> None:
+    app = ANDROID.load([apk(tmp_path / "a.apk", manifest("optout"))])
+    report = run(app, [*ANDROID.checks, _Boom()], ctx())
+    rendered = text.render(report)
+    assert "[ERROR] boom" in rendered and "[OK] boom" not in rendered
+    assert policy.exit_code(report) == policy.CHECK_ERROR
+    log = json.loads(sarif.render(report))
+    assert log["runs"][0]["invocations"][0]["executionSuccessful"] is False
+
+
+def test_sarif_keeps_suppressed_findings_as_suppressed(tmp_path: Path, ctx: Ctx) -> None:
+    first = _report(tmp_path, ctx)
+    path = tmp_path / "b.json"
+    baseline.write(first, path)
+    again = _report(tmp_path, ctx, (baseline.suppressor(baseline.load(path)[1]),))
+    results = json.loads(sarif.render(again))["runs"][0]["results"]
+    assert results and all(r["suppressions"][0]["justification"] == "baseline" for r in results)
