@@ -10,6 +10,7 @@ authors:
 version: 0.5.1
 date-released: 2026-12-01
 license: Apache-2.0
+doi: 10.5281/zenodo.24726798
 repository-code: "https://github.com/msr2604/readytoship"
 abstract: >-
   readytoship reads a built Android or iOS app (APK, App Bundle, IPA) and reports what Google
