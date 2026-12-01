@@ -63,6 +63,10 @@ each page. If the pull request is still open the next week, the workflow updates
 that fail to load for other reasons are listed and retried the next week. Nothing is merged
 automatically.
 
+GitHub doesn't run CI on a pull request opened by Actions until a maintainer approves it:
+click "Approve and run workflows" on the pull request. The CI checks must pass before it can
+be merged.
+
 To act on the pull request, read each change. If a rule moved, push the rule update to the
 `rule-watch` branch as described above. Either way, set `checked` to today in every section
 whose source you re-read, then merge.

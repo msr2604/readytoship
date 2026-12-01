@@ -262,7 +262,9 @@ def report(result: Result, cited: Mapping[str, list[str]]) -> str:
     out += [
         "Before merging: read each change, update the rule data and checks on this branch if a",
         "rule moved, and set `checked` to today in every rules.toml section whose source you",
-        "re-read. If nothing in the rules changed, merging just saves the new page copies. See",
+        "re-read. If nothing in the rules changed, merging just saves the new page copies.",
+        "GitHub holds CI on pull requests opened by Actions until a maintainer clicks",
+        '"Approve and run workflows" on this pull request; the checks must pass to merge. See',
         "[CONTRIBUTING.md](https://github.com/msr2604/storeready/blob/main/CONTRIBUTING.md).",
     ]
     return "\n".join(out) + "\n"
