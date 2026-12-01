@@ -80,7 +80,7 @@ jobs:
           cd tests
           python -c "from pathlib import Path; from helpers import apk, manifest; \
             apk(Path('/tmp/good.apk'), manifest('optout'))"
-      - uses: msr2604/readytoship@v0.5.0
+      - uses: msr2604/readytoship@v0.5.1
         with:
           app: /tmp/good.apk
       - name: The action installed the version it was referenced at

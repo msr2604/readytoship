@@ -84,7 +84,7 @@ release pull request. See [Review checklist](docs/checklist.md).
 In CI, the exit code is `1` when there is a blocker. On GitHub:
 
 ```yaml
-- uses: msr2604/readytoship@v0.5.0
+- uses: msr2604/readytoship@v0.5.1
   with:
     app: app-release.aab
 ```

@@ -4,7 +4,7 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
-## Unreleased
+## 0.5.1 - 2026-12-01
 
 ### Changed
 
