@@ -36,18 +36,3 @@ package, checks that the built package runs, and publishes it. When it finishes,
 (`action.yml`, which installs the readytoship version it is referenced at) against the new
 version. A published version can't be
 replaced on PyPI, so a mistake is fixed with a new version.
-
-## Homebrew
-
-Once the new version is on PyPI, point the Homebrew formula at it and copy it to the tap
-([msr2604/homebrew-tap](https://github.com/msr2604/homebrew-tap), which serves
-`brew install msr2604/tap/readytoship`):
-
-```bash
-python scripts/update_homebrew_formula.py X.Y.Z   # rewrites packaging/homebrew/readytoship.rb
-cp packaging/homebrew/readytoship.rb ../homebrew-tap/Formula/readytoship.rb
-```
-
-Commit both, then check it with `brew update && brew upgrade readytoship && brew test readytoship`.
-[`packaging/homebrew/tap-update-workflow.yml`](packaging/homebrew/tap-update-workflow.yml) is a
-workflow that would do this after each release.

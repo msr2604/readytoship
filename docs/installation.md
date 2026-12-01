@@ -3,16 +3,6 @@
 readytoship needs Python 3.12 or later and has no other dependencies. It runs on macOS, Linux
 and Windows.
 
-## Homebrew
-
-On macOS (or Linux with Homebrew), install from the readytoship tap:
-
-```bash
-brew install msr2604/tap/readytoship
-```
-
-Homebrew installs its own Python for readytoship, so you don't need one.
-
 ## pipx
 
 [pipx](https://pipx.pypa.io) installs the command in its own environment and puts it on your
@@ -49,7 +39,6 @@ or uv installs commands into isn't on your `PATH`; `pipx ensurepath` adds it.
 ## Upgrade
 
 ```bash
-brew upgrade readytoship
 pipx upgrade readytoship
 uv tool upgrade readytoship
 python -m pip install --upgrade readytoship

@@ -53,8 +53,7 @@ Every date and its source: [deadlines](docs/deadlines.md).
 ## Install
 
 ```bash
-pipx install readytoship               # Python 3.12 or newer, no other dependencies
-brew install msr2604/tap/readytoship   # macOS or Linux with Homebrew
+pipx install readytoship   # Python 3.12 or newer, no other dependencies
 ```
 
 [Other ways to install](docs/installation.md).
