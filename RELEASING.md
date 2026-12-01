@@ -25,8 +25,10 @@ until the first release creates the project):
 2. Move the `Unreleased` entries in `CHANGELOG.md` under a heading for the new version and
    date.
 3. Commit, push to `main`, and wait for CI to pass.
-4. On GitHub, create a release with a new tag `vX.Y.Z` that matches the version, and paste the
-   changelog entries as its notes.
+4. On GitHub, create a release with a new tag `vX.Y.Z` that matches the version, paste the
+   changelog entries as its notes, and tick **Publish this Action to the GitHub Marketplace**
+   (categories: Mobile CI, Code Scanning Ready) so the Marketplace listing shows the new
+   version.
 
 The workflow checks the commit again, confirms the tag matches the version, builds the
 package, checks that the built package runs, and publishes it. When it finishes, the

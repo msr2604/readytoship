@@ -48,6 +48,9 @@ without it, drop the upload step and keep the SARIF file as a build artifact.
 
 ### The action
 
+The action is listed on the GitHub Marketplace as
+[readytoship check](https://github.com/marketplace/actions/readytoship-check).
+
 `msr2604/readytoship@v0.4.1` installs readytoship 0.4.1 (the action and the tool share their
 version) in its own environment, so the job's Python is not changed. It prints the report in
 the step's log, writes a SARIF file, and fails the step on blockers.
