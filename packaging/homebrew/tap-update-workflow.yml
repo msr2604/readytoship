@@ -1,0 +1,67 @@
+# Proposed, not active: GitHub only runs workflows under .github/workflows/.
+#
+# To use it, copy this file to .github/workflows/homebrew.yml in this repository. After the
+# release workflow publishes a version to PyPI, it rewrites Formula/readytoship.rb in the tap
+# (msr2604/homebrew-tap) and pushes the change.
+#
+# It needs one secret, HOMEBREW_TAP_TOKEN: a fine-grained personal access token whose only
+# access is "Contents: Read and write" on the msr2604/homebrew-tap repository. Store it under
+# Settings > Secrets and variables > Actions. The default GITHUB_TOKEN can't push to another
+# repository.
+name: homebrew
+
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version on PyPI, such as 0.4.2"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Find the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-$(python -c 'import sys; sys.path.insert(0, "src"); import readytoship; print(readytoship.__version__)')}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: msr2604/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: Point the formula at the release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # PyPI can take a minute to serve a new release's JSON.
+          for attempt in 1 2 3 4 5; do
+            python scripts/update_homebrew_formula.py "$VERSION" --formula tap/Formula/readytoship.rb && break
+            sleep 30
+          done
+      - name: Push the change
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        working-directory: tap
+        run: |
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "readytoship $VERSION"
+          git push
