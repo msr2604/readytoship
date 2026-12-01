@@ -1,0 +1,53 @@
+name: ci-macos
+
+# The same checks on macOS. Not required for merging: hosted macOS runners are often
+# unavailable on the free plan, so this runs on main and can be re-run by hand.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Windows runners default to a legacy code page; app names and docs are UTF-8.
+  PYTHONUTF8: "1"
+
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+        python-version: ["3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check src tests studies scripts && ruff format --check src tests studies scripts
+      - name: Types
+        run: mypy src tests scripts
+      - name: Tests
+        run: pytest
+      - name: Package
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
+        run: |
+          python -m pip install build
+          python -m build
+          # the tests ran on the source tree: check that the built package runs too
+          python -m venv /tmp/built
+          /tmp/built/bin/pip install --quiet dist/*.whl
+          cd /tmp && /tmp/built/bin/readytoship checks > /dev/null
+          cd /tmp && /tmp/built/bin/readytoship rules > /dev/null
+          # check loads all the rule and fix data the wheel must ship: run it on a small app.
+          (cd "$GITHUB_WORKSPACE/tests" && python -c "from pathlib import Path; from helpers import apk, manifest; \
+            apk(Path('/tmp/smoke.apk'), manifest('optout'))")
+          cd /tmp && /tmp/built/bin/readytoship check smoke.apk --as-of 2026-12-01 > /dev/null

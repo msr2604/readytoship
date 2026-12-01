@@ -9,7 +9,8 @@ All notable changes to readytoship are listed here. The format follows
 ### Changed
 
 - A shorter README with a diagram; longer material moved to the getting-started guide and the
-  FAQ. CI tests macOS on one Python version (Linux and Windows still cover 3.12 to 3.14).
+  FAQ. macOS tests run in a separate workflow (`ci-macos`) that does not block merging, because
+  hosted macOS runners are often unavailable; Linux and Windows cover Python 3.12 to 3.14.
 
 ## 0.5.2 - 2026-12-01
 

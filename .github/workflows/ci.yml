@@ -20,10 +20,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         python-version: ["3.12", "3.13", "3.14"]
-        # macOS runners are scarce on the free plan; one Python version is enough there.
-        include:
-          - os: macos-latest
-            python-version: "3.13"
+        # macOS runs in ci-macos.yml: hosted macOS runners are often unavailable on the free
+        # plan, and a job that never starts would otherwise fail this workflow.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
