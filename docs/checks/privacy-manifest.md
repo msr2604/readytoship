@@ -17,13 +17,13 @@ Finds the required-reason APIs (file timestamps, system boot time, disk space, a
 
 ## Why it matters
 
-Since 2024-05-01, App Store Connect refuses apps whose code uses a required-reason API without declaring it, with an approved reason, in a `PrivacyInfo.xcprivacy` (ITMS-91053).
+Since 2024-05-01, Apple's documentation requires apps whose code uses a required-reason API to declare it, with an approved reason, in a `PrivacyInfo.xcprivacy`, and App Store Connect sends an ITMS-91053 notice when it finds undeclared use. In practice it isn't a refusal: App Store apps were updated in 2026 with no privacy manifest at all, so readytoship reports it as a note. Declare it anyway; Apple can enforce the rule at any time.
 
 ## Example
 
 ```text
-[BLOCKER] privacy-manifest: Required-reason API use is declared
-  - (blocker) Frameworks/Mpv.framework uses disk space (_fstatfs); nothing in the app declares it.
+[NOTE] privacy-manifest: Required-reason API use is declared
+  - (note) the app uses user defaults (NSUserDefaults); nothing in the app declares it.
 ```
 
 ## How to fix

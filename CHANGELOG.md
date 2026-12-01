@@ -6,6 +6,18 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- `privacy-manifest`: required-reason API use that nothing declares is now a note, not a
+  blocker. A cross-check found App Store apps updated in 2026 with no privacy manifest at all,
+  so App Store Connect sends ITMS-91053 as a notice rather than refusing the upload.
+
+### Fixed
+
+- `usage-descriptions` asked for the full photo library key when an app only imports
+  `PHPhotoLibrary`, which is also how apps save images; either key now satisfies it, and
+  reading photos (`PHAsset`) still needs the full key.
+
 ## 0.5.0 - 2026-12-01
 
 ### Added

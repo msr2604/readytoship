@@ -17,7 +17,7 @@ Looks for code that uses protected resources (camera, microphone, photos, locati
 
 ## Why it matters
 
-Without a purpose string, accessing the resource can crash the app, and App Store Connect rejects the upload (ITMS-90683). Code in SDKs counts, even for features the app never uses.
+Without a purpose string, accessing the resource crashes the app, and App Review rejects apps whose code accesses these resources without one; App Store Connect also flags it on upload (ITMS-90683). Code in SDKs counts, even for features the app never uses.
 
 ## Example
 

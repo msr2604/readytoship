@@ -1,5 +1,6 @@
 """Code that accesses a protected resource needs a purpose string in Info.plist: without one
-the app can crash on access, and App Store Connect rejects the upload (ITMS-90683).
+the app crashes on access, and App Review rejects the app (App Store Connect flags it as
+ITMS-90683).
 
 Apple's key pages name the resource ("APIs that access the device's camera"), not symbols, so
 the classes and selectors below are readytoship's mapping. A class reference is treated as
@@ -29,9 +30,10 @@ DOC = CheckDoc(
     what="Looks for code that uses protected resources (camera, microphone, photos, location, "
     "contacts, calendars, Bluetooth, Face ID, motion, speech, tracking, health) and checks "
     "that Info.plist has the matching `NS…UsageDescription` purpose string.",
-    why="Without a purpose string, accessing the resource can crash the app, and App Store "
-    "Connect rejects the upload (ITMS-90683). Code in SDKs counts, even for features the app "
-    "never uses.",
+    why="Without a purpose string, accessing the resource crashes the app, and App Review "
+    "rejects apps whose code accesses these resources without one; App Store Connect also "
+    "flags it on upload (ITMS-90683). Code in SDKs counts, even for features the app never "
+    "uses.",
     fix="Add the purpose string with a sentence that explains why the app needs access, or "
     "remove the code, which is often an unused SDK feature.",
     example="""[BLOCKER] usage-descriptions: Protected resources the code uses have purpose strings
@@ -69,12 +71,14 @@ RESOURCES = (
         _c("AVAudioRecorder"),
         ("requestRecordPermission:",),
     ),
-    Resource(
-        ("NSPhotoLibraryUsageDescription",), "the photo library", _c("PHPhotoLibrary", "PHAsset")
-    ),
+    # Reading photos (PHAsset) needs full access. PHPhotoLibrary alone is also how apps save
+    # images, which needs only the add-only key (cross-check 2026-12-01: App Store apps such as
+    # Voyager and Aura import PHPhotoLibrary with only NSPhotoLibraryAddUsageDescription).
+    Resource(("NSPhotoLibraryUsageDescription",), "the photo library", _c("PHAsset")),
     Resource(
         ("NSPhotoLibraryAddUsageDescription", "NSPhotoLibraryUsageDescription"),
         "saving to the photo library",
+        _c("PHPhotoLibrary"),
         symbols=("_UIImageWriteToSavedPhotosAlbum", "_UISaveVideoAtPathToSavedPhotosAlbum"),
     ),
     Resource(
@@ -191,8 +195,8 @@ class UsageDescriptions:
             )
         else:
             why = (
-                "Without a purpose string, access can crash the app, and App Store Connect "
-                "rejects the upload (ITMS-90683)."
+                "Without a purpose string, access crashes the app, and App Review rejects apps "
+                "with such code (App Store Connect flags it as ITMS-90683)."
             )
         if not strong:
             why += " Only a selector name was found, so the code may never call it."

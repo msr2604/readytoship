@@ -24,13 +24,16 @@ DOC = CheckDoc(
     what="Finds the required-reason APIs (file timestamps, system boot time, disk space, active "
     "keyboards, user defaults) that each binary in the app imports, and checks that a privacy "
     "manifest declares each category.",
-    why="Since {ios.privacy.since}, App Store Connect refuses apps whose code uses a "
-    "required-reason API without declaring it, with an approved reason, in a "
-    "`PrivacyInfo.xcprivacy` (ITMS-91053).",
+    why="Since {ios.privacy.since}, Apple's documentation requires apps whose code uses a "
+    "required-reason API to declare it, with an approved reason, in a `PrivacyInfo.xcprivacy`, "
+    "and App Store Connect sends an ITMS-91053 notice when it finds undeclared use. In practice "
+    "it isn't a refusal: App Store apps were updated in 2026 with no privacy manifest at all, "
+    "so readytoship reports it as a note. Declare it anyway; Apple can enforce the rule at any "
+    "time.",
     fix="Declare the category and an approved reason in the app's privacy manifest, or update "
     "the SDK that uses the API to a version that ships its own manifest.",
-    example="""[BLOCKER] privacy-manifest: Required-reason API use is declared
-  - (blocker) Frameworks/Mpv.framework uses disk space (_fstatfs); nothing in the app declares it.""",
+    example="""[NOTE] privacy-manifest: Required-reason API use is declared
+  - (note) the app uses user defaults (NSUserDefaults); nothing in the app declares it.""",
     limitations=(
         "Use is found from imported symbols and selector names, so code that reaches an API "
         "another way, such as `dlsym`, is missed.",
@@ -71,12 +74,13 @@ class PrivacyManifest:
                     findings.append(
                         Finding(
                             self.info.id,
-                            Level.BLOCKER,
+                            Level.NOTE,
                             subject,
                             title=f"{bundle.label} uses {cat.label} ({shown}); nothing in the app "
                             "declares it.",
-                            detail=f"App Store Connect refuses apps with undeclared use since "
-                            f"{rule['since']} ({cat.id}).",
+                            detail=f"Apple requires declaring {cat.id} since {rule['since']} and "
+                            "App Store Connect sends an ITMS-91053 notice, but accepted App Store "
+                            "apps ship without the declaration, so it isn't refused today.",
                             evidence=evidence,
                             fix=FIX,
                             source=rule.source,

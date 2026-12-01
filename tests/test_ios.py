@@ -252,10 +252,13 @@ def test_add_only_photo_access_accepts_either_key(tmp_path: Path, ctx: Ctx) -> N
 # --- privacy-manifest -----------------------------------------------------------------
 
 
-def test_undeclared_use_blocks(tmp_path: Path, ctx: Ctx) -> None:
+def test_undeclared_use_is_a_note(tmp_path: Path, ctx: Ctx) -> None:
+    """Cross-check of 2026-12-01: nine App Store apps were updated in 2026 with no privacy
+    manifest at all, so App Store Connect doesn't refuse undeclared use (ITMS-91053 is a
+    notice)."""
     app = _app(tmp_path, {"Example": macho(["_NSFileCreationDate", NS_DEFAULTS])})
     findings = PrivacyManifest().run(app, ctx())
-    assert _levels(findings) == [Level.BLOCKER, Level.BLOCKER]
+    assert _levels(findings) == [Level.NOTE, Level.NOTE]
     assert {f.subject for f in findings} == {"the app:FileTimestamp", "the app:UserDefaults"}
 
 
@@ -445,3 +448,16 @@ def test_full_screen_kept_only_for_older_versions_passes(tmp_path: Path, ctx: Ct
     """TN3192: UIRequiresFullScreenIgnoredStartingWithVersion says the app resizes from then."""
     keep = {"UIRequiresFullScreen": True, "UIRequiresFullScreenIgnoredStartingWithVersion": "26"}
     assert _levels(IpadMultitasking().run(_app(tmp_path, {}, **keep), ctx())) == [Level.OK]
+
+
+def test_saving_photos_needs_only_the_add_only_key(tmp_path: Path, ctx: Ctx) -> None:
+    """Cross-check of 2026-12-01: App Store apps import PHPhotoLibrary to save images with only
+    NSPhotoLibraryAddUsageDescription; reading photos (PHAsset) needs the full key."""
+    saves = {"Example": macho(["_OBJC_CLASS_$_PHPhotoLibrary"])}
+    add_only = {"NSPhotoLibraryAddUsageDescription": "Save your edits"}
+    assert _levels(UsageDescriptions().run(_app(tmp_path / "a", saves, **add_only), ctx())) == [
+        Level.OK
+    ]
+    reads = {"Example": macho(["_OBJC_CLASS_$_PHPhotoLibrary", "_OBJC_CLASS_$_PHAsset"])}
+    found = UsageDescriptions().run(_app(tmp_path / "b", reads, **add_only), ctx())
+    assert [f.subject for f in found] == ["NSPhotoLibraryUsageDescription"]
