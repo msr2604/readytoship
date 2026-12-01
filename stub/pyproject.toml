@@ -1,0 +1,23 @@
+# The old package name. Installing it installs readytoship, which also provides the old
+# `storeready` command. Published once by .github/workflows/stub-release.yml.
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "storeready"
+version = "0.4.0"
+description = "Renamed to readytoship. Installing this package installs readytoship."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["readytoship>=0.4.0"]
+
+[project.urls]
+Homepage = "https://github.com/msr2604/readytoship"
+
+[project.scripts]
+storeready = "readytoship.cli:main"
+
+[tool.setuptools]
+py-modules = []
