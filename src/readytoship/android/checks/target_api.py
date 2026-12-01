@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import calendar
 from datetime import date
 
 from readytoship.android.model import AndroidApp
@@ -17,7 +18,12 @@ DOC = CheckDoc(
     "{android.target_api.phone.deadline}, with extensions available until "
     "{android.target_api.phone.extension_until}.",
     fix="Raise `targetSdk` to the required level and test the behaviour changes of each level "
-    "you skip.",
+    "you skip.\n\n"
+    "When Google has announced the next level, an app below it is **due** until the end of the "
+    "announced month (Google gives the month; the day in the rule data is assumed) and a "
+    "**blocker** after it, unless Google grants an extension. A `targetSdkVersion` that is a "
+    "preview SDK's codename is a blocker: Google Play doesn't accept builds against a preview "
+    "SDK.",
     example="""[BLOCKER] target-api: Targets the API level Google Play requires
   - (blocker) Targets API 35; Google Play needs API 36.
       Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).
@@ -68,6 +74,25 @@ class TargetApi:
                     "Set targetSdkVersion as a number in the build file.",
                 )
             ]
+        codename = app.manifest.target_sdk_codename
+        if codename is not None:
+            return [
+                Finding(
+                    self.info.id,
+                    Level.BLOCKER,
+                    subject=form.value,
+                    title=f'Targets the preview SDK "{codename}"; Google Play doesn\'t accept '
+                    "apps built against a preview SDK.",
+                    detail="A codename instead of a number means the app was built with a "
+                    "preview (beta) SDK.",
+                    evidence=(
+                        Evidence("manifest", f"targetSdkVersion={codename}", "AndroidManifest.xml"),
+                    ),
+                    fix=f"Build against a released SDK and set targetSdk = {levels['level']} or "
+                    "higher.",
+                    source=rule.source,
+                )
+            ]
         if target is None:
             return [finding(Level.BLOCKER, "No target SDK in the manifest.")]
 
@@ -98,23 +123,31 @@ class TargetApi:
         next_level: int | None = levels.get("next_level")
         next_deadline: date | None = levels.get("next_deadline")
         if next_level and next_deadline and target < next_level:
-            if ctx.today >= next_deadline:
+            # Google gives the month; the day in the rule data is assumed, so the rule counts as
+            # passed only once that month is over.
+            month_end = next_deadline.replace(
+                day=calendar.monthrange(next_deadline.year, next_deadline.month)[1]
+            )
+            title = (
+                f"Targets API {target}; Google Play requires API {next_level}{who} from "
+                f"{next_deadline:%B %Y}."
+            )
+            if ctx.today > month_end:
                 return [
                     finding(
-                        Level.DUE,
-                        f"Targets API {target}; Google Play requires API {next_level} from "
-                        f"{next_deadline:%B %Y}.",
-                        "Google gave the month; the day in readytoship's rule data is assumed. "
-                        "Check Google Play's page.",
+                        Level.BLOCKER,
+                        title,
+                        f"Refused for new apps and updates since {next_deadline:%B %Y}, unless "
+                        "Google granted an extension. Check Google Play's page.",
                         f"Set targetSdk = {next_level}.",
                     )
                 ]
             return [
                 finding(
-                    Level.OK,
-                    f"Targets API {target}; meets Google Play's API {required} rule{who}.",
-                    f"Next: API {next_level} from August {next_deadline.year} (Google gave the "
-                    "month, not the day).",
+                    Level.DUE,
+                    title,
+                    f"Meets today's API {required} rule. Google gave the month, not the day.",
+                    f"Set targetSdk = {next_level}.",
                 )
             ]
         return [finding(Level.OK, f"Targets API {target}; meets Google Play's rule{who}.")]

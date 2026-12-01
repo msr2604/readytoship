@@ -17,18 +17,22 @@ next_source = "https://developer.android.com/blog/posts/google-play-adaptive-qua
 [android.target_api.wear]
 level = 35
 deadline = 2026-08-31
+extension_until = 2026-11-01   # the page offers extensions to this date
 
 [android.target_api.automotive]
 level = 35
 deadline = 2026-08-31
+extension_until = 2026-11-01   # the page offers extensions to this date
 
 [android.target_api.tv]
 level = 34
 deadline = 2025-08-31
+extension_until = 2026-11-01   # the page offers extensions to this date
 
 [android.target_api.xr]
 level = 34
 deadline = 2026-08-31
+extension_until = 2026-11-01   # the page offers extensions to this date
 
 [android.page_size]
 # Apps that target API 35+ must support 16 KB pages on 64-bit devices.

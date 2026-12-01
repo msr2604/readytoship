@@ -17,11 +17,16 @@ FIX = (
 DOC = CheckDoc(
     reads=("Native libraries", "BundleConfig.pb"),
     what="Reads the ELF program headers of every 64-bit native library (`arm64-v8a`, `x86_64`) "
-    "and checks that each LOAD segment is aligned to 16 KB. In an APK, a library stored "
-    "uncompressed must also start on a 16 KB boundary inside the zip. In an App Bundle, "
-    "`BundleConfig.pb` must ask bundletool for 16 KB alignment.",
+    "and checks that each LOAD segment is aligned to 16 KB, and that a GNU_RELRO segment either "
+    "ends on a 16 KB boundary or ends where its LOAD segment ends. In an APK, a library stored "
+    "uncompressed must also start on a 16 KB boundary inside the zip. In an App Bundle, the "
+    "libraries must stay compressed or be aligned to 16 KB, as bundletool decides it from "
+    "`BundleConfig.pb` and the defaults of the bundletool version that built the bundle "
+    "(16 KB from 1.17.0).",
     why="On devices with 16 KB memory pages, libraries aligned to 4 KB may fail to load "
-    "(Android's compatibility mode covers only some apps). Google Play "
+    "(Android's compatibility mode covers only some apps), and a library whose RELRO region "
+    "ends mid-page, with writable data after it, crashes with SIGSEGV when it writes that data. "
+    "Google Play "
     "requires 16 KB support from apps that target API {android.page_size.applies_from_target} "
     "or higher, and refuses updates without it from {android.page_size.deadline}.",
     fix="Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=16384`. "
@@ -32,7 +37,8 @@ DOC = CheckDoc(
       Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
       Fix [sdk:React Native]: Upgrade to React Native 0.77 or newer, which ships 16 KB page support.""",
     limitations=(
-        "The RELRO alignment rule on Google's page is not checked yet.",
+        "When only some of an app's split APKs are given and none holds native code for a "
+        "64-bit ABI, the libraries can't be checked; the check says which split to pass.",
         "Files named `lib*.so` that aren't ELF libraries, such as scripts and archives, are "
         "ignored because Android never loads them.",
     ),
@@ -68,7 +74,7 @@ class PageSize:
         # The same file can be in a base APK and a split; check each path once.
         libs = list({lib.path: lib for lib in app.native_libs if lib.abi in abis}.values())
         if not libs:
-            return [self._none(app, rule.source)]
+            return [self._none(app, rule.source, abis)]
 
         findings = []
         for lib in libs:
@@ -88,6 +94,7 @@ class PageSize:
                     )
                 )
         if app.is_bundle and app.bundle_alignment in (PageAlignment.K4, PageAlignment.UNSPECIFIED):
+            version = app.bundletool_version or "unknown"
             findings.append(
                 Finding(
                     self.info.id,
@@ -95,16 +102,17 @@ class PageSize:
                     subject="BundleConfig.pb",
                     title="The bundle stores native libraries uncompressed with 4 KB alignment"
                     + (
-                        " (bundletool's default)."
+                        f" (the default of bundletool {version}, which built it)."
                         if app.bundle_alignment is PageAlignment.UNSPECIFIED
                         else "."
                     ),
                     detail="APKs built from this bundle get 4 KB aligned libraries unless the "
-                    "bundle asks for PAGE_ALIGNMENT_16K.",
+                    "bundle asks for PAGE_ALIGNMENT_16K (bundletool 1.17.0 and newer do by "
+                    "default).",
                     evidence=(
                         Evidence(
                             "bundle-config",
-                            f"alignment={app.bundle_alignment.value}",
+                            f"alignment={app.bundle_alignment.value}, bundletool={version}",
                             "BundleConfig.pb",
                         ),
                     ),
@@ -127,7 +135,21 @@ class PageSize:
             )
         ]
 
-    def _none(self, app: AndroidApp, source: str) -> Finding:
+    def _none(self, app: AndroidApp, source: str, abis: list[str]) -> Finding:
+        missing = _missing_abi_split(app, abis)
+        if missing:
+            return Finding(
+                self.info.id,
+                Level.NOTE,
+                subject="all",
+                title="No native libraries in the files given, but the app is split and its "
+                "native code would be in an ABI split that wasn't given.",
+                detail=f"Pass {missing} too (and the other ABI splits), or check a universal "
+                "APK. Frameworks recognised by their native libraries (Flutter, React Native) "
+                "aren't detected without it either.",
+                evidence=_split_evidence(app),
+                source=source,
+            )
         if app.native_libs:
             return Finding(
                 self.info.id,
@@ -169,6 +191,7 @@ def _problems(lib: NativeLib, alignment: int) -> tuple[Evidence, ...]:
         found.append(
             Evidence("elf", f"LOAD segment aligned to {min(low)} bytes, need {alignment}", lib.path)
         )
+    found += [Evidence("elf", text, lib.path) for text in _relro_problems(parsed, alignment)]
     if not lib.compressed and lib.data_offset is not None and lib.data_offset % alignment:
         found.append(
             Evidence(
@@ -178,3 +201,69 @@ def _problems(lib: NativeLib, alignment: int) -> tuple[Evidence, ...]:
             )
         )
     return tuple(found)
+
+
+_ABI_NAMES = {"armeabi-v7a", "armeabi", "x86", "x86_64", "arm64-v8a", "riscv64"}
+
+
+def _missing_abi_split(app: AndroidApp, abis: list[str]) -> str | None:
+    """The file name of a 64-bit ABI split when the APKs given look like part of a split app
+    without one: the base says it needs splits (an ABI split, when it names the types), or
+    splits were given and none of them is for an ABI."""
+    if app.is_bundle:
+        return None
+    m = app.manifest
+    abi_names = {"config." + abi.replace("-", "_") for abi in abis}
+    if any(name in abi_names for name in app.split_names):
+        return None
+    if m.required_split_types:
+        needed = any(t.endswith("__abi") for t in m.required_split_types)
+    else:
+        # Language and density splits say nothing about native code; a 32-bit ABI split does.
+        needed = any(
+            n.startswith("config.") and n[len("config.") :].replace("_", "-") in _ABI_NAMES
+            for n in app.split_names
+        )
+    return f"split_config.{abis[0].replace('-', '_')}.apk" if needed else None
+
+
+def _split_evidence(app: AndroidApp) -> tuple[Evidence, ...]:
+    m = app.manifest
+    found = []
+    if m.required_split_types:
+        found.append(
+            Evidence("manifest", f"requiredSplitTypes={','.join(m.required_split_types)}", "base")
+        )
+    if m.is_split_required:
+        found.append(Evidence("manifest", "isSplitRequired=true", "base"))
+    found += [Evidence("split", name, name) for name in app.split_names]
+    return tuple(found)
+
+
+def _relro_problems(parsed: elf.Elf, alignment: int) -> list[str]:
+    """On a 16 KB device the linker makes GNU_RELRO read-only up to the next 16 KB boundary, so
+    anything else mapped between the RELRO end and that boundary becomes read-only too: the
+    rest of its own LOAD segment (.data, .bss) or another segment starting there. A RELRO end
+    that isn't aligned is fine when nothing follows it on that page; linkers often pad RELRO
+    past the end of its LOAD segment, which is harmless (Google's page-sizes guide, "Check the
+    RELRO security flag", examples 1 and 4)."""
+    problems = []
+    for relro in parsed.relro_segments:
+        end = relro.vaddr + relro.memsz
+        if end % alignment == 0:
+            continue
+        page_end = end + alignment - end % alignment
+        after = [
+            s
+            for s in parsed.load_segments
+            if s.memsz and s.vaddr < page_end and s.vaddr + s.memsz > end
+        ]
+        if not after:
+            continue
+        last = max(s.vaddr + s.memsz for s in after)
+        problems.append(
+            f"GNU_RELRO ends at 0x{end:x}, not a multiple of 0x{alignment:x}, and other data is "
+            f"mapped after it on the same page (up to 0x{min(last, page_end):x}); it becomes "
+            "read-only on 16 KB devices"
+        )
+    return problems

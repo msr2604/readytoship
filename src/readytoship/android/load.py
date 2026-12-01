@@ -26,6 +26,9 @@ _ARSC = "resources.arsc"
 # program headers reach when those sit further in, never past LIB_MAX.
 LIB_PREFIX = 64 * 1024
 LIB_MAX = 1024 * 1024  # real libraries put program headers at byte 64
+# Only a library's ELF header and program headers are kept (a few hundred bytes in real ones);
+# all libraries together may keep this much, so many crafted libraries can't exhaust memory.
+LIBS_BUDGET = 64 * 1024 * 1024
 MANIFEST_MAX = 16 * 1024 * 1024
 RESOURCES_MAX = 64 * 1024 * 1024
 
@@ -48,27 +51,40 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
     if not paths:
         raise LoadError("no APK given")
     base: Manifest | None = None
-    libs: list[NativeLib] = []
+    libs = _Libs()
     features: list[Manifest] = []
-    opt_outs: Mapping[int, str] | None = None
+    base_styles: arsc.StyleTable | None = None
+    split_styles: list[arsc.StyleTable] = []
     for path in paths:
         with _open_zip(path) as zf, path.open("rb") as raw:
             data = _read(zf, "AndroidManifest.xml", MANIFEST_MAX)
             manifest = _manifest(path, partial(axml.parse, data))
-            libs.extend(_native_lib(zf, raw, info) for info in zf.infolist() if _is_lib(info))
+            for info in zf.infolist():
+                if _is_lib(info):
+                    libs.add(_native_lib(zf, raw, info))
             if manifest.split is None:
                 if base is not None:
                     raise LoadError("more than one base APK given; pass one base and its splits")
                 base = manifest
-                opt_outs = _edge_to_edge(zf, _ARSC)
-            else:  # a feature split declares its own activities, services and permissions
+                base_styles = _styles(zf, _ARSC)
+            else:  # a feature split declares its own activities, services, permissions, themes
                 features.append(manifest)
+                if _ARSC in zf.namelist() and (table := _styles(zf, _ARSC)) is not None:
+                    split_styles.append(table)
     if base is None:
         raise LoadError("only split APKs given; pass the base APK too")
     # A split APK's <uses-permission> is ignored by the package manager (it reads them only
     # from the base APK), so only its activities and services count.
     base = _with_features(base, features, permissions=False)
-    return AndroidApp(tuple(paths), base, tuple(libs), edge_to_edge_opt_outs=opt_outs)
+    opt_outs, maybe = _opt_outs(base_styles, split_styles)
+    return AndroidApp(
+        tuple(paths),
+        base,
+        libs.items(),
+        edge_to_edge_opt_outs=opt_outs,
+        edge_to_edge_maybe=maybe,
+        split_names=tuple(m.split for m in features if m.split),
+    )
 
 
 def load_bundle(path: Path) -> AndroidApp:
@@ -87,30 +103,65 @@ def load_bundle(path: Path) -> AndroidApp:
         manifest = _with_features(manifest, features)
         # Native code can sit in any module: base/lib/... and <feature>/lib/<abi>/x.so.
         # Base libraries get the same path as in an APK, so a library keeps its finding id.
-        libs = [
-            NativeLib(
-                info.filename.removeprefix("base/"),
-                info.filename.split("/")[2],
-                True,
-                None,
-                _lib_head(zf, info),
-            )
-            for info in zf.infolist()
-            if _is_bundle_lib(info)
-        ]
+        libs = _Libs()
+        for info in zf.infolist():
+            if _is_bundle_lib(info):
+                libs.add(
+                    NativeLib(
+                        info.filename.removeprefix("base/"),
+                        info.filename.split("/")[2],
+                        True,
+                        None,
+                        _lib_head(zf, info),
+                    )
+                )
         try:
-            alignment = bundle.page_alignment(_read(zf, "BundleConfig.pb", MANIFEST_MAX))
+            config = _read(zf, "BundleConfig.pb", MANIFEST_MAX)
+            alignment = bundle.page_alignment(config)
+            version: str | None = bundle.bundletool_version(config) or None
         except (LoadError, bundle.ProtoError):
-            alignment = None
-        opt_outs = _edge_to_edge(zf, "base/resources.pb", proto=True)
+            alignment, version = None, None
+        # Feature modules keep their own resource tables (<module>/resources.pb).
+        module_tables = [
+            name
+            for name in zf.namelist()
+            if name.endswith("/resources.pb")
+            and name.count("/") == 1
+            and name != "base/resources.pb"
+        ]
+        base_styles = _styles(zf, "base/resources.pb", proto=True)
+        split_styles = [t for n in module_tables if (t := _styles(zf, n, proto=True)) is not None]
+        opt_outs, maybe = _opt_outs(base_styles, split_styles)
     return AndroidApp(
         (path,),
         manifest,
-        tuple(libs),
+        libs.items(),
         is_bundle=True,
         bundle_alignment=alignment,
+        bundletool_version=version,
         edge_to_edge_opt_outs=opt_outs,
+        edge_to_edge_maybe=maybe,
     )
+
+
+class _Libs:
+    """Native libraries read so far, refusing input whose headers together exceed LIBS_BUDGET."""
+
+    def __init__(self) -> None:
+        self._libs: list[NativeLib] = []
+        self._kept = 0
+
+    def add(self, lib: NativeLib) -> None:
+        self._kept += len(lib.data)
+        if self._kept > LIBS_BUDGET:
+            raise LoadError(
+                f"native library headers add up to more than {LIBS_BUDGET >> 20} MiB "
+                f"(after {len(self._libs)} libraries); refusing to read further"
+            )
+        self._libs.append(lib)
+
+    def items(self) -> tuple[NativeLib, ...]:
+        return tuple(self._libs)
 
 
 def _with_features(
@@ -172,13 +223,28 @@ def _read(zf: zipfile.ZipFile, name: str, limit: int) -> bytes:
         return f.read(limit)
 
 
-def _edge_to_edge(zf: zipfile.ZipFile, name: str, proto: bool = False) -> Mapping[int, str] | None:
-    """Styles that opt out of edge-to-edge, or None when the table is missing, too large or
-    unreadable; the check then says it couldn't look."""
+def _opt_outs(
+    base: arsc.StyleTable | None, splits: Sequence[arsc.StyleTable]
+) -> tuple[Mapping[int, str] | None, Mapping[int, str]]:
+    """Styles that opt out of edge-to-edge, and those that may (through a reference that
+    couldn't be resolved), across the base table and the feature splits' tables; (None, {})
+    when the base table couldn't be read, so the check says it couldn't look."""
+    if base is None:
+        return None, freeze({})
+    merged = arsc.StyleTable().merge(base)
+    for table in splits:
+        merged.merge(table)
+    sure, maybe = merged.resolve()
+    return freeze(sure), freeze(maybe)
+
+
+def _styles(zf: zipfile.ZipFile, name: str, proto: bool = False) -> arsc.StyleTable | None:
+    """A resource table's styles and bools, or None when it is missing, too large or
+    unreadable."""
     try:
         data = _read(zf, name, RESOURCES_MAX)
-        read = bundle.styles_with_flag if proto else arsc.styles_with_flag
-        return freeze(read(data, axml.ATTR_EDGE_TO_EDGE_OPT_OUT))  # type: ignore[no-any-return]
+        read = bundle.read_styles if proto else arsc.read_styles
+        return read(data, axml.ATTR_EDGE_TO_EDGE_OPT_OUT)
     except (
         LoadError,
         arsc.ArscError,
@@ -203,13 +269,16 @@ def _is_bundle_lib(info: zipfile.ZipInfo) -> bool:
 
 
 def _lib_head(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
-    """The start of a library, long enough to hold its ELF program headers."""
+    """The start of a library, up to the end of its ELF program headers (the first 64 bytes
+    when it isn't ELF, enough to tell)."""
     with zf.open(info) as f:
         data = f.read(LIB_PREFIX)
         end = elf.headers_end(data)
-        if end is not None and end > len(data):
+        if end is None:
+            return data[:64]
+        if end > len(data):
             data += f.read(min(end, LIB_MAX) - len(data))
-    return data
+    return data[: max(end, 64)]
 
 
 def _native_lib(zf: zipfile.ZipFile, raw: BinaryIO, info: zipfile.ZipInfo) -> NativeLib:

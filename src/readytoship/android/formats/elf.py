@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from readytoship.android.formats._guard import guarded
 
 PT_LOAD = 1
+PT_GNU_RELRO = 0x6474E552
 
 
 class ElfError(ValueError):
@@ -32,6 +33,10 @@ class Elf:
     @property
     def load_segments(self) -> tuple[Segment, ...]:
         return tuple(s for s in self.segments if s.kind == PT_LOAD)
+
+    @property
+    def relro_segments(self) -> tuple[Segment, ...]:
+        return tuple(s for s in self.segments if s.kind == PT_GNU_RELRO)
 
 
 def headers_end(data: bytes) -> int | None:

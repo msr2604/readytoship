@@ -18,6 +18,8 @@ _END_ELEMENT = 0x0103
 _RESOURCE_MAP = 0x0180
 
 _UTF8_FLAG = 1 << 8
+# A real pool decodes to at most one character per byte (UTF-8) or one per two (UTF-16).
+POOL_CHARS_PER_BYTE = 2
 
 # Typed value kinds (Res_value::dataType).
 TYPE_REFERENCE = 0x01
@@ -46,6 +48,8 @@ ANDROID_ATTR_IDS = {
     0x01010202: "targetActivity",
     0x01010271: "maxSdkVersion",
     0x01010599: "foregroundServiceType",
+    0x01010591: "isSplitRequired",
+    0x0101064E: "requiredSplitTypes",
 }
 
 # android:windowOptOutEdgeToEdgeEnforcement, a theme attribute (read from resources.arsc).
@@ -183,7 +187,10 @@ def _read_start(
 
 @guarded(AxmlError)
 def read_string_pool(data: bytes, pos: int) -> list[str]:
-    _kind, header_size, _size, count, _styles, flags, strings_start, _ = struct.unpack_from(
+    """The strings of the pool chunk at `pos`. Offsets may repeat or overlap, so each offset is
+    decoded once, and the characters decoded in all are capped: a crafted pool whose offsets
+    all point into one huge string would otherwise expand a few KB into gigabytes."""
+    _kind, header_size, size, count, _styles, flags, strings_start, _ = struct.unpack_from(
         "<HHIIIIII", data, pos
     )
     if pos + header_size + 4 * count > len(data):
@@ -191,7 +198,19 @@ def read_string_pool(data: bytes, pos: int) -> list[str]:
     offsets = struct.unpack_from(f"<{count}I", data, pos + header_size)
     base = pos + strings_start
     utf8 = bool(flags & _UTF8_FLAG)
-    return [_read_pool_string(data, base + off, utf8) for off in offsets]
+    budget = POOL_CHARS_PER_BYTE * min(size, len(data) - pos)
+    decoded: dict[int, str] = {}
+    strings = []
+    for off in offsets:
+        text = decoded.get(off)
+        if text is None:
+            text = _read_pool_string(data, base + off, utf8)
+            budget -= len(text)
+            if budget < 0:
+                raise AxmlError("string pool decodes to far more text than it holds")
+            decoded[off] = text
+        strings.append(text)
+    return strings
 
 
 def _read_pool_string(data: bytes, at: int, utf8: bool) -> str:

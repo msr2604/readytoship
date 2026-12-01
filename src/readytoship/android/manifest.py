@@ -64,6 +64,12 @@ FORM_FACTOR_FEATURES = {
 }
 
 
+# What puts an activity on a launcher: phones and tablets, or Android TV's home screen.
+LAUNCHER_CATEGORIES = frozenset(
+    {"android.intent.category.LAUNCHER", "android.intent.category.LEANBACK_LAUNCHER"}
+)
+
+
 def from_tree(root: axml.Element) -> Manifest:
     if root.tag != "manifest":
         raise axml.AxmlError(f"root is <{root.tag}>, not <manifest>")
@@ -73,7 +79,14 @@ def from_tree(root: axml.Element) -> Manifest:
     target_value = _value(uses_sdk, "targetSdkVersion")
     target_is_reference = target_value is not None and target_value.is_reference
     target_sdk = None if target_is_reference else _int(uses_sdk, "targetSdkVersion")
-    if target_sdk is None and not target_is_reference:
+    # A preview SDK sets its codename ("CinnamonBun"), which must not fall back to minSdk.
+    raw = (
+        target_value.as_str()
+        if target_value is not None and not target_is_reference and target_sdk is None
+        else None
+    )
+    codename = raw.strip() if raw and raw.strip()[:1].isalpha() else None
+    if target_sdk is None and not target_is_reference and not codename:
         target_sdk = min_sdk  # Android's own default
 
     app = root.find("application")
@@ -108,6 +121,11 @@ def from_tree(root: axml.Element) -> Manifest:
         ),
         services=tuple(_service(el, package) for el in (app.find_all("service") if app else [])),
         app_class=_full(name, package) if app and (name := _str(app, "name")) else None,
+        target_sdk_codename=codename,
+        is_split_required=_bool(root, "isSplitRequired") is True,
+        required_split_types=tuple(
+            t.strip() for t in (_str(root, "requiredSplitTypes") or "").split(",") if t.strip()
+        ),
     )
 
 
@@ -171,10 +189,7 @@ def _is_launcher(el: axml.Element) -> bool:
     for intent in el.find_all("intent-filter"):
         actions = {_str(a, "name") for a in intent.find_all("action")}
         categories = {_str(c, "name") for c in intent.find_all("category")}
-        if (
-            "android.intent.action.MAIN" in actions
-            and "android.intent.category.LAUNCHER" in categories
-        ):
+        if "android.intent.action.MAIN" in actions and categories & LAUNCHER_CATEGORIES:
             return True
     return False
 

@@ -7,14 +7,23 @@ used below names its fields so the mapping can be checked against those files.
 
 from __future__ import annotations
 
-from readytoship.android.formats import axml
+import re
+
+from readytoship.android.formats import arsc, axml
 from readytoship.android.formats._guard import guarded
 from readytoship.android.formats.protobuf import Buffer, Field, ProtoError, fields, first
 from readytoship.android.model import PageAlignment
 
 MAX_DEPTH = 256  # real manifests nest a few levels; this bounds recursion on crafted input
 
-__all__ = ["ProtoError", "page_alignment", "read_xml", "styles_with_flag"]
+__all__ = [
+    "ProtoError",
+    "bundletool_version",
+    "page_alignment",
+    "read_styles",
+    "read_xml",
+    "styles_with_flag",
+]
 
 # --- XmlNode {element=1, text=2}; XmlElement {name=3, attribute=4, child=5};
 # --- XmlAttribute {name=2, value=3, resource_id=5, compiled_item=6}
@@ -92,7 +101,8 @@ def _primitive(data: Buffer) -> tuple[int, int]:
     return axml.TYPE_INT_DEC, 0
 
 
-# --- BundleConfig {optimizations=2}; Optimizations {uncompress_native_libraries=2};
+# --- BundleConfig {bundletool=1, optimizations=2}; Bundletool {version=2};
+# --- Optimizations {uncompress_native_libraries=2};
 # --- UncompressNativeLibraries {enabled=1, alignment=2}
 
 _ALIGNMENTS = {
@@ -102,24 +112,63 @@ _ALIGNMENTS = {
     3: PageAlignment.K64,
 }
 
+# bundletool's defaults when BundleConfig doesn't say, by the version that built the bundle
+# (ApkOptimizations.DEFAULT_OPTIMIZATIONS_BY_BUNDLETOOL_VERSION): native libraries are left
+# uncompressed from 0.6.0, and aligned to 16 KB from 1.17.0.
+_DEFAULTS: tuple[tuple[str, bool, PageAlignment], ...] = (
+    ("0.0.0-dev", False, PageAlignment.UNSPECIFIED),
+    ("0.6.0", True, PageAlignment.UNSPECIFIED),
+    ("1.17.0", True, PageAlignment.K16),
+)
+
+
+def _version_key(version: str) -> tuple[int, int, int, int, str] | None:
+    """bundletool's Version ordering: major.minor.revision, then "dev" first, other qualifiers
+    in text order, and a release (no qualifier) last. None if bundletool wouldn't parse it."""
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-(.+))?", version)
+    if match is None:
+        return None
+    major, minor, revision, qualifier = match.groups()
+    if qualifier is None:
+        return int(major), int(minor), int(revision), 1, ""
+    return int(major), int(minor), int(revision), 0, "" if qualifier == "dev" else qualifier
+
+
+@guarded(ProtoError)
+def bundletool_version(data: bytes) -> str:
+    """The bundletool version recorded in BundleConfig.pb; "" when not recorded."""
+    tool = first(data, 1)
+    version = first(tool.data, 2) if tool else None
+    return version.text if version else ""
+
 
 @guarded(ProtoError)
 def page_alignment(data: bytes) -> PageAlignment | None:
-    """How APKs built from the bundle will store native libraries; None when not set."""
+    """How APKs built from the bundle will store native libraries, as bundletool decides it
+    (OptimizationsMerger): the bundle's own setting, else the default of the bundletool version
+    that built it (the newest version when none is recorded). None when the version is one
+    bundletool itself would refuse."""
+    version = bundletool_version(data)
+    key = _version_key(version) if version else _version_key(_DEFAULTS[-1][0])
+    if key is None:
+        return None
+    defaults = [d for d in _DEFAULTS if (k := _version_key(d[0])) is not None and k <= key]
+    _, default_uncompressed, default_alignment = defaults[-1] if defaults else _DEFAULTS[0]
+
     optimizations = first(data, 2)
     uncompress = first(optimizations.data, 2) if optimizations else None
-    if uncompress is None:
-        return None
-    enabled = first(uncompress.data, 1)
-    if enabled is None or not enabled.uint:
+    enabled = first(uncompress.data, 1) if uncompress else None
+    alignment = first(uncompress.data, 2) if uncompress else None
+    uncompressed = bool(enabled and enabled.uint) if uncompress else default_uncompressed
+    if not uncompressed:
         return PageAlignment.COMPRESSED
-    alignment = first(uncompress.data, 2)
-    return _ALIGNMENTS.get(alignment.uint if alignment else 0, PageAlignment.UNSPECIFIED)
+    asked = _ALIGNMENTS.get(alignment.uint if alignment else 0, PageAlignment.UNSPECIFIED)
+    return default_alignment if asked is PageAlignment.UNSPECIFIED else asked
 
 
 # --- ResourceTable {package=2}; Package {package_id=1 {id=1}, type=3};
 # --- Type {type_id=1 {id=1}, name=2, entry=3}; Entry {entry_id=1 {id=1}, name=2,
-# --- config_value=6}; ConfigValue {value=2}; Value {compound_value=5};
+# --- config_value=6}; ConfigValue {value=2}; Value {item=4, compound_value=5};
 # --- CompoundValue {style=2}; Style {parent=1 (Reference), entry=3};
 # --- Style.Entry {key=3 (Reference), item=4}
 
@@ -128,36 +177,52 @@ def page_alignment(data: bytes) -> PageAlignment | None:
 def styles_with_flag(data: bytes, attr: int) -> dict[int, str]:
     """Resource id -> name of every style whose effective value of `attr` is true in at
     least one configuration, counting values inherited from parent styles."""
-    styles: dict[int, tuple[str, int, bool | None, bool]] = {}
+    return read_styles(data, attr).resolve()[0]
+
+
+@guarded(ProtoError)
+def read_styles(data: bytes, attr: int) -> arsc.StyleTable:
+    """The styles (with the values they give `attr`) and the bool resources of a table."""
+    table = arsc.StyleTable()
     for package in (f.data for f in fields(data) if f.number == 2):
         package_id = _id(first(package, 1))
         for type_ in (f.data for f in fields(package) if f.number == 3):
             name = first(type_, 2)
-            if name is None or name.text != "style":
+            kind = name.text if name is not None else ""
+            if kind not in ("style", "bool"):
                 continue
             type_id = _id(first(type_, 1))
             for entry in (f.data for f in fields(type_) if f.number == 3):
                 res_id = (package_id << 24) | (type_id << 16) | _id(first(entry, 1))
+                configs = [f.data for f in fields(entry) if f.number == 6]
+                if kind == "bool":
+                    table.bools[res_id] = [v for c in configs if (v := _bool_item(c))]
+                    continue
                 entry_name = first(entry, 2)
-                parent, flag, anywhere = 0, None, False
-                for config in (f.data for f in fields(entry) if f.number == 6):
-                    p, value = _style(config, attr)
-                    parent = parent or p
-                    if value is not None:
-                        flag, anywhere = value, anywhere or value
-                styles[res_id] = (entry_name.text if entry_name else "?", parent, flag, anywhere)
-    return _resolve(styles)
+                style = arsc.Style(entry_name.text if entry_name else "?")
+                for config in configs:
+                    parent, values = _style(config, attr)
+                    style.parent = style.parent or parent
+                    style.values.extend(values)
+                table.styles[res_id] = style
+    return table
 
 
-def _style(config_value: Buffer, attr: int) -> tuple[int, bool | None]:
+def _bool_item(config_value: Buffer) -> tuple[int, int] | None:
+    value = first(config_value, 2)
+    item = first(value.data, 4) if value else None
+    return _item(item.data) if item is not None else None
+
+
+def _style(config_value: Buffer, attr: int) -> tuple[int, list[tuple[int, int]]]:
     value = first(config_value, 2)
     compound = first(value.data, 5) if value else None
     style = first(compound.data, 2) if compound else None
     if style is None:
-        return 0, None
+        return 0, []
     parent_ref = first(style.data, 1)
     parent_id = first(parent_ref.data, 2) if parent_ref else None
-    flag = None
+    values = []
     for entry in (f.data for f in fields(style.data) if f.number == 3):
         key = first(entry, 3)
         key_id = first(key.data, 2) if key else None
@@ -165,26 +230,9 @@ def _style(config_value: Buffer, attr: int) -> tuple[int, bool | None]:
             item = first(entry, 4)
             if item is not None:
                 kind, data = _item(item.data)
-                if kind == axml.TYPE_BOOLEAN:
-                    flag = bool(data)
-    return (parent_id.uint if parent_id else 0), flag
-
-
-def _resolve(styles: dict[int, tuple[str, int, bool | None, bool]]) -> dict[int, str]:
-    result: dict[int, str] = {}
-    for style_id, (name, _, _, _) in styles.items():
-        seen: set[int] = set()
-        current = style_id
-        while current in styles and current not in seen:
-            seen.add(current)
-            _, parent, flag, anywhere = styles[current]
-            if anywhere:
-                result[style_id] = name
-                break
-            if flag is False or not parent:
-                break
-            current = parent
-    return result
+                if arsc.is_flag_value(kind):
+                    values.append((kind, data))
+    return (parent_id.uint if parent_id else 0), values
 
 
 def _id(f: Field | None) -> int:

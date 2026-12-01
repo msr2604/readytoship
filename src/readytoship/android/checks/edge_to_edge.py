@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from readytoship.android.model import AndroidApp
+from readytoship.android.model import AndroidApp, FormFactor
 from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 
 FIX = (
@@ -31,6 +31,9 @@ DOC = CheckDoc(
     limitations=(
         "Themes set in code are not seen. An opt-out theme that no activity uses directly is "
         "reported as a note.",
+        "An opt-out set through a resource reference (`@bool/...`) is followed within the app's "
+        "own tables, including feature splits'; one that can't be resolved is a note.",
+        "Android TV apps get a note: TVs show no status or navigation bar over apps.",
     ),
     since="0.2.0",
 )
@@ -52,6 +55,18 @@ class EdgeToEdge:
         target = app.manifest.target_or_assumed(removed)  # unknown: judge as current
         opt_outs = app.edge_to_edge_opt_outs
 
+        if app.manifest.form_factor is FormFactor.TV:
+            return [
+                Finding(
+                    self.info.id,
+                    Level.NOTE,
+                    subject="app",
+                    title="Android TV app: TVs show no status or navigation bar over apps, so "
+                    "edge-to-edge enforcement changes little.",
+                    detail="Check any screens that also run on phones or tablets.",
+                    source=rule.source,
+                )
+            ]
         if target < enforced:
             return [
                 Finding(
@@ -80,7 +95,34 @@ class EdgeToEdge:
                     source=rule.source,
                 )
             ]
-        used = self._themes_in_use(app, opt_outs)
+        maybe = app.edge_to_edge_maybe
+        used = self._themes_in_use(app, {**opt_outs, **maybe})
+        maybe_findings = [
+            Finding(
+                self.info.id,
+                Level.NOTE,
+                subject=_style_subject(style_id, name),
+                title=f"Theme {name} may opt out of edge-to-edge"
+                + (f" (used by {used[style_id]})." if style_id in used else "."),
+                detail="It sets windowOptOutEdgeToEdgeEnforcement through a resource reference "
+                "that readytoship couldn't resolve. If it is true, the opt-out "
+                + (
+                    f"is ignored on Android 16 and later for apps that target API {removed}."
+                    if target >= removed
+                    else f"works until the app targets API {removed}."
+                ),
+                evidence=(
+                    Evidence(
+                        "resources", "windowOptOutEdgeToEdgeEnforcement=@...", f"style/{name}"
+                    ),
+                ),
+                fix=FIX,
+                source=rule.source,
+            )
+            for style_id, name in sorted(maybe.items(), key=lambda kv: kv[1])
+        ]
+        if not opt_outs and maybe_findings:
+            return maybe_findings
         if not opt_outs:
             return [
                 Finding(
@@ -126,7 +168,7 @@ class EdgeToEdge:
                     source=rule.source,
                 )
             )
-        return findings
+        return findings + maybe_findings
 
     @staticmethod
     def _themes_in_use(app: AndroidApp, opt_outs: Mapping[int, str]) -> dict[int, str]:

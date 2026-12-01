@@ -23,6 +23,9 @@ LOCKED_ORIENTATIONS = frozenset(
     }
 )
 
+# The target level a preview SDK's codename counts as: newer than any released level.
+PREVIEW_TARGET = 10_000
+
 RESIZE_OPT_OUT = "android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
 
 # An attribute set through a resource reference (@integer/..., @string/...), whose value
@@ -99,6 +102,12 @@ class Manifest:
     permissions: tuple[Permission, ...] = ()
     services: tuple[Service, ...] = ()
     app_class: str | None = None  # <application android:name>, the app's own class
+    # targetSdkVersion given as a preview SDK's codename ("CinnamonBun"); target_sdk is then None.
+    target_sdk_codename: str | None = None
+    # Split APKs the app can't run without: <manifest android:isSplitRequired> and the split
+    # types bundletool records in android:requiredSplitTypes ("base__abi", "base__density").
+    is_split_required: bool = False
+    required_split_types: tuple[str, ...] = ()
 
     def requests(self, permission: str) -> bool:
         """The app requests this permission on current Android versions. One capped with
@@ -110,22 +119,56 @@ class Manifest:
         namespace, which can differ from the application id (com.foo vs com.foo.debug, or
         org.mozilla.fenix vs org.mozilla.firefox), so the namespace is taken from the
         application class and launcher activities as well as the package."""
-        names = [self.package, self.app_class or ""]
-        names += [a.name for a in self.activities if a.is_launcher]
-        roots = {_root(n) for n in names if n.count(".") >= 1}
+        classes = [self.app_class or ""] + [a.name for a in self.activities if a.is_launcher]
+        roots = {_root(n) for n in classes if n.count(".") >= 1}
+        if self.package.count(".") >= 1:
+            roots.add(_root(self.package, is_class=False))
         return _root(class_name) in roots
 
     def target_or_assumed(self, assumed: int) -> int:
         """The target API level; when the manifest sets it through a resource reference,
-        `assumed` (a check then judges the app as if it met the level it cares about)."""
+        `assumed` (a check then judges the app as if it met the level it cares about). A preview
+        SDK's codename counts as newer than every released level."""
         if self.target_sdk is not None:
             return self.target_sdk
+        if self.target_sdk_codename is not None:
+            return max(assumed, PREVIEW_TARGET)
         return assumed if self.target_sdk_is_reference else 0
 
 
-def _root(class_name: str) -> str:
-    """com.duckduckgo.duckchat.impl.Service -> com.duckduckgo"""
-    return ".".join(class_name.split(".")[:2])
+# Namespaces shared by many unrelated owners: code hosting (io.github.alice, io.github.bob), or
+# companies whose libraries are in most apps (com.google.firebase in com.google.android.apps.x).
+# A class's root takes one more segment while it is one of these.
+SHARED_NAMESPACES = frozenset(
+    {
+        "io.github",
+        "com.github",
+        "io.gitlab",
+        "com.gitlab",
+        "org.bitbucket",
+        "com.google",
+        "com.google.android",
+        "com.google.android.apps",
+        "com.android",
+        "org.jetbrains",
+        "com.microsoft",
+        "com.amazon",
+        "com.facebook",
+        "com.squareup",
+        "org.apache",
+    }
+)
+
+
+def _root(name: str, is_class: bool = True) -> str:
+    """com.duckduckgo.duckchat.impl.Service -> com.duckduckgo;
+    io.github.alice.notes.Sync -> io.github.alice. A class name's last segment is the class, so
+    it never counts towards the root; a package's does."""
+    parts = name.split(".")
+    size, limit = 2, len(parts) - 1 if is_class else len(parts)
+    while size < limit and ".".join(parts[:size]) in SHARED_NAMESPACES:
+        size += 1
+    return ".".join(parts[:size])
 
 
 @dataclass(frozen=True)
@@ -145,7 +188,8 @@ class PageAlignment(StrEnum):
     """How bundletool will align uncompressed native libraries when it builds APKs."""
 
     COMPRESSED = "compressed"  # libraries stay compressed; zip alignment doesn't matter
-    UNSPECIFIED = "unspecified"  # uncompressed, and bundletool's default (4 KB) applies
+    # Uncompressed, with no alignment asked for: bundletool before 1.17.0 then aligns to 4 KB.
+    UNSPECIFIED = "unspecified"
     K4 = "4k"
     K16 = "16k"
     K64 = "64k"
@@ -157,10 +201,16 @@ class AndroidApp:
     manifest: Manifest
     native_libs: tuple[NativeLib, ...]
     is_bundle: bool = False
-    bundle_alignment: PageAlignment | None = None  # from BundleConfig.pb; None if not set
+    # How bundletool will store native libraries, from BundleConfig.pb and the defaults of the
+    # bundletool version that built the bundle; None when BundleConfig.pb is missing or unreadable.
+    bundle_alignment: PageAlignment | None = None
+    bundletool_version: str | None = None  # BundleConfig.bundletool.version, if set
     # Resource ids of styles (themes) that set windowOptOutEdgeToEdgeEnforcement=true,
     # mapped to their names; None when the resource table couldn't be read.
     edge_to_edge_opt_outs: Mapping[int, str] | None = field(default=None)
+    # Styles that set it through a resource reference readytoship couldn't resolve.
+    edge_to_edge_maybe: Mapping[int, str] = field(default_factory=dict)
+    split_names: tuple[str, ...] = ()  # android:split of each split APK given ("config.x86_64")
 
     @property
     def identity(self) -> Identity:

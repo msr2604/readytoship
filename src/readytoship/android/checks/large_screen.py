@@ -3,13 +3,26 @@ limits for apps that target API 36+, with an opt-out that ends at API 37 (games 
 
 from __future__ import annotations
 
-from readytoship.android.model import REFERENCE, Activity, AndroidApp
+from readytoship.android.model import REFERENCE, Activity, AndroidApp, FormFactor
 from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 
 OPT_OUT = "PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
 FIX = (
     "Make this screen work in landscape and in resized windows and keep its state across "
     "configuration changes, then remove the limit. Test on a tablet or foldable emulator."
+)
+LIBRARY_FIX = (
+    "Update the SDK, or override the attribute in your manifest with tools:replace "
+    '(for example screenOrientation="unspecified").'
+)
+# Form factors whose screens are never sw600dp, so the change doesn't reach them.
+NOT_LARGE = {
+    FormFactor.WEAR: "Wear OS watches",
+    FormFactor.TV: "Android TV (a TV's smallest width is under 600dp)",
+}
+GAME_CATEGORY_NOTE = (
+    "If the app is in a game category in Play Console, Google Play sets "
+    'android:appCategory="game" in the APKs it builds from this bundle and games are exempt.'
 )
 
 
@@ -39,6 +52,12 @@ DOC = CheckDoc(
     limitations=(
         "Only limits declared in the manifest are seen. Calls to `setRequestedOrientation()` in "
         "code are not.",
+        "Limits on activities that come from libraries (an SDK's scanner screen, say) are "
+        "notes, since the fix is in the SDK or a `tools:replace` override.",
+        "Wear OS and Android TV apps are skipped: their screens are never sw600dp.",
+        'Google Play sets `android:appCategory="game"` for bundles in a game category in Play '
+        "Console. readytoship can't see the category, so for an App Bundle without the "
+        "attribute the findings say so.",
         "The check reports limits. Whether a layout copes without them can only be seen on a "
         "device.",
     ),
@@ -63,6 +82,17 @@ class LargeScreen:
         m = app.manifest
         target = m.target_or_assumed(applies)  # unknown: judge as if the rule applies
 
+        if m.form_factor in NOT_LARGE:
+            return [
+                Finding(
+                    self.info.id,
+                    Level.OK,
+                    subject="app",
+                    title=f"Doesn't apply to {NOT_LARGE[m.form_factor]}: the change is for "
+                    "screens of sw600dp or more.",
+                    source=rule.source,
+                )
+            ]
         if m.is_game:
             return [
                 Finding(
@@ -91,6 +121,7 @@ class LargeScreen:
             ]
 
         for activity in limited:
+            own = m.is_own_code(activity.name)
             opted = activity.opts_out_of_resize or m.app_opts_out_of_resize
             if target < applies:
                 when = f"Tablets and foldables ignore this once the app targets API {applies}."
@@ -107,10 +138,14 @@ class LargeScreen:
                     f"Screens of sw600dp or more ignore this limit, and from API {no_opt_out} "
                     "there is no opt-out."
                 )
+            if not own:
+                when = f"{activity.name} comes from a library. {when}"
+            if app.is_bundle:
+                when = f"{when} {GAME_CATEGORY_NOTE}"
             findings.append(
                 Finding(
                     self.info.id,
-                    Level.BREAKS,
+                    Level.BREAKS if own else Level.NOTE,
                     subject=activity.name,
                     title=f"{_short(activity.name)}{' (launcher)' if activity.is_launcher else ''} "
                     f"sets {', '.join(activity.restrictions)}.",
@@ -119,9 +154,12 @@ class LargeScreen:
                         *(Evidence("manifest", r, activity.name) for r in activity.restrictions),
                         *((Evidence("manifest", OPT_OUT, activity.name),) if opted else ()),
                     ),
-                    fix=FIX,
+                    fix=FIX if own else LIBRARY_FIX,
                     source=rule.source,
-                    tags=("launcher",) if activity.is_launcher else (),
+                    tags=(
+                        *(("launcher",) if activity.is_launcher else ()),
+                        *(() if own else ("library",)),
+                    ),
                 )
             )
         return findings

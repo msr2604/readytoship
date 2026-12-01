@@ -81,9 +81,10 @@ def test_theme_opt_outs_follow_parents_in_both_table_formats() -> None:
     [
         (bundle_config(True, 2), PageAlignment.K16),
         (bundle_config(True, 1), PageAlignment.K4),
-        (bundle_config(True, None), PageAlignment.UNSPECIFIED),
+        # No version recorded: bundletool uses its current defaults (uncompressed, 16 KB).
+        (bundle_config(True, None), PageAlignment.K16),
         (bundle_config(False, None), PageAlignment.COMPRESSED),
-        (b"", None),
+        (b"", PageAlignment.K16),
     ],
 )
 def test_bundle_page_alignment(config: bytes, expected: PageAlignment | None) -> None:
@@ -185,9 +186,12 @@ def test_wear_apps_use_the_wear_level(tmp_path: Path, ctx: Ctx) -> None:
     assert finding.level is Level.OK and "wear" in finding.title
 
 
-def test_target_api_warns_after_next_expected_date(tmp_path: Path, ctx: Ctx) -> None:
-    (finding,) = TargetApi().run(_apk(tmp_path, "optout"), ctx(date(2027, 9, 1)))
-    assert finding.level is Level.DUE and "API 37" in finding.title
+def test_target_api_next_level_is_due_then_a_blocker(tmp_path: Path, ctx: Ctx) -> None:
+    """Due while the announced month (August 2027) lasts, a blocker once it is over."""
+    app = _apk(tmp_path, "optout")
+    for today, level in ((date(2027, 8, 31), Level.DUE), (date(2027, 9, 1), Level.BLOCKER)):
+        (finding,) = TargetApi().run(app, ctx(today))
+        assert finding.level is level and "API 37" in finding.title
 
 
 # --- 16kb-pages -----------------------------------------------------------------------
@@ -237,7 +241,7 @@ def test_compressed_and_non_elf_libraries(tmp_path: Path, ctx: Ctx) -> None:
     [
         (bundle_config(True, 2), False),
         (bundle_config(True, 1), True),
-        (bundle_config(True, None), True),
+        (bundle_config(True, None), False),  # current bundletool's default is 16 KB
         (bundle_config(False, None), False),
     ],
 )
