@@ -7,7 +7,7 @@ from readytoship.core.engine import SUPPRESSED, CheckError, Enricher, Report, ru
 from readytoship.core.finding import Evidence, Finding, Level
 from readytoship.core.frozen import freeze, is_array
 from readytoship.core.platform import LoadError, PlatformSupport, UsageError
-from readytoship.core.rulebook import Rule, RuleBook, RuleError
+from readytoship.core.rulebook import STALE_AFTER_DAYS, Rule, RuleBook, RuleError
 
 __all__ = [
     "Artifact",
@@ -31,6 +31,7 @@ __all__ = [
     "Rule",
     "RuleBook",
     "RuleError",
+    "STALE_AFTER_DAYS",
     "STORES",
     "SUPPRESSED",
     "UsageError",

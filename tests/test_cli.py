@@ -49,7 +49,7 @@ def test_android_check_exit_codes_and_formats(
 def test_baseline_makes_ci_fail_only_on_new_findings(tmp_path: Path) -> None:
     old = apk(tmp_path / "old.apk", manifest("limits"))
     base = tmp_path / "baseline.json"
-    assert main(["check", str(old), *DAY, "--write-baseline", str(base)]) == 1
+    assert main(["check", str(old), *DAY, "--write-baseline", str(base)]) == 0  # written: accepted
     assert main(["check", str(old), *DAY, "--baseline", str(base)]) == 0
 
 

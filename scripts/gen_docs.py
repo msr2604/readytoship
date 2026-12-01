@@ -11,6 +11,7 @@ from what this script would write.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from collections.abc import Mapping
 from datetime import date, datetime
@@ -108,7 +109,7 @@ def index(infos: list[CheckInfo]) -> str:
     lines += [""]
     lines += [
         "Levels are explained in [Reading the report](../getting-started.md#2-read-the-report).",
-        "Deadlines are on the [timeline](../deadlines.md).",
+        "Every date is on the [deadlines](../deadlines.md) page.",
         "",
     ]
     return "\n".join(lines)
@@ -157,12 +158,7 @@ def _events(book: RuleBook) -> list[Event]:
             f"Phone and tablet apps must target API {phone['level']}",
             "target-api",
         ),
-        (
-            wear["deadline"],
-            "Google Play",
-            f"Wear OS and Automotive apps must target API {wear['level']}",
-            "target-api",
-        ),
+        *_form_factors([("Wear OS", wear), ("Automotive", auto)], "{} apps must target API {}"),
         (
             sdk["min_os_since"],
             "App Store",
@@ -205,14 +201,25 @@ def _events(book: RuleBook) -> list[Event]:
         (
             _month(screens["play_games_from"]),
             "Google Play",
-            "The same for games",
+            "Games must meet the same quality bar on foldables",
             "large-screens",
             f"{_month(screens['play_games_from']):%Y-%m}",
         ),
     ]
-    assert auto["deadline"] == wear["deadline"] and auto["level"] == wear["level"]
     events.sort(key=lambda e: e[0])
     return events
+
+
+def _form_factors(rules: list[tuple[str, Any]], text: str) -> list[Event]:
+    """One event for form factors that share a deadline and level ("Wear OS and Automotive
+    apps..."), and one each once their rules differ."""
+    grouped: dict[tuple[Any, Any], list[str]] = {}
+    for name, rule in rules:
+        grouped.setdefault((rule["deadline"], rule["level"]), []).append(name)
+    return [
+        (deadline, "Google Play", text.format(" and ".join(names), level), "target-api")
+        for (deadline, level), names in grouped.items()
+    ]
 
 
 def _sdk_changes(book: RuleBook) -> list[tuple[str, str, str, str]]:
@@ -320,7 +327,7 @@ _START, _END = "<!-- deadlines:start -->", "<!-- deadlines:end -->"
 
 
 def readme(book: RuleBook) -> str:
-    """README.md with its "Next store deadlines" table refreshed: the rules dated after the
+    """README.md with its "Next store changes" table refreshed: the rules dated after the
     rule data was last checked against its sources."""
     checked = max(c for k in book.sections() if (c := book.rule(k).checked) is not None)
     upcoming = [e for e in _events(book) if e[0] > checked]
@@ -360,8 +367,15 @@ def render() -> dict[Path, str]:
 
 
 def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="gen_docs.py", description="Write docs/checks/ and the pages drawn from rule data."
+    )
+    parser.add_argument(
+        "--check", action="store_true", help="write nothing; exit 1 if the docs are out of date"
+    )
+    args = parser.parse_args(argv)  # --help and unknown arguments exit before any write
     files = render()
-    if "--check" in argv:
+    if args.check:
         stale = [
             p
             for p, text in files.items()

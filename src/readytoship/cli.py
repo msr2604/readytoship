@@ -13,11 +13,15 @@ readytoship works offline: it reads the files it is given, writes only what it i
 from __future__ import annotations
 
 import argparse
+import difflib
+import errno
+import os
+import re
 import sys
 import textwrap
 import traceback
 from collections.abc import Sequence
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from readytoship import __version__, advice, android, ios
@@ -42,11 +46,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if args.command is None:  # bare `readytoship`: show what it can do
+        parser.print_help()
+        return policy.OK
     try:
         return int(args.handler(args))
     except (LoadError, UsageError) as e:
-        print(f"readytoship: {e}", file=sys.stderr)
+        print(f"readytoship: {text.clean(str(e))}", file=sys.stderr)
         return policy.USAGE
     except Exception:  # a bug in readytoship, not in the user's input: say so plainly
         print("readytoship: internal error; please report it with this trace:", file=sys.stderr)
@@ -60,15 +68,17 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _check(args: argparse.Namespace) -> int:
     paths: list[Path] = args.apps
     support = _platform(paths)
-    only, skip = _check_ids(args.only), _check_ids(args.skip)
-    unknown = (only | skip) - {c.info.id for c in support.checks}
-    if unknown:
-        raise UsageError(
-            f"unknown check(s) for {support.platform.value}: {', '.join(sorted(unknown))} "
-            "(see `readytoship checks`)"
-        )
+    only = _check_ids(args.only, support, "--only")
+    skip = _check_ids(args.skip, support, "--skip")
     accepted = baseline.load(args.baseline) if args.baseline else None
-    app = support.load(paths)
+    try:
+        app = support.load(paths)
+    except LoadError as e:
+        # With several files, say which were given when the message names none of them.
+        if len(paths) > 1 and not any(p.name in str(e) for p in paths):
+            given = ", ".join(str(p) for p in paths)
+            raise LoadError(f"{e} (in one of: {given})") from e
+        raise
     checks = [
         c for c in support.checks if (not only or c.info.id in only) and c.info.id not in skip
     ]
@@ -84,7 +94,7 @@ def _check(args: argparse.Namespace) -> int:
             raise UsageError(f"{args.baseline} is a baseline for {baseline_app}, not {this_app}")
         enrichers.append(baseline.suppressor(ids))
 
-    ctx = Context(today=args.as_of or date.today(), rules=RuleBook.load())
+    ctx = Context(today=args.as_of or _today(), rules=RuleBook.load())
     report = run(app, checks, ctx, enrichers)
 
     if args.format == "json":
@@ -102,18 +112,64 @@ def _check(args: argparse.Namespace) -> int:
         except OSError as e:
             raise UsageError(f"cannot write {args.write_baseline}: {e}") from e
         print(f"readytoship: wrote {n} finding ids to {args.write_baseline}", file=sys.stderr)
+        # Writing a baseline accepts today's findings, so it succeeds unless the report is
+        # incomplete.
+        return policy.CHECK_ERROR if report.errors else policy.OK
     return policy.exit_code(report, args.fail_on)
 
 
+_KINDS = "give Android .apk/.aab files, or one iOS .ipa or .app"
+
+
+def _today() -> date:
+    """Today in UTC, so a run gives the same result wherever the CI machine is."""
+    return datetime.now(UTC).date()
+
+
 def _platform(paths: list[Path]) -> PlatformSupport:
+    for p in paths:
+        if p.suffix.lower() == ".xcarchive":
+            inside = sorted((p / "Products" / "Applications").glob("*.app"))
+            app = inside[0] if inside else p / "Products" / "Applications" / "X.app"
+            raise UsageError(f"{p} is an Xcode archive; pass the app inside it: {app}")
+        if not any(s.accepts(p) for s in PLATFORMS):
+            what = "a folder" if p.is_dir() else f"a {p.suffix} file" if p.suffix else "a file"
+            raise UsageError(f"{p} is {what}, not an app readytoship reads; {_KINDS}")
+        if not p.exists():
+            raise UsageError(f"cannot open {p}: {os.strerror(errno.ENOENT)}")
     matches = {s.platform for s in PLATFORMS for p in paths if s.accepts(p)}
-    if len(matches) != 1 or any(not any(s.accepts(p) for s in PLATFORMS) for p in paths):
-        raise UsageError("give Android .apk/.aab files, or one iOS .ipa or .app")
+    if len(matches) != 1:
+        raise UsageError(f"{', '.join(map(str, paths))} mix platforms; {_KINDS}")
     return next(s for s in PLATFORMS if s.platform in matches)
 
 
-def _check_ids(values: list[str] | None) -> set[str]:
-    return {v.strip() for value in values or [] for v in value.split(",") if v.strip()}
+def _check_ids(values: list[str] | None, support: PlatformSupport, option: str) -> set[str]:
+    """The check ids named with --only or --skip, matched case-insensitively."""
+    names = [v.strip() for value in values or [] for v in value.split(",") if v.strip()]
+    ids = {c.info.id.lower(): c.info.id for c in support.checks}
+    unknown = [n for n in names if n.lower() not in ids]
+    if unknown:
+        platform = support.platform.value
+        raise UsageError(
+            f"{option}: "
+            + "; ".join(_unknown_check(n, list(ids.values()), platform) for n in unknown)
+            + ". See `readytoship checks`."
+        )
+    return {ids[n.lower()] for n in names}
+
+
+def _unknown_check(name: str, known: list[str], platform: str | None = None) -> str:
+    """Why `name` is not a check here: another platform's check, or a near miss."""
+    message = f"no {platform + ' ' if platform else ''}check called {name!r}"
+    other = [
+        s.platform.value
+        for s in PLATFORMS
+        if s.platform.value != platform and any(c.info.id == name.lower() for c in s.checks)
+    ]
+    if other:
+        return f"{message} (it is an {other[0]} check)"
+    close = difflib.get_close_matches(name.lower(), known, n=1, cutoff=0.6)
+    return f"{message} (did you mean {close[0]}?)" if close else message
 
 
 # --- listings --------------------------------------------------------------------------
@@ -132,7 +188,7 @@ def _explain(args: argparse.Namespace) -> int:
     for support in PLATFORMS:
         for check in support.checks:
             info = check.info
-            if info.id != args.check:
+            if info.id != args.check.lower():
                 continue
             print(f"{info.id} ({info.platform.value}): {info.title}\n")
             if info.doc is not None:
@@ -141,31 +197,38 @@ def _explain(args: argparse.Namespace) -> int:
                     ("Why it matters", info.doc.why),
                     ("How to fix", info.doc.fix),
                 ):
-                    print(f"{heading}\n{textwrap.fill(book.fill(body), 88)}\n")
+                    print(f"{heading}\n{_fill(book.fill(body))}\n")
                 for item in info.doc.limitations:
-                    print(
-                        textwrap.fill(
-                            book.fill(item),
-                            88,
-                            initial_indent="Limitation: ",
-                            subsequent_indent="            ",
-                        )
-                        + "\n"
-                    )
+                    print(_fill(book.fill(item), "Limitation: ") + "\n")
             for key in info.rules:
                 rule = book.rule(key)
-                print(f"Source: {rule.source} (checked {rule.checked})")
+                checked = f" (checked {rule.checked})" if rule.checked else " (date not recorded)"
+                print(f"Source: {rule.source}{checked}")
             return policy.OK
-    raise UsageError(f"no check called {args.check!r} (see `readytoship checks`)")
+    known = [c.info.id for s in PLATFORMS for c in s.checks]
+    raise UsageError(_unknown_check(args.check, known) + ". See `readytoship checks`.")
+
+
+def _fill(text: str, lead: str = "") -> str:
+    return textwrap.fill(
+        text,
+        88,
+        initial_indent=lead,
+        subsequent_indent=" " * len(lead),
+        break_long_words=False,  # keep URLs whole
+        break_on_hyphens=False,
+    )
 
 
 def _rules(args: argparse.Namespace) -> int:
     book = RuleBook.load()
-    today = args.as_of or date.today()
-    for key in book.sections():
+    today = args.as_of or _today()
+    keys = book.sections()
+    width = max(map(len, keys), default=0)
+    for key in keys:
         rule = book.rule(key)
         stale = "  STALE" if rule.stale(today) else ""
-        print(f"{key:22} checked {rule.checked}{stale}  {rule.source}")
+        print(f"{key:{width}}  checked {rule.checked or 'never'}{stale}  {rule.source}")
     return policy.OK
 
 
@@ -191,7 +254,7 @@ def _parser() -> argparse.ArgumentParser:
         "what will break under their new rules.",
     )
     p.add_argument("--version", action="version", version=f"readytoship {__version__}")
-    sub = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    sub = p.add_subparsers(dest="command", metavar="COMMAND")
 
     c = sub.add_parser("check", help="check a built app")
     c.add_argument(
@@ -214,15 +277,19 @@ def _parser() -> argparse.ArgumentParser:
     )
     c.add_argument(
         "--as-of",
-        type=date.fromisoformat,
+        type=_date,
         metavar="YYYY-MM-DD",
-        help="judge deadlines as of this day (default: today)",
+        help="judge deadlines as of this day (default: today, in UTC)",
     )
     c.add_argument("--only", action="append", metavar="CHECK[,CHECK]", help="run only these checks")
     c.add_argument("--skip", action="append", metavar="CHECK[,CHECK]", help="skip these checks")
     c.add_argument("--baseline", type=Path, metavar="FILE", help="hide findings in this baseline")
     c.add_argument(
-        "--write-baseline", type=Path, metavar="FILE", help="save this run's findings as a baseline"
+        "--write-baseline",
+        type=Path,
+        metavar="FILE",
+        help="save this run's findings as a baseline; exits 0 once it is written, unless a "
+        "check failed",
     )
     c.add_argument(
         "-v", "--verbose", action="store_true", help="show evidence, rule sources and finding ids"
@@ -239,7 +306,7 @@ def _parser() -> argparse.ArgumentParser:
     e.set_defaults(handler=_explain)
 
     r = sub.add_parser("rules", help="list the rule data, its sources and when it was checked")
-    r.add_argument("--as-of", type=date.fromisoformat, metavar="YYYY-MM-DD")
+    r.add_argument("--as-of", type=_date, metavar="YYYY-MM-DD")
     r.set_defaults(handler=_rules)
 
     k = sub.add_parser(
@@ -250,6 +317,15 @@ def _parser() -> argparse.ArgumentParser:
     k.add_argument("--format", choices=("text", "markdown", "json"), default="text")
     k.set_defaults(handler=_checklist)
     return p
+
+
+def _date(value: str) -> date:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise argparse.ArgumentTypeError("expected a date YYYY-MM-DD")
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a date YYYY-MM-DD") from None
 
 
 def _level(value: str) -> Level:

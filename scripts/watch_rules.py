@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import http.client
 import json
 import re
 import sys
@@ -93,9 +94,12 @@ def text_of(url: str, body: bytes, content_type: str) -> str:
         return _normal("\n".join(_json_text(json.loads(raw))))
     if "html" not in content_type:
         return _normal(raw)
-    parser = _Text(urlsplit(url).fragment)
+    fragment = urlsplit(url).fragment
+    parser = _Text(fragment)
     parser.feed(raw)
     parser.close()
+    if fragment and not parser.found_fragment:
+        raise ValueError(f"the page has no element with id {fragment!r}")
     return _normal("".join(parser.chunks))
 
 
@@ -133,8 +137,9 @@ _VOID = {"br", "img", "hr", "input", "meta", "link", "source", "wbr", "area", "c
 
 
 class _Text(HTMLParser):
-    """Text of <main> (or <article>, or the whole body). With a fragment, only the section
-    that starts at the element with that id, up to the next heading of the same kind."""
+    """Text of <main> (or <article>, or the whole body). With a fragment, only the element
+    with that id; when it is a heading, the section it starts, up to the next heading of the
+    same or a higher rank."""
 
     def __init__(self, fragment: str = "") -> None:
         super().__init__(convert_charrefs=True)
@@ -144,16 +149,21 @@ class _Text(HTMLParser):
         self._open: list[str] = []
         self._main: int | None = None  # depth of <main>/<article>, once inside
         self._in_section = not fragment
-        self._section_tag = ""
+        self._section_depth: int | None = None  # nesting depth of the element with the id
+        self._section_rank = 0  # 1-6 when that element is a heading
+        self.found_fragment = False
         self._seen_main = False
         self._before_main: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if self.fragment:
-            if dict(attrs).get("id") == self.fragment:
-                self._in_section, self._section_tag = True, tag
-            elif self._in_section and tag == self._section_tag:
-                self._in_section = False  # the next section of the same kind
+            rank = int(tag[1]) if re.fullmatch(r"h[1-6]", tag) else 0
+            if not self.found_fragment and dict(attrs).get("id") == self.fragment:
+                self._in_section = self.found_fragment = True
+                self._section_rank = rank
+                self._section_depth = None if rank else len(self._open)
+            elif self._in_section and self._section_rank and rank and rank <= self._section_rank:
+                self._in_section = False  # the next heading of the same or a higher rank
         if tag in _VOID:
             if tag == "br":
                 self._add("\n")
@@ -175,6 +185,8 @@ class _Text(HTMLParser):
                 self._skip -= 1
             if self._main is not None and len(self._open) < self._main:
                 self._main = None
+            if self._section_depth is not None and len(self._open) <= self._section_depth:
+                self._in_section, self._section_depth = False, None  # the element closed
             if top == tag:
                 break
         if tag in _BLOCK:
@@ -197,7 +209,10 @@ class _Text(HTMLParser):
 def _normal(text: str) -> str:
     """One paragraph per line, spaces collapsed, no blank lines."""
     lines = (re.sub(r"\s+", " ", line).strip() for line in text.splitlines())
-    return "\n".join(line for line in lines if line) + "\n"
+    text = "\n".join(line for line in lines if line)
+    if not text:
+        raise ValueError("no text found on the page")
+    return text + "\n"
 
 
 # --- Comparing with the last run ---------------------------------------------------------
@@ -212,7 +227,7 @@ class Result:
 
     @property
     def needs_attention(self) -> bool:
-        return bool(self.changed or self.gone)
+        return bool(self.changed or self.gone or self.failed)
 
 
 def snapshot_path(url: str) -> Path:
@@ -231,7 +246,9 @@ def fetch(url: str, attempts: int = 3) -> str:
         except urllib.error.HTTPError as e:
             if e.code in (404, 410) or attempt == attempts - 1:
                 raise
-        except (urllib.error.URLError, TimeoutError):
+        except (urllib.error.URLError, OSError, http.client.HTTPException):
+            # URLError and TimeoutError are OSErrors; a dropped connection while reading the
+            # response is RemoteDisconnected, IncompleteRead or another HTTPException.
             if attempt == attempts - 1:
                 raise
         time.sleep(5 * (attempt + 1))
@@ -240,6 +257,9 @@ def fetch(url: str, attempts: int = 3) -> str:
 
 def compare(url: str, text: str, result: Result) -> None:
     path = snapshot_path(url)
+    if not text.strip():  # never replace a saved copy with nothing
+        result.failed.append((url, "no text found on the page"))
+        return
     if not path.exists():
         result.new.append(url)
     else:
@@ -255,7 +275,11 @@ def compare(url: str, text: str, result: Result) -> None:
 
 
 def report(result: Result, cited: Mapping[str, list[str]]) -> str:
-    out = ["Pages that readytoship's rule data cites have changed since the last check.", ""]
+    if result.changed or result.gone:
+        lead = "Pages that readytoship's rule data cites have changed since the last check."
+    else:
+        lead = "No cited page changed, but some could not be fetched; see below."
+    out = [lead, ""]
     if result.gone:
         out += ["## Pages that no longer exist", ""]
         out += [f"- {url} ({error}), used by {', '.join(cited[url])}" for url, error in result.gone]
@@ -267,8 +291,12 @@ def report(result: Result, cited: Mapping[str, list[str]]) -> str:
         out += [f"## {url}", "", f"Used by: {', '.join(cited[url])}", "", "```diff"]
         out += [shown.replace("```", "'''") + more, "```", ""]
     if result.failed:
-        out += ["Could not fetch (will be tried again next week):", ""]
-        out += [f"- {url}: {error}" for url, error in result.failed]
+        out += ["## Pages that could not be fetched", ""]
+        out += ["Their copies were kept; they will be tried again next week.", ""]
+        out += [
+            f"- {url}: {error}, used by {', '.join(cited.get(url, ['?']))}"
+            for url, error in result.failed
+        ]
         out.append("")
     out += [
         "Before merging: read each change, update the rule data and checks on this branch if a",
@@ -303,8 +331,8 @@ def main(argv: list[str] | None = None) -> int:
             compare(url, fetch(url), result)
         except urllib.error.HTTPError as e:
             (result.gone if e.code in (404, 410) else result.failed).append((url, f"HTTP {e.code}"))
-        except (urllib.error.URLError, TimeoutError, ValueError) as e:
-            result.failed.append((url, str(e)))
+        except (OSError, http.client.HTTPException, ValueError) as e:
+            result.failed.append((url, f"{type(e).__name__}: {e}"))
     # Pages no longer cited: drop their snapshots.
     keep = {snapshot_path(url) for url in cited}
     for path in SNAPSHOTS.glob("*.txt"):
@@ -317,9 +345,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     for url, error in result.failed:
         print(f"  failed: {url}: {error}", file=sys.stderr)
-    if result.needs_attention and args.report:
+    # Only a changed or gone page needs a pull request; failures fail the job (exit 1).
+    if (result.changed or result.gone) and args.report:
         args.report.write_text(fit(report(result, cited)), encoding="utf-8")
-    return 0
+    # A page that couldn't be read wasn't compared: don't let the run look clean.
+    return 1 if result.failed else 0
 
 
 if __name__ == "__main__":

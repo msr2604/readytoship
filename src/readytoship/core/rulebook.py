@@ -67,12 +67,16 @@ class RuleBook:
             )
         return cls(tomllib.loads(text))
 
-    def rule(self, key: str) -> Rule:
+    def _walk(self, path: str, missing: str) -> Any:
         node: Any = self._data
-        for part in key.split("."):
+        for part in path.split("."):
             if not isinstance(node, Mapping) or part not in node:
-                raise RuleError(f"rules.toml has no [{key}]")
+                raise RuleError(missing)
             node = node[part]
+        return node
+
+    def rule(self, key: str) -> Rule:
+        node = self._walk(key, f"rules.toml has no [{key}]")
         if not isinstance(node, Mapping):
             raise RuleError(f"rules.toml [{key}] is not a section")
         return Rule(key, node)
@@ -93,12 +97,7 @@ class RuleBook:
 
     def value(self, path: str) -> Any:
         """A single value by dotted path, e.g. "android.page_size.deadline"."""
-        node: Any = self._data
-        for part in path.split("."):
-            if not isinstance(node, Mapping) or part not in node:
-                raise RuleError(f"rules.toml has no {path}")
-            node = node[part]
-        return node
+        return self._walk(path, f"rules.toml has no {path}")
 
     def fill(self, text: str) -> str:
         """Replaces {dotted.path} placeholders in documentation with rule values, so docs
