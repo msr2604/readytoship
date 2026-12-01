@@ -6,8 +6,10 @@ from __future__ import annotations
 import http.client
 import json
 import re
+import time
 import tomllib
 import urllib.error
+import urllib.request
 import zipfile
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
@@ -297,7 +299,7 @@ class _Response:
 @pytest.fixture
 def watcher(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(watch_rules, "SNAPSHOTS", tmp_path / "snaps")
-    monkeypatch.setattr(watch_rules.time, "sleep", lambda s: None)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
     monkeypatch.setattr(
         watch_rules,
         "sources",
@@ -315,7 +317,7 @@ def test_failed_fetches_fail_the_run_without_a_pull_request(
     def forbidden(request: Any, timeout: float = 0) -> Any:
         raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", {}, None)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(watch_rules.urllib.request, "urlopen", forbidden)
+    monkeypatch.setattr(urllib.request, "urlopen", forbidden)
     report = watcher / "report.md"
     assert watch_rules.main(["--report", str(report)]) == 1
     assert not report.exists()
@@ -333,14 +335,14 @@ def test_dropped_connections_are_retried(watcher: Path, monkeypatch: pytest.Monk
             raise http.client.IncompleteRead(b"")
         return _Response(b"<main><p>Rule text</p></main>")
 
-    monkeypatch.setattr(watch_rules.urllib.request, "urlopen", flaky)
+    monkeypatch.setattr(urllib.request, "urlopen", flaky)
     assert watch_rules.fetch("https://a.test/x") == "Rule text\n"
     assert len(calls) == 3
 
     def always(request: Any, timeout: float = 0) -> Any:
         raise http.client.RemoteDisconnected("closed")
 
-    monkeypatch.setattr(watch_rules.urllib.request, "urlopen", always)
+    monkeypatch.setattr(urllib.request, "urlopen", always)
     assert watch_rules.main([]) == 1  # reported, not a crash
 
 
@@ -351,7 +353,7 @@ def test_empty_page_never_replaces_a_saved_copy(
     saved.parent.mkdir(parents=True)
     saved.write_text("Rule text\n", encoding="utf-8")
     monkeypatch.setattr(
-        watch_rules.urllib.request,
+        urllib.request,
         "urlopen",
         lambda request, timeout=0: _Response(b"<main><script>x()</script></main>"),
     )
