@@ -13,7 +13,7 @@ nobody notices until the upload is refused. readytoship reads the built `.aab`, 
 or `.app`, so it works for native and cross-platform apps alike. It runs offline, needs no
 Android SDK, Xcode or device, and never runs your app.
 
-![readytoship report for Element 1.6.62](docs/images/element.svg)
+![readytoship checking Element 1.6.62 in a terminal](docs/images/demo.svg)
 
 <sup>Element 1.6.62 from F-Droid, checked on 2026-11-30: it targets API 35, below the API 36
 Google Play requires. [More real reports](docs/getting-started.md#more-real-reports).</sup>
