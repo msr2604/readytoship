@@ -11,7 +11,8 @@ level = 36
 deadline = 2026-08-31
 extension_until = 2026-11-01   # developers could ask for this
 next_level = 37
-next_deadline = 2027-08-31     # "August 2027" (Play adaptive quality post, 2026-11-18); the day is assumed
+next_deadline = 2027-08-31     # "August 2027": Google gives the month; the day is assumed
+next_source = "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards"
 
 [android.target_api.wear]
 level = 35
@@ -24,6 +25,10 @@ deadline = 2026-08-31
 [android.target_api.tv]
 level = 34
 deadline = 2025-08-31
+
+[android.target_api.xr]
+level = 34
+deadline = 2026-08-31
 
 [android.page_size]
 # Apps that target API 35+ must support 16 KB pages on 64-bit devices.
@@ -65,8 +70,7 @@ no_type_permission = ["shortService"]          # needs only FOREGROUND_SERVICE
 timeout_from_target = 35
 timeout_types = ["dataSync", "mediaProcessing"]
 timeout_source = "https://developer.android.com/develop/background-work/services/fgs/timeout"
-# Play Console foreground service declaration, for apps that target API 34+.
-declaration_exempt = ["shortService", "systemExempted"]
+# Play Console foreground service declaration, for apps that target API 34+, for each type.
 declaration_source = "https://support.google.com/googleplay/android-developer/answer/13392821"
 source = "https://developer.android.com/develop/background-work/services/fgs/service-types"
 checked = 2026-11-30
@@ -77,7 +81,7 @@ camera = ["android.permission.CAMERA"]
 microphone = ["android.permission.RECORD_AUDIO"]
 location = ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"]
 health = [
-  "android.permission.HIGH_SAMPLING_RATE_SENSORS", "android.permission.BODY_SENSORS",
+  "android.permission.HIGH_SAMPLING_RATE_SENSORS", "android.permission.BODY_SENSORS",  # BODY_SENSORS: see below
   "android.permission.health.READ_HEART_RATE", "android.permission.health.READ_SKIN_TEMPERATURE",
   "android.permission.health.READ_OXYGEN_SATURATION", "android.permission.ACTIVITY_RECOGNITION",
 ]
@@ -92,6 +96,10 @@ connectedDevice = [
 ]
 phoneCall = ["android.permission.MANAGE_OWN_CALLS"]
 
+[android.foreground_services.prerequisite_max_target]
+# "BODY_SENSORS on API 35 and lower": apps that target API 36+ need a health.* permission.
+"android.permission.BODY_SENSORS" = 35
+
 [android.play_permissions]
 # Permissions Google Play restricts to some kinds of app, or allows only with a Play Console
 # declaration. storeready can't see whether the declaration was made, so these are notes.
@@ -105,14 +113,6 @@ from_target = 33
 need = "Google Play allows it only for alarm, timer and calendar apps, and refuses to publish other apps that request it."
 fix = "Unless the app is an alarm, timer or calendar app, use SCHEDULE_EXACT_ALARM (which the user grants) or inexact alarms, and remove USE_EXACT_ALARM. Otherwise complete the declaration in Play Console."
 source = "https://support.google.com/googleplay/android-developer/answer/9888170"
-
-[[android.play_permissions.restricted]]
-id = "schedule-exact-alarm"
-permissions = ["android.permission.SCHEDULE_EXACT_ALARM"]
-from_target = 33
-need = "Android 14 denies it by default on new installs, and exact alarms set without it throw a SecurityException."
-fix = "Check AlarmManager.canScheduleExactAlarms() before setting an exact alarm, and send the user to Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM when it is false."
-source = "https://developer.android.com/about/versions/14/changes/schedule-exact-alarms"
 
 [[android.play_permissions.restricted]]
 id = "photos-videos"
@@ -155,6 +155,7 @@ fix = "Remove REQUEST_INSTALL_PACKAGES (an SDK may add it; check the merged mani
 source = "https://support.google.com/googleplay/android-developer/answer/12085295"
 
 [[android.play_permissions.restricted]]
+# Play's policy lists these "for example"; these are the permissions its Help tables name.
 id = "sms-call-log"
 permissions = [
   "android.permission.READ_SMS", "android.permission.SEND_SMS", "android.permission.WRITE_SMS",
@@ -190,6 +191,14 @@ from_target = 31
 need = "Google Play asks for a Play Console declaration for every AccessibilityService, and prominent disclosure and consent unless the app is an accessibility tool."
 fix = "Complete the AccessibilityService declaration in Play Console, describe the use in the store listing, and show a disclosure before asking the user to turn the service on."
 source = "https://support.google.com/googleplay/android-developer/answer/10964491"
+
+[[android.play_permissions.restricted]]
+id = "vpn"
+bound_by = "android.permission.BIND_VPN_SERVICE"
+from_target = 0
+need = "Google Play allows VpnService only for apps whose core feature needs a VPN, with a Play Console declaration and prominent disclosure."
+fix = "Complete the VpnService declaration in Play Console, describe the use in the store listing, and show a disclosure before starting the VPN."
+source = "https://support.google.com/googleplay/android-developer/answer/12564964"
 
 [ios.sdk]
 # App Store Connect uploads.

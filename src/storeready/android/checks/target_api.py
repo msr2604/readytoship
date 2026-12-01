@@ -11,7 +11,7 @@ DOC = CheckDoc(
     reads=("Manifest",),
     what="Compares `targetSdkVersion` with the level Google Play requires for the app's form "
     "factor. The form factor comes from `<uses-feature>`: phone and tablet (the default), Wear "
-    "OS, Android TV or Android Automotive OS.",
+    "OS, Android TV, Android Automotive OS or Android XR.",
     why="Google Play refuses new apps and app updates below the required level. The level rises "
     "each year: API {android.target_api.phone.level} for phones and tablets from "
     "{android.target_api.phone.deadline}, with extensions available until "
@@ -23,8 +23,9 @@ DOC = CheckDoc(
       Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).
       Fix: Set targetSdk = 36 and test the behaviour changes of each level.""",
     limitations=(
-        "Android XR apps are held to the phone and tablet level, because Google's pages don't "
-        "say how Play recognises them.",
+        "An app counts as an Android XR app when it requires `android.software.xr.api.spatial` "
+        "or `android.software.xr.api.openxr`, as apps on the Android XR track do. A phone app "
+        "that also runs on XR devices is held to the phone level.",
     ),
 )
 
@@ -101,10 +102,10 @@ class TargetApi:
                 return [
                     finding(
                         Level.DUE,
-                        f"Targets API {target}; API {next_level} was expected to be required by "
-                        f"{next_deadline}.",
-                        "That date was announced as anticipated; check Google Play's page and "
-                        "update rules.toml.",
+                        f"Targets API {target}; Google Play requires API {next_level} from "
+                        f"{next_deadline:%B %Y}.",
+                        "Google gave the month; the day in storeready's rule data is assumed. "
+                        "Check Google Play's page.",
                         f"Set targetSdk = {next_level}.",
                     )
                 ]
@@ -112,8 +113,8 @@ class TargetApi:
                 finding(
                     Level.OK,
                     f"Targets API {target}; meets Google Play's API {required} rule{who}.",
-                    f"Next: API {next_level}, expected by {next_deadline} (announced as "
-                    "anticipated).",
+                    f"Next: API {next_level} from August {next_deadline.year} (Google gave the "
+                    "month, not the day).",
                 )
             ]
         return [finding(Level.OK, f"Targets API {target}; meets Google Play's rule{who}.")]

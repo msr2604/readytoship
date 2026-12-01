@@ -8,12 +8,21 @@ use; a selector name alone is weaker evidence, so it is only a note.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
-from storeready.ios.model import CodeBundle, IosApp, settings
+from storeready.core import (
+    CheckDoc,
+    CheckInfo,
+    Context,
+    Evidence,
+    Finding,
+    Level,
+    Platform,
+    is_array,
+)
+from storeready.ios.model import CodeBundle, IosApp, setting
 
 DOC = CheckDoc(
     reads=("Binaries", "Info.plist"),
@@ -142,15 +151,17 @@ class UsageDescriptions:
         app's own, and the app's for everything else (the app and its frameworks)."""
         rule = ctx.rule("ios.usage")
         findings = []
+        devices = _devices(app)
         for owner, info, bundles in _plists(app):
             for resource in RESOURCES:
-                if _has_purpose(info, resource):
+                if _has_purpose(info, resource, devices):
                     continue
                 evidence = _evidence(bundles, resource)
                 if not evidence:
                     continue
-                host_has_it = owner != "the app" and _has_purpose(app.info, resource)
+                host_has_it = owner != "the app" and _has_purpose(app.info, resource, devices)
                 findings.append(self._finding(owner, resource, evidence, rule.source, host_has_it))
+        findings += _unreadable(self.info.id, app, rule.source)
         if findings:
             return findings
         return [
@@ -201,15 +212,35 @@ class UsageDescriptions:
         )
 
 
-def _has_purpose(info: Mapping[str, Any], resource: Resource) -> bool:
-    return any(_purpose(v) for key in resource.keys for v in settings(info, key))
+def _has_purpose(info: Mapping[str, Any], resource: Resource, devices: Sequence[str]) -> bool:
+    """A purpose string for every device the app runs on: "key~ipad" alone doesn't cover
+    iPhone."""
+    return all(
+        any(_purpose(setting(info, key, device)) for key in resource.keys) for device in devices
+    )
+
+
+def _devices(app: IosApp) -> tuple[str, ...]:
+    families = app.info.get("UIDeviceFamily", ())
+    names = {1: "iphone", 2: "ipad"}
+    found = tuple(names[f] for f in families if f in names) if is_array(families) else ()
+    return found or ("iphone",)
 
 
 def _plists(app: IosApp) -> list[tuple[str, Mapping[str, Any], list[CodeBundle]]]:
-    """(owner label, governing Info.plist, the bundles whose code it governs)."""
-    own = [b for b in app.bundles if b.info is not None]
-    rest = [b for b in app.bundles if b.info is None]
-    return [("the app", app.info, rest)] + [(b.path, b.info, [b]) for b in own if b.info]
+    """(owner label, governing Info.plist, the bundles whose code it governs). Code is
+    governed by the nearest enclosing extension or nested app with its own Info.plist,
+    including the frameworks inside it, and by the app's Info.plist otherwise."""
+    hosts = {b.path: b for b in app.bundles if b.info is not None}
+    out: list[tuple[str, Mapping[str, Any], list[CodeBundle]]] = [("the app", app.info, [])]
+    by_host = {"": out[0][2]}
+    for path, b in hosts.items():
+        assert b.info is not None
+        out.append((path, b.info, []))
+        by_host[path] = out[-1][2]
+    for b in app.bundles:
+        by_host.get(b.host, by_host[""]).append(b)
+    return out
 
 
 def _evidence(bundles: list[CodeBundle], resource: Resource) -> tuple[Evidence, ...]:
@@ -231,3 +262,17 @@ def _evidence(bundles: list[CodeBundle], resource: Resource) -> tuple[Evidence, 
 
 def _purpose(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+def _unreadable(check: str, app: IosApp, source: str) -> list[Finding]:
+    return [
+        Finding(
+            check,
+            Level.NOTE,
+            subject=f"{b.path}:unreadable",
+            title=f"Couldn't read {b.path}; the APIs it uses weren't checked.",
+            detail=f"The Mach-O file is malformed or of an unknown kind ({b.error}).",
+            source=source,
+        )
+        for b in app.unreadable
+    ]

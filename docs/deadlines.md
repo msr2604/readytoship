@@ -13,10 +13,13 @@ to **blocker** when a date passes.
 | 2026-04-28 | App Store | Uploads need Xcode 26 and the iOS 26 SDK | [`xcode-sdk`](checks/xcode-sdk.md) |
 | 2026-08-31 | Google Play | Phone and tablet apps must target API 36 | [`target-api`](checks/target-api.md) |
 | 2026-08-31 | Google Play | Wear OS and Automotive apps must target API 35 | [`target-api`](checks/target-api.md) |
+| 2026-08-31 | Google Play | Android XR apps must target API 34 | [`target-api`](checks/target-api.md) |
 | 2026-09-09 | App Store | Uploads must set a minimum iOS version of 13.0 or later | [`xcode-sdk`](checks/xcode-sdk.md) |
 | 2026-11-01 | Google Play | Extensions to the API 36 requirement end | [`target-api`](checks/target-api.md) |
 | 2027-02-01 | Google Play | Updates without 16 KB page support are refused | [`16kb-pages`](checks/16kb-pages.md) |
-| 2027-08-31 | Google Play | API 37 required (anticipated; date not final) | [`target-api`](checks/target-api.md) |
+| 2027-04 | Google Play | New apps and updates must meet adaptive quality Tier 3 on foldables (no letterboxing), with 3 foldable screenshots | [`large-screens`](checks/large-screens.md) |
+| 2027-08 | Google Play | The same for games | [`large-screens`](checks/large-screens.md) |
+| 2027-08 | Google Play | New apps and updates must target API 37 | [`target-api`](checks/target-api.md) |
 
 ## Changes tied to an SDK or a target level
 
@@ -26,9 +29,11 @@ date.
 | When | Change | Check |
 |---|---|---|
 | Built with the iOS 27 SDK | `UIDesignRequiresCompatibility` is ignored; the app gets the new design | [`liquid-glass`](checks/liquid-glass.md) |
-| Built with the iOS 27 SDK | `UIRequiresFullScreen` no longer keeps iPad apps full screen | [`ipad-multitasking`](checks/ipad-multitasking.md) |
+| Built with the iOS 27 SDK | `UIRequiresFullScreen` no longer opts the app out of resizing, on iPhone and iPad | [`ipad-multitasking`](checks/ipad-multitasking.md) |
 | Built with the iOS 27 SDK | A launch screen is required for submission | [`upload-settings`](checks/upload-settings.md) |
-| Targeting API 36 | Large screens ignore orientation and size limits (opt-out until API 37) | [`large-screens`](checks/large-screens.md) |
+| Targeting API 34 | Each foreground service needs a type and its permissions | [`foreground-services`](checks/foreground-services.md) |
+| Targeting API 35 | `dataSync` and `mediaProcessing` services may run 6 hours in 24 in the background | [`foreground-services`](checks/foreground-services.md) |
+| Targeting API 36 | Large screens ignore orientation and size limits (Google's pages disagree on whether the opt-out keeps them until API 37) | [`large-screens`](checks/large-screens.md) |
 | Targeting API 36 | The edge-to-edge opt-out is ignored | [`edge-to-edge`](checks/edge-to-edge.md) |
 
 Sources and the date each rule was last checked: `storeready rules`.

@@ -13,7 +13,7 @@ Targets the API level Google Play requires.
 
 ## What it does
 
-Compares `targetSdkVersion` with the level Google Play requires for the app's form factor. The form factor comes from `<uses-feature>`: phone and tablet (the default), Wear OS, Android TV or Android Automotive OS.
+Compares `targetSdkVersion` with the level Google Play requires for the app's form factor. The form factor comes from `<uses-feature>`: phone and tablet (the default), Wear OS, Android TV, Android Automotive OS or Android XR.
 
 ## Why it matters
 
@@ -34,7 +34,7 @@ Raise `targetSdk` to the required level and test the behaviour changes of each l
 
 ## Limitations
 
-- Android XR apps are held to the phone and tablet level, because Google's pages don't say how Play recognises them.
+- An app counts as an Android XR app when it requires `android.software.xr.api.spatial` or `android.software.xr.api.openxr`, as apps on the Android XR track do. A phone app that also runs on XR devices is held to the phone level.
 
 ## References
 

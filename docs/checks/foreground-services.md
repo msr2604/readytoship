@@ -13,11 +13,15 @@ Foreground services have the permissions their types need.
 
 ## What it does
 
-For each `<service>` with `android:foregroundServiceType`, checks that the app requests `FOREGROUND_SERVICE`, the `FOREGROUND_SERVICE_<TYPE>` permission of each type, and the permission each type depends on (for example `CAMERA` for `camera`). Also notes the time limit on `dataSync` and `mediaProcessing` services and the Play Console declaration.
+For each `<service>` with `android:foregroundServiceType`, checks that the app requests `FOREGROUND_SERVICE`, the `FOREGROUND_SERVICE_<TYPE>` permission of each type, and the permission each type depends on (for example `CAMERA` for `camera`). Also notes the background time limit on `dataSync` and `mediaProcessing` services and the Play Console declaration of each type.
 
 ## Why it matters
 
-For apps that target API 34 or higher, `startForeground()` throws a `SecurityException` when a type's permission or prerequisite is missing, which crashes the app. From API 35, `dataSync` and `mediaProcessing` services may run 6 hours a day; one that doesn't stop after `onTimeout()` crashes the app. Google Play asks for a declaration of each foreground service type in Play Console.
+For apps that target API 34 or higher, starting a foreground service whose type lacks its permission or prerequisite throws a `SecurityException`, which crashes the app.
+
+From API 35, `dataSync` and `mediaProcessing` services may run 6 hours in 24 while the app is in the background; a service that doesn't stop after `onTimeout()` crashes the app.
+
+Google Play asks apps to declare each foreground service type they use in Play Console.
 
 ## Example
 
@@ -26,8 +30,8 @@ For apps that target API 34 or higher, `startForeground()` throws a `SecurityExc
   - (breaks) Tracker (type location) is missing FOREGROUND_SERVICE_LOCATION.
       For apps that target API 34 or higher, starting it in the foreground with this type throws
       a SecurityException.
-      Fix: Add <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
-      to the manifest, or remove the type if the service doesn't use it.
+      Fix: Add the FOREGROUND_SERVICE_LOCATION permission to the manifest, or remove the type if
+      the service doesn't use it.
 ```
 
 ## How to fix
@@ -38,7 +42,7 @@ Add the missing `<uses-permission>` elements, or remove a type the service doesn
 
 - Services without `foregroundServiceType` aren't checked: the manifest doesn't say which services are started in the foreground.
 - Runtime permissions such as `CAMERA` must also be granted by the user; storeready checks only that the app requests them.
-- A missing permission is a note, not a break, when the service comes from a library (outside the app's package), which may never be started in the foreground, or when the service has another type with everything it needs, since the app can start it with that type alone. Job services are skipped.
+- A missing permission is a note, not a break, when the service comes from a library (a class outside the app's own namespace), which may never be started in the foreground, or when the service has another type with everything it needs, since the app can start it with that type alone. Job services are skipped.
 
 ## References
 

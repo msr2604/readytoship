@@ -8,6 +8,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 VARINT, I64, LEN, I32 = 0, 1, 2, 5
+# Messages are read as zero-copy slices of the input, so nested messages don't copy their
+# contents at every level.
+Buffer = bytes | memoryview
 
 
 class ProtoError(ValueError):
@@ -18,11 +21,11 @@ class ProtoError(ValueError):
 class Field:
     number: int
     wire: int
-    value: int | bytes  # int for VARINT/I32/I64, bytes for LEN
+    value: int | memoryview  # int for VARINT/I32/I64, a slice of the input for LEN
 
     @property
-    def data(self) -> bytes:
-        if not isinstance(self.value, bytes):
+    def data(self) -> memoryview:
+        if not isinstance(self.value, memoryview):
             raise ProtoError(f"field {self.number} is not length-delimited")
         return self.value
 
@@ -34,7 +37,7 @@ class Field:
 
     @property
     def text(self) -> str:
-        return self.data.decode("utf-8", errors="replace")
+        return bytes(self.data).decode("utf-8", errors="replace")
 
     @property
     def int32(self) -> int:
@@ -43,7 +46,8 @@ class Field:
         return value - (1 << 32) if value >= 1 << 31 else value
 
 
-def fields(data: bytes) -> Iterator[Field]:
+def fields(data: Buffer) -> Iterator[Field]:
+    data = memoryview(data)
     pos = 0
     while pos < len(data):
         key, pos = _varint(data, pos)
@@ -73,11 +77,11 @@ def fields(data: bytes) -> Iterator[Field]:
             raise ProtoError(f"unsupported wire type {wire}")
 
 
-def first(data: bytes, number: int) -> Field | None:
+def first(data: Buffer, number: int) -> Field | None:
     return next((f for f in fields(data) if f.number == number), None)
 
 
-def _varint(data: bytes, pos: int) -> tuple[int, int]:
+def _varint(data: memoryview, pos: int) -> tuple[int, int]:
     result = shift = 0
     while True:
         if pos >= len(data):

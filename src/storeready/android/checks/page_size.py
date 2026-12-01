@@ -54,7 +54,7 @@ class PageSize:
         deadline: date = rule["deadline"]
         abis: list[str] = rule["abis"]
         applies: int = rule["applies_from_target"]
-        if (app.manifest.target_sdk or 0) < applies:
+        if app.manifest.target_or_assumed(applies) < applies:
             # Google Play's rule covers apps targeting API 35+; this app can't be uploaded
             # anyway (target-api says so), but the library still fails on 16 KB devices.
             level = Level.BREAKS

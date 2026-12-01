@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from storeready.android.formats import axml
 from storeready.android.formats._guard import guarded
-from storeready.android.formats.protobuf import Field, ProtoError, fields, first
+from storeready.android.formats.protobuf import Buffer, Field, ProtoError, fields, first
 from storeready.android.model import PageAlignment
+
+MAX_DEPTH = 256  # real manifests nest a few levels; this bounds recursion on crafted input
 
 __all__ = ["ProtoError", "page_alignment", "read_xml", "styles_with_flag"]
 
@@ -26,7 +28,9 @@ def read_xml(data: bytes) -> axml.Element:
     return _element(element.data)
 
 
-def _element(data: bytes) -> axml.Element:
+def _element(data: Buffer, depth: int = 0) -> axml.Element:
+    if depth > MAX_DEPTH:
+        raise ProtoError(f"elements nested more than {MAX_DEPTH} deep")
     node = axml.Element(tag="")
     for f in fields(data):
         if f.number == 3:
@@ -37,13 +41,13 @@ def _element(data: bytes) -> axml.Element:
         elif f.number == 5:
             child = first(f.data, 1)
             if child is not None:
-                node.children.append(_element(child.data))
+                node.children.append(_element(child.data, depth + 1))
     return node
 
 
-def _attribute(data: bytes) -> tuple[str, axml.Value]:
+def _attribute(data: Buffer) -> tuple[str, axml.Value]:
     name, raw, res_id = "", None, 0
-    item: bytes | None = None
+    item: Buffer | None = None
     for f in fields(data):
         if f.number == 2:
             name = f.text
@@ -63,7 +67,7 @@ def _attribute(data: bytes) -> tuple[str, axml.Value]:
 # --- Primitive {float=3, int_decimal=6, int_hexadecimal=7, boolean=8}
 
 
-def _item(data: bytes) -> tuple[int, int]:
+def _item(data: Buffer) -> tuple[int, int]:
     for f in fields(data):
         if f.number == 1:
             ref_id = first(f.data, 2)
@@ -75,7 +79,7 @@ def _item(data: bytes) -> tuple[int, int]:
     return axml.TYPE_STRING, 0
 
 
-def _primitive(data: bytes) -> tuple[int, int]:
+def _primitive(data: Buffer) -> tuple[int, int]:
     for f in fields(data):
         if f.number == 3:
             return axml.TYPE_FLOAT, f.uint
@@ -145,7 +149,7 @@ def styles_with_flag(data: bytes, attr: int) -> dict[int, str]:
     return _resolve(styles)
 
 
-def _style(config_value: bytes, attr: int) -> tuple[int, bool | None]:
+def _style(config_value: Buffer, attr: int) -> tuple[int, bool | None]:
     value = first(config_value, 2)
     compound = first(value.data, 5) if value else None
     style = first(compound.data, 2) if compound else None

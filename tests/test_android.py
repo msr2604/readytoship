@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,9 +22,9 @@ from storeready.android.checks.foreground_services import type_permission
 from storeready.android.checks.large_screen import OPT_OUT
 from storeready.android.formats import arsc, axml, bundle, protobuf
 from storeready.android.formats import elf as elf_mod
-from storeready.android.load import load
+from storeready.android.load import _with_features, load
 from storeready.android.manifest import from_tree
-from storeready.android.model import AndroidApp, FormFactor, PageAlignment
+from storeready.android.model import AndroidApp, FormFactor, PageAlignment, Permission, Service
 from storeready.core import Context, Finding, Level, LoadError
 
 Ctx = Callable[..., Context]
@@ -352,7 +353,9 @@ def test_missing_type_permissions_break(tmp_path: Path, ctx: Ctx) -> None:
     # app can start it with those alone: the gaps in its other types are notes.
     assert every["camera:prerequisite"] is Level.NOTE
     assert "FOREGROUND_SERVICE_SHORT_SERVICE" not in every  # shortService needs no permission
-    assert "play-declaration" in {f.subject for f in findings}
+    # One Play declaration note per type, so a baseline can't hide a type added later.
+    declared = {f.subject for f in findings if f.subject.startswith("play-declaration:")}
+    assert "play-declaration:dataSync" in declared and "play-declaration:camera" in declared
 
 
 def test_apps_without_foreground_service_types_pass(tmp_path: Path, ctx: Ctx) -> None:
@@ -365,10 +368,10 @@ def test_apps_without_foreground_service_types_pass(tmp_path: Path, ctx: Ctx) ->
 def test_lists_permissions_google_play_restricts(tmp_path: Path, ctx: Ctx) -> None:
     findings = PlayPermissions().run(_apk(tmp_path, "services"), ctx())
     assert {f.subject for f in findings} == {
-        "exact-alarm",
-        "all-packages",
-        "photos-videos",
-        "accessibility",
+        "exact-alarm:android.permission.USE_EXACT_ALARM",
+        "all-packages:android.permission.QUERY_ALL_PACKAGES",
+        "photos-videos:android.permission.READ_MEDIA_IMAGES",
+        "accessibility:com.example.services.Reader",
     }
     assert set(_levels(findings)) == {Level.NOTE}
     assert _levels(PlayPermissions().run(_apk(tmp_path, "limits"), ctx())) == [Level.OK]
@@ -411,3 +414,92 @@ def test_a_usable_type_makes_gaps_in_other_types_notes(tmp_path: Path, ctx: Ctx)
     )
     location = [f for f in findings if ".Player:" in f.subject and "LOCATION" in f.subject]
     assert location and {f.level for f in location} == {Level.NOTE}
+
+
+# --- review 3 regressions -------------------------------------------------------------
+
+
+def _with(app: AndroidApp, **changes: Any) -> AndroidApp:
+    return replace(app, manifest=replace(app.manifest, **changes))
+
+
+def test_own_code_is_judged_by_namespace_not_application_id(tmp_path: Path, ctx: Ctx) -> None:
+    """A .debug applicationId (or Firefox's org.mozilla.firefox for org.mozilla.fenix code)
+    doesn't make the app's own service a library's."""
+    app = _apk(tmp_path, "services")
+    debug = _with(
+        app,
+        package="com.example.services.debug",
+        app_class="com.example.services.App",
+    )
+    findings = ForegroundServices().run(debug, ctx())
+    sync = [f for f in findings if ".Sync:FOREGROUND_SERVICE_LOCATION" in f.subject]
+    assert [f.level for f in sync] == [Level.BREAKS]
+    assert debug.manifest.is_own_code("com.example.tracking.Tracker")
+    assert not debug.manifest.is_own_code("com.baseflow.geolocator.GeolocatorLocationService")
+
+
+def test_split_apk_permissions_are_not_granted(tmp_path: Path) -> None:
+    """The package manager reads <uses-permission> only from a base APK; bundletool merges a
+    feature module's into the base manifest. Activities and services count either way."""
+    base = from_tree(axml.parse(manifest("optout")))
+    feature = from_tree(axml.parse(manifest("services")))
+    assert feature.permissions  # the case would be empty otherwise
+    as_split = _with_features(base, [feature], permissions=False)
+    as_module = _with_features(base, [feature])
+    assert as_split.permissions == base.permissions
+    assert set(feature.permissions) <= set(as_module.permissions)
+    assert len(as_split.services) == len(feature.services)
+
+
+def test_unknown_target_is_judged_as_current(tmp_path: Path, ctx: Ctx) -> None:
+    app = _with(_apk(tmp_path, "services"), target_sdk=None, target_sdk_is_reference=True)
+    assert set(_levels(ForegroundServices().run(app, ctx()))) >= {Level.BREAKS}
+    assert PlayPermissions().run(app, ctx())[0].level is Level.NOTE
+    assert "Targets API 0" not in " ".join(f.title for f in EdgeToEdge().run(app, ctx()))
+
+
+def test_body_sensors_no_longer_counts_at_api_36(tmp_path: Path, ctx: Ctx) -> None:
+    app = _apk(tmp_path, "services")
+    health = Service("com.example.services.Fit", ("health",))
+    perms = (
+        Permission("android.permission.FOREGROUND_SERVICE"),
+        Permission("android.permission.FOREGROUND_SERVICE_HEALTH"),
+        Permission("android.permission.BODY_SENSORS"),
+    )
+
+    def gaps(target: int) -> set[str]:
+        changed = _with(app, target_sdk=target, services=(health,), permissions=perms)
+        return {
+            f.subject for f in ForegroundServices().run(changed, ctx()) if f.level is Level.BREAKS
+        }
+
+    assert gaps(35) == set()
+    assert gaps(36) == {"com.example.services.Fit:health:prerequisite"}
+
+
+def test_permissions_capped_by_max_sdk_are_not_requested(tmp_path: Path) -> None:
+    m = _apk(tmp_path, "services").manifest
+    capped = replace(m, permissions=(Permission("android.permission.CAMERA", max_sdk=34),))
+    assert not capped.requests("android.permission.CAMERA")
+
+
+def test_vpn_services_need_a_declaration(tmp_path: Path, ctx: Ctx) -> None:
+    app = _apk(tmp_path, "services")
+    vpn = Service(
+        "com.example.services.Tunnel", None, permission="android.permission.BIND_VPN_SERVICE"
+    )
+    subjects = {f.subject for f in PlayPermissions().run(_with(app, services=(vpn,)), ctx())}
+    assert "vpn:com.example.services.Tunnel" in subjects
+
+
+def test_xr_apps_use_the_xr_target_level(tmp_path: Path, ctx: Ctx) -> None:
+    app = _with(_apk(tmp_path, "game"), form_factor=FormFactor.XR)  # targets 34
+    assert _levels(TargetApi().run(app, ctx())) == [Level.OK]
+
+
+def test_service_type_by_reference_is_a_note(tmp_path: Path, ctx: Ctx) -> None:
+    app = _apk(tmp_path, "limits")
+    ref = Service("com.example.limits.Sync", None, types_by_reference=True)
+    (f,) = ForegroundServices().run(_with(app, services=(ref,)), ctx())
+    assert f.level is Level.NOTE and f.subject.endswith(":type-reference")

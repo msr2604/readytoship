@@ -58,6 +58,9 @@ FORM_FACTOR_FEATURES = {
     "android.hardware.type.watch": FormFactor.WEAR,
     "android.software.leanback": FormFactor.TV,
     "android.hardware.type.automotive": FormFactor.AUTOMOTIVE,
+    # Apps for the Android XR track require one of these (developer.android.com/develop/xr).
+    "android.software.xr.api.spatial": FormFactor.XR,
+    "android.software.xr.api.openxr": FormFactor.XR,
 }
 
 
@@ -104,12 +107,13 @@ def from_tree(root: axml.Element) -> Manifest:
             for el in root.find_all(tag)
         ),
         services=tuple(_service(el, package) for el in (app.find_all("service") if app else [])),
+        app_class=_full(name, package) if app and (name := _str(app, "name")) else None,
     )
 
 
 def _service(el: axml.Element, package: str) -> Service:
     value = el.attrs.get("foregroundServiceType")
-    flags = value.as_int() if value is not None else None
+    flags = value.as_int() if value is not None and not value.is_reference else None
     types = (
         None
         if flags is None
@@ -122,6 +126,7 @@ def _service(el: axml.Element, package: str) -> Service:
             _str(p, "name") == SPECIAL_USE_SUBTYPE for p in el.find_all("property")
         ),
         permission=_str(el, "permission"),
+        types_by_reference=value is not None and value.is_reference,
     )
 
 

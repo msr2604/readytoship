@@ -10,17 +10,26 @@ from typing import Any
 
 from storeready.core import Facts, Identity, Platform, is_array
 
+# A selector-like name between two NULs, as in __objc_methname.
+_SELECTOR = re.compile(rb"(?<=\0)[A-Za-z_][A-Za-z0-9_:]{0,255}(?=\0)")
+
 
 @dataclass(frozen=True)
 class Binary:
     path: str  # relative to the .app
     symbols: frozenset[str]  # imported (undefined external) symbols
-    data: bytes  # kept to look for Objective-C selector names
+    names: frozenset[bytes] = frozenset()  # NUL-delimited identifiers: Objective-C selectors
+    error: str = ""  # why the binary couldn't be parsed; its symbols are then unknown
+
+    @staticmethod
+    def names_in(data: bytes) -> frozenset[bytes]:
+        """The selector-like strings in a binary; kept instead of the binary itself."""
+        return frozenset(_SELECTOR.findall(data))
 
     def has_selector(self, name: str) -> bool:
-        """Selector names sit NUL-separated in __objc_methname; require both NULs so that
+        """Selector names sit NUL-separated in __objc_methname; whole names only, so that
         "systemUptime" doesn't match "_systemUptime"."""
-        return b"\0" + name.encode() + b"\0" in self.data
+        return name.encode() in self.names
 
 
 @dataclass(frozen=True)
@@ -53,6 +62,7 @@ class CodeBundle:
     binaries: tuple[Binary, ...]
     manifests: tuple[PrivacyManifest, ...]  # its own, plus its resource bundles' (static SDKs)
     info: Mapping[str, Any] | None = None  # its own Info.plist: extensions and nested apps
+    host: str = ""  # the extension or nested app whose Info.plist governs this code ("" = app)
 
     @property
     def label(self) -> str:
@@ -90,6 +100,11 @@ class IosApp:
     info: Mapping[str, Any]  # Info.plist, read-only
     bundles: tuple[CodeBundle, ...]
     resource_bundles: tuple[ResourceBundle, ...] = ()
+
+    @property
+    def unreadable(self) -> list[Binary]:
+        """Binaries whose imports couldn't be read; checks say they weren't checked."""
+        return [b for bundle in self.bundles for b in bundle.binaries if b.error]
 
     @property
     def identity(self) -> Identity:
@@ -148,4 +163,6 @@ def setting(info: Mapping[str, Any], key: str, device: str = "") -> Any:
 
 def settings(info: Mapping[str, Any], key: str) -> list[Any]:
     """The values of a key for every device it is set for ("key" and "key~device")."""
-    return [v for k, v in info.items() if k == key or k.startswith(key + "~")]
+    return [
+        v for k, v in info.items() if isinstance(k, str) and (k == key or k.startswith(key + "~"))
+    ]

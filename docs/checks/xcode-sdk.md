@@ -23,7 +23,9 @@ Since 2026-04-28, App Store Connect accepts only uploads built with Xcode 26 and
 
 ```text
 [BLOCKER] xcode-sdk: Built with the Xcode, SDK and minimum iOS that uploads need
-  - (blocker) App Store Connect will refuse this build: built with Xcode 16; uploads need Xcode 26+.
+  - (blocker) Built with Xcode 16; uploads need Xcode 26 or later.
+      App Store Connect refuses such uploads since 2026-04-28.
+      Fix: Build with Xcode 26 or later.
 ```
 
 ## How to fix

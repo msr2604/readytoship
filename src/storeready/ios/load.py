@@ -5,7 +5,7 @@ from __future__ import annotations
 import plistlib
 import zipfile
 import zlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
@@ -81,8 +81,11 @@ def load(paths: Sequence[Path]) -> IosApp:
     path = paths[0]
     try:
         return _load(path)
-    except (zipfile.BadZipFile, zlib.error, EOFError) as e:
-        raise LoadError(f"corrupt archive: {e}") from e
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError) as e:
+        # NotImplementedError: unsupported compression; RuntimeError: an encrypted entry.
+        raise LoadError(f"unreadable archive: {e}") from e
+    except OSError as e:
+        raise LoadError(f"cannot read {e.filename or paths[0]}: {e.strerror or e}") from e
 
 
 def _load(path: Path) -> IosApp:
@@ -121,8 +124,24 @@ def _build(path: Path, source: _Source) -> IosApp:
     except ValueError as e:
         raise LoadError(f"{path}: unreadable Info.plist ({e})") from e
 
+    owned: dict[str, list[str]] = {}
+    for n in names:
+        owned.setdefault(_owner(n), []).append(n)
+    governed = {  # bundles with their own Info.plist govern the code inside them
+        p for p in owned if _kind(p) in ("extension", "nested-app") and p + "Info.plist" in names
+    }
+
+    def host_of(prefix: str) -> str:
+        """The nearest enclosing extension or nested app with its own Info.plist."""
+        parts = prefix.rstrip("/").split("/")
+        for i in range(len(parts), 0, -1):
+            candidate = "/".join(parts[:i]) + "/"
+            if candidate in governed:
+                return candidate.rstrip("/")
+        return ""
+
     def bundle(prefix: str, name: str, kind: str) -> CodeBundle:
-        own = [n for n in names if n.startswith(prefix) and _owner(n) == prefix]
+        own = owned.get(prefix, [])
         binaries = []
         for n in own:
             if "/" in n[len(prefix) :] and not n.endswith(".dylib"):
@@ -136,10 +155,11 @@ def _build(path: Path, source: _Source) -> IosApp:
                                 "to read it all")  # fmt: skip
             data = _read(source, n)
             try:
-                symbols = frozenset(macho.imported_symbols(data))
-            except macho.MachOError:
-                symbols = frozenset()
-            binaries.append(Binary(n, symbols, data))
+                binaries.append(
+                    Binary(n, frozenset(macho.imported_symbols(data)), Binary.names_in(data))
+                )
+            except macho.MachOError as e:
+                binaries.append(Binary(n, frozenset(), Binary.names_in(data), error=str(e)))
         manifests = tuple(
             _manifest(n, source)
             for n in own
@@ -149,17 +169,19 @@ def _build(path: Path, source: _Source) -> IosApp:
         own_info = None
         if kind in ("extension", "nested-app") and prefix + "Info.plist" in names:
             try:
-                own_info = freeze(_plist(_read(source, prefix + "Info.plist")))
+                own_info = _plist(_read(source, prefix + "Info.plist"))
             except ValueError:
                 own_info = None
-        return CodeBundle(prefix.rstrip("/"), name, kind, tuple(binaries), manifests, own_info)
+        return CodeBundle(
+            prefix.rstrip("/"), name, kind, tuple(binaries), manifests, own_info, host_of(prefix)
+        )
 
     bundles = [bundle("", str(info.get("CFBundleName", path.stem)), "app")]
-    for prefix in sorted({_owner(n) for n in names} - {""}):
+    for prefix in sorted(set(owned) - {""}):
         bundles.append(bundle(prefix, PurePosixPath(prefix).stem, _kind(prefix)))
     resources = sorted({_bundle_folder(n) for n in names} - {""})
     resource_bundles = tuple(ResourceBundle(r, f"{r}/{MANIFEST}" in names) for r in resources)
-    return IosApp((path,), freeze(info), tuple(bundles), resource_bundles)
+    return IosApp((path,), info, tuple(bundles), resource_bundles)
 
 
 def _bundle_folder(name: str) -> str:
@@ -179,7 +201,7 @@ def _read(source: _Source, name: str) -> bytes:
 
 def _manifest(name: str, source: _Source) -> PrivacyManifest:
     try:
-        return PrivacyManifest(name, freeze(_plist(_read(source, name))))
+        return PrivacyManifest(name, _plist(_read(source, name)))
     except ValueError as e:
         return PrivacyManifest(name, None, str(e))
 
@@ -206,11 +228,16 @@ def _in_resource_bundle(name: str, prefix: str) -> bool:
     return len(rest.parts) == 2 and rest.parts[0].endswith(".bundle")
 
 
-def _plist(data: bytes) -> dict[str, Any]:
+def _plist(data: bytes) -> Mapping[str, Any]:
+    """A property list's top-level dictionary, read-only. Anything wrong is a ValueError."""
     try:
         value = plistlib.loads(data)
+        if not isinstance(value, dict):
+            raise ValueError("the top level is not a dictionary")
+        return freeze(value)  # type: ignore[no-any-return]
+    except ValueError:
+        raise
+    except RecursionError:
+        raise ValueError("nested too deeply") from None
     except Exception as e:  # plistlib raises many types on malformed input (expat, binascii...)
         raise ValueError(f"not a property list ({type(e).__name__}: {e})") from e
-    if not isinstance(value, dict):
-        raise ValueError("the top level is not a dictionary")
-    return value

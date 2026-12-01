@@ -12,6 +12,7 @@ from what this script would write.
 from __future__ import annotations
 
 import sys
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -100,10 +101,16 @@ def index(infos: list[CheckInfo]) -> str:
     return "\n".join(lines)
 
 
+def _month(text: str) -> date:
+    """'April 2027' -> 2027-04-01; Google gives some deadlines to the month only."""
+    return datetime.strptime(text, "%B %Y").date()
+
+
 def deadlines(book: RuleBook) -> str:
     """The dated rules as a table, straight from rules.toml."""
     t = book.rule("android.target_api")
-    phone, wear, auto, tv = t["phone"], t["wear"], t["automotive"], t["tv"]
+    phone, wear, auto, tv, xr = t["phone"], t["wear"], t["automotive"], t["tv"], t["xr"]
+    screens = book.rule("android.large_screen")
     pages, sdk, privacy = (
         book.rule("android.page_size"),
         book.rule("ios.sdk"),
@@ -161,12 +168,36 @@ def deadlines(book: RuleBook) -> str:
         (
             phone["next_deadline"],
             "Google Play",
-            f"API {phone['next_level']} required (anticipated; date not final)",
+            f"New apps and updates must target API {phone['next_level']}",
             "target-api",
+            f"{phone['next_deadline']:%Y-%m}",
+        ),
+        (
+            xr["deadline"],
+            "Google Play",
+            f"Android XR apps must target API {xr['level']}",
+            "target-api",
+        ),
+        (
+            _month(screens["play_adaptive_from"]),
+            "Google Play",
+            "New apps and updates must meet adaptive quality Tier 3 on foldables (no "
+            "letterboxing), with 3 foldable screenshots",
+            "large-screens",
+            f"{_month(screens['play_adaptive_from']):%Y-%m}",
+        ),
+        (
+            _month(screens["play_games_from"]),
+            "Google Play",
+            "The same for games",
+            "large-screens",
+            f"{_month(screens['play_games_from']):%Y-%m}",
         ),
     ]
     assert auto["deadline"] == wear["deadline"] and auto["level"] == wear["level"]
     events.sort(key=lambda e: e[0])
+    # An event may carry how to show its date (a month, when Google gives no day).
+    rows = [(str(e[4]) if len(e) > 4 else str(e[0]), e[1], e[2], e[3]) for e in events]
     lines = [
         HEADER.replace("check's code", "rule data in rules.toml"),
         "# Deadlines",
@@ -179,8 +210,8 @@ def deadlines(book: RuleBook) -> str:
         "|---|---|---|---|",
     ]
     lines += [
-        f"| {when.isoformat()} | {store} | {what} | [`{check}`](checks/{check}.md) |"
-        for when, store, what, check in events
+        f"| {when} | {store} | {what} | [`{check}`](checks/{check}.md) |"
+        for when, store, what, check in rows
     ]
     lines += [
         "",
@@ -193,12 +224,17 @@ def deadlines(book: RuleBook) -> str:
         "|---|---|---|",
         "| Built with the iOS 27 SDK | `UIDesignRequiresCompatibility` is ignored; the app gets "
         "the new design | [`liquid-glass`](checks/liquid-glass.md) |",
-        "| Built with the iOS 27 SDK | `UIRequiresFullScreen` no longer keeps iPad apps full "
-        "screen | [`ipad-multitasking`](checks/ipad-multitasking.md) |",
+        "| Built with the iOS 27 SDK | `UIRequiresFullScreen` no longer opts the app out of "
+        "resizing, on iPhone and iPad | [`ipad-multitasking`](checks/ipad-multitasking.md) |",
         "| Built with the iOS 27 SDK | A launch screen is required for submission | "
         "[`upload-settings`](checks/upload-settings.md) |",
-        "| Targeting API 36 | Large screens ignore orientation and size limits (opt-out until "
-        "API 37) | [`large-screens`](checks/large-screens.md) |",
+        "| Targeting API 34 | Each foreground service needs a type and its permissions | "
+        "[`foreground-services`](checks/foreground-services.md) |",
+        "| Targeting API 35 | `dataSync` and `mediaProcessing` services may run 6 hours in 24 "
+        "in the background | [`foreground-services`](checks/foreground-services.md) |",
+        "| Targeting API 36 | Large screens ignore orientation and size limits (Google's pages "
+        "disagree on whether the opt-out keeps them until API 37) | "
+        "[`large-screens`](checks/large-screens.md) |",
         "| Targeting API 36 | The edge-to-edge opt-out is ignored | "
         "[`edge-to-edge`](checks/edge-to-edge.md) |",
         "",

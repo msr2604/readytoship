@@ -147,3 +147,111 @@ def test_bundle_feature_module_libraries_are_checked(tmp_path: Path) -> None:
         zf.writestr("camera/lib/arm64-v8a/libold.so", elf([4096]))
     paths = sorted(lib.path for lib in load_android([path]).native_libs)
     assert paths == ["camera/lib/arm64-v8a/libold.so", "lib/arm64-v8a/ok.so"]
+
+
+# --- review 3 ---------------------------------------------------------------------------
+
+
+def _patch_entry(path: Path, name: str, method: int | None = None, encrypted: bool = False) -> None:
+    """Rewrite one entry's local and central headers to an unsupported compression method or
+    the encrypted flag, as a crafted archive would have them."""
+    data = bytearray(path.read_bytes())
+    with zipfile.ZipFile(path) as zf:
+        local = zf.getinfo(name).header_offset
+    central = data.find(b"PK\x01\x02")
+    while data[central + 46 : central + 46 + len(name)] != name.encode():
+        central = data.find(b"PK\x01\x02", central + 4)
+    for at, flag_at, method_at in ((local, 6, 8), (central, 8, 10)):
+        if method is not None:
+            data[at + method_at : at + method_at + 2] = method.to_bytes(2, "little")
+        if encrypted:
+            data[at + flag_at] |= 1
+    path.write_bytes(bytes(data))
+
+
+@pytest.mark.parametrize("change", [{"method": 99}, {"encrypted": True}])
+@pytest.mark.parametrize("ipa", [False, True])
+def test_unsupported_or_encrypted_entries_are_load_errors(
+    tmp_path: Path, ipa: bool, change: dict[str, object]
+) -> None:
+    load: Callable[[list[Path]], object]
+    if ipa:
+        path = write_ipa(tmp_path / "x.ipa", app_files(info(), {}))
+        name, load = "Payload/Example.app/Info.plist", load_ios
+    else:
+        path = apk(tmp_path / "a.apk", manifest("limits"))
+        name, load = "AndroidManifest.xml", load_android
+    _patch_entry(path, name, **change)  # type: ignore[arg-type]
+    with pytest.raises(LoadError):
+        load([path])
+
+
+def test_deeply_nested_plists_are_unreadable_not_a_crash(tmp_path: Path) -> None:
+    arrays = "<array>" * 3000 + "</array>" * 3000
+
+    def deep_plist(key: str) -> bytes:
+        return (
+            '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>'
+            f"<key>CFBundleIdentifier</key><string>x</string><key>{key}</key>{arrays}"
+            "</dict></plist>"
+        ).encode()
+
+    nested = deep_plist("NSPrivacyAccessedAPITypes")
+    app = load_ios(
+        [write_app(tmp_path / "A.app", app_files(info(), {"PrivacyInfo.xcprivacy": nested}))]
+    )
+    (m,) = app.bundles[0].manifests
+    assert m.content is None and "deep" in m.error
+    files = app_files(info(), {})
+    files["Info.plist"] = deep_plist("k")
+    with pytest.raises(LoadError):
+        load_ios([write_app(tmp_path / "B.app", files)])
+
+
+def test_deeply_nested_protobuf_manifest_is_a_load_error(tmp_path: Path) -> None:
+    from storeready.android.formats import protobuf
+
+    def length(n: int) -> bytes:
+        out = bytearray()
+        while True:
+            byte, n = n & 0x7F, n >> 7
+            out.append(byte | (0x80 if n else 0))
+            if not n:
+                return bytes(out)
+
+    element = b"\x1a\x08manifest"  # tag
+    for _ in range(300):  # element { child { node { element } } }
+        node = b"\x0a" + length(len(element)) + element
+        element = b"\x1a\x08manifest" + b"\x2a" + length(len(node)) + node
+    xml = b"\x0a" + length(len(element)) + element
+    assert protobuf.first(xml, 1) is not None
+    with pytest.raises(LoadError):
+        load_android([aab(tmp_path / "a.aab", xml)])
+
+
+def test_unreadable_file_in_an_app_folder_is_a_load_error(tmp_path: Path) -> None:
+    import os
+
+    root = write_app(tmp_path / "A.app", app_files(info(), {"Frameworks/F.framework/F": macho([])}))
+    target = root / "Frameworks/F.framework/F"
+    target.chmod(0)
+    try:
+        if os.access(target, os.R_OK):
+            pytest.skip("running as a user that can read anything")
+        with pytest.raises(LoadError):
+            load_ios([root])
+    finally:
+        target.chmod(0o644)
+
+
+def test_every_manifest_attribute_read_has_a_fallback_id() -> None:
+    """Shrinkers can strip attribute names; the reader then falls back to resource ids."""
+    import re
+
+    source = (Path(__file__).parent.parent / "src/storeready/android/manifest.py").read_text()
+    read = set(re.findall(r'_(?:str|int|bool|float|ref|value)\([^,()]+, "(\w+)"\)', source))
+    read |= set(re.findall(r'attrs\.get\("(\w+)"\)', source))
+    read -= {"package", "split"}  # attributes of <manifest> itself, not android: ones
+    assert read and read <= set(axml.ANDROID_ATTR_IDS.values()), read - set(
+        axml.ANDROID_ATTR_IDS.values()
+    )

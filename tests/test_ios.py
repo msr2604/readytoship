@@ -104,7 +104,7 @@ def test_build_toolchain(tmp_path: Path, ctx: Ctx) -> None:
     check = XcodeSdk()
     assert _levels(check.run(_app(tmp_path / "a", {}), ctx())) == [Level.OK]
     old = check.run(_app(tmp_path / "b", {}, DTXcode="1640", DTSDKName="iphoneos18.4"), ctx())
-    assert _levels(old) == [Level.BLOCKER]
+    assert {f.subject: f.level for f in old} == {"xcode": Level.BLOCKER, "sdk": Level.BLOCKER}
     low = check.run(_app(tmp_path / "c", {}, MinimumOSVersion="12.0"), ctx())
     assert _levels(low) == [Level.BLOCKER]
     sim = check.run(_app(tmp_path / "d", {}, DTSDKName="iphonesimulator26.0"), ctx())
@@ -116,12 +116,17 @@ def test_each_upload_rule_has_its_own_start_date(tmp_path: Path, ctx: Ctx) -> No
     between = ctx(date(2026, 6, 1))  # after the Xcode 26 rule, before the iOS 13 minimum
     low = check.run(_app(tmp_path / "a", {}, MinimumOSVersion="12.0"), between)
     assert _levels(low) == [Level.DUE]
+    # Each problem keeps its own level, so a refusal today isn't mixed with a future one.
     old = check.run(_app(tmp_path / "b", {}, DTXcode="1640", MinimumOSVersion="12.0"), between)
-    assert _levels(old) == [Level.BLOCKER]
+    assert {f.subject: f.level for f in old} == {"xcode": Level.BLOCKER, "minimum-os": Level.DUE}
     watch = check.run(
         _app(tmp_path / "c", {}, DTSDKName="watchos26.0", MinimumOSVersion="9.0"), ctx()
     )
     assert _levels(watch) == [Level.OK]
+    old_watch = check.run(_app(tmp_path / "d", {}, DTSDKName="watchos11.0"), ctx())
+    assert [f.title for f in old_watch if f.subject == "sdk"] == [
+        "Built with the watchOS 11 SDK; uploads need the watchOS 26 SDK or later."
+    ]
 
 
 def test_design_and_ipad_keys_change_with_the_sdk(tmp_path: Path, ctx: Ctx) -> None:
@@ -210,10 +215,32 @@ def test_extensions_need_purpose_strings_in_their_own_info_plist(tmp_path: Path,
     assert _levels(UsageDescriptions().run(host_has_it, ctx())) == [Level.NOTE]
 
 
-def test_device_specific_purpose_string_counts(tmp_path: Path, ctx: Ctx) -> None:
+def test_device_specific_purpose_strings_must_cover_every_device(tmp_path: Path, ctx: Ctx) -> None:
     camera = {"Example": macho(["_OBJC_CLASS_$_AVCapturePhotoOutput"])}
-    app = _app(tmp_path, camera, **{"NSCameraUsageDescription~ipad": "Scan codes"})
-    assert _levels(UsageDescriptions().run(app, ctx())) == [Level.OK]
+    ipad_only = {"NSCameraUsageDescription~ipad": "Scan codes"}  # the app runs on iPhone too
+    assert _levels(UsageDescriptions().run(_app(tmp_path / "a", camera, **ipad_only), ctx())) == [
+        Level.BLOCKER
+    ]
+    both = {**ipad_only, "NSCameraUsageDescription~iphone": "Scan codes"}
+    assert _levels(UsageDescriptions().run(_app(tmp_path / "b", camera, **both), ctx())) == [
+        Level.OK
+    ]
+    ipad_app = _app(tmp_path / "c", camera, UIDeviceFamily=[2], **ipad_only)
+    assert _levels(UsageDescriptions().run(ipad_app, ctx())) == [Level.OK]
+
+
+def test_frameworks_inside_an_extension_use_its_info_plist(tmp_path: Path, ctx: Ctx) -> None:
+    camera = macho(["_OBJC_CLASS_$_AVCapturePhotoOutput"])
+    files = {
+        "PlugIns/Scan.appex/Scan": macho([]),
+        "PlugIns/Scan.appex/Info.plist": plistlib.dumps({"NSCameraUsageDescription": "Scan"}),
+        "PlugIns/Scan.appex/Frameworks/Cam.framework/Cam": camera,
+    }
+    # The extension has the key; the app doesn't need it for the extension's framework.
+    assert _levels(UsageDescriptions().run(_app(tmp_path / "a", files), ctx())) == [Level.OK]
+    no_key = {**files, "PlugIns/Scan.appex/Info.plist": plistlib.dumps({"X": 1})}
+    found = UsageDescriptions().run(_app(tmp_path / "b", no_key), ctx())
+    assert [f.subject for f in found] == ["PlugIns/Scan.appex:NSCameraUsageDescription"]
 
 
 def test_add_only_photo_access_accepts_either_key(tmp_path: Path, ctx: Ctx) -> None:

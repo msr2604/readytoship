@@ -25,7 +25,7 @@ _ARSC = "resources.arsc"
 # Checks read only ELF headers: libraries are read up to LIB_PREFIX, or as far as their
 # program headers reach when those sit further in, never past LIB_MAX.
 LIB_PREFIX = 64 * 1024
-LIB_MAX = 64 * 1024 * 1024
+LIB_MAX = 1024 * 1024  # real libraries put program headers at byte 64
 MANIFEST_MAX = 16 * 1024 * 1024
 RESOURCES_MAX = 64 * 1024 * 1024
 
@@ -36,8 +36,11 @@ def load(paths: Sequence[Path]) -> AndroidApp:
         raise LoadError("check an .aab on its own, without other files")
     try:
         return load_bundle(bundles[0]) if bundles else load_apks(paths)
-    except (zipfile.BadZipFile, zlib.error, EOFError) as e:
-        raise LoadError(f"corrupt archive: {e}") from e
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError) as e:
+        # NotImplementedError: unsupported compression; RuntimeError: an encrypted entry.
+        raise LoadError(f"unreadable archive: {e}") from e
+    except OSError as e:
+        raise LoadError(f"cannot read {e.filename or paths[0]}: {e.strerror or e}") from e
 
 
 def load_apks(paths: Sequence[Path]) -> AndroidApp:
@@ -62,7 +65,9 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
                 features.append(manifest)
     if base is None:
         raise LoadError("only split APKs given; pass the base APK too")
-    base = _with_features(base, features)
+    # A split APK's <uses-permission> is ignored by the package manager (it reads them only
+    # from the base APK), so only its activities and services count.
+    base = _with_features(base, features, permissions=False)
     return AndroidApp(tuple(paths), base, tuple(libs), edge_to_edge_opt_outs=opt_outs)
 
 
@@ -108,9 +113,12 @@ def load_bundle(path: Path) -> AndroidApp:
     )
 
 
-def _with_features(base: Manifest, features: Sequence[Manifest]) -> Manifest:
-    """The base manifest plus the activities, services and permissions that feature modules
-    declare, each once; the installed app gets all of them."""
+def _with_features(
+    base: Manifest, features: Sequence[Manifest], permissions: bool = True
+) -> Manifest:
+    """The base manifest plus the activities and services that feature modules declare, each
+    once, and their permissions (which the build merges into the base manifest) when
+    `permissions` is set."""
     if not features:
         return base
 
@@ -131,7 +139,9 @@ def _with_features(base: Manifest, features: Sequence[Manifest]) -> Manifest:
         services=merged([*base.services, *(s for m in features for s in m.services)], by_name),
         permissions=merged(
             [*base.permissions, *(p for m in features for p in m.permissions)], lambda p: p
-        ),
+        )
+        if permissions
+        else base.permissions,
     )
 
 
@@ -169,7 +179,16 @@ def _edge_to_edge(zf: zipfile.ZipFile, name: str, proto: bool = False) -> Mappin
         data = _read(zf, name, RESOURCES_MAX)
         read = bundle.styles_with_flag if proto else arsc.styles_with_flag
         return freeze(read(data, axml.ATTR_EDGE_TO_EDGE_OPT_OUT))  # type: ignore[no-any-return]
-    except (LoadError, arsc.ArscError, bundle.ProtoError):
+    except (
+        LoadError,
+        arsc.ArscError,
+        bundle.ProtoError,
+        zipfile.BadZipFile,
+        zlib.error,
+        EOFError,
+        NotImplementedError,
+        RuntimeError,
+    ):
         return None
 
 

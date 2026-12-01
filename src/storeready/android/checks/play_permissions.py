@@ -13,18 +13,18 @@ from storeready.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Lev
 DOC = CheckDoc(
     since="0.3.0",
     reads=("Manifest",),
-    what="Lists the permissions in the manifest that Google Play restricts or allows only "
-    "with a Play Console declaration: exact alarms, photos and videos, all installed apps, "
-    "all files, background location, installing packages, SMS and Call Log, full-screen "
-    "intents, Health Connect, and AccessibilityService. Permissions capped below the app's "
-    "target by `maxSdkVersion`, and rules that start at a higher target, are left out.",
+    what="Lists the permissions and services in the manifest that Google Play restricts or "
+    "allows only with a Play Console declaration: `USE_EXACT_ALARM`, photos and videos, all "
+    "installed apps, all files, background location, installing packages, SMS and Call Log, "
+    "full-screen intents, Health Connect, AccessibilityService and VpnService. Permissions "
+    "capped with `maxSdkVersion`, and rules that start at a higher target, are left out.",
     why="Google Play reviews these permissions. An app that requests one without the matching "
     "declaration, or without a use the policy allows, can have updates blocked or be removed. "
     "SDKs often add such permissions to the merged manifest without the app's developers "
     "noticing.",
     fix="Remove the permission when the app doesn't need it (look for the SDK that adds it in "
     "the merged manifest), or complete the declaration in Play Console.",
-    example="""[NOTE] play-permissions: Permissions Google Play restricts are accounted for
+    example="""[NOTE] play-permissions: Restricted permissions have a Play Console declaration
   - (note) Requests QUERY_ALL_PACKAGES.
       Google Play allows it only for apps that must see every installed app (device search,
       antivirus, file managers, browsers), with a Permissions Declaration Form; other apps can
@@ -32,8 +32,9 @@ DOC = CheckDoc(
       Fix: Declare the specific apps the app talks to with <queries> and remove
       QUERY_ALL_PACKAGES, or complete the Permissions Declaration Form in Play Console.""",
     limitations=(
-        "storeready can't see Play Console, so it can't tell whether a declaration was made; "
-        "every finding is a note.",
+        "storeready can't see Play Console, so it can't tell whether a declaration was made "
+        "or approved. Every finding is a note, though Play can refuse or remove an app that "
+        "doesn't qualify.",
         "Whether an app qualifies (for example, is a calendar app) is a judgement storeready "
         "leaves to you.",
     ),
@@ -44,7 +45,7 @@ class PlayPermissions:
     info = CheckInfo(
         id="play-permissions",
         platform=Platform.ANDROID,
-        title="Permissions Google Play restricts are accounted for",
+        title="Restricted permissions have a Play Console declaration",
         rules=("android.play_permissions",),
         doc=DOC,
     )
@@ -52,30 +53,33 @@ class PlayPermissions:
     def run(self, app: AndroidApp, ctx: Context) -> list[Finding]:
         rule = ctx.rule("android.play_permissions")
         m = app.manifest
-        target = m.target_sdk or 0
+        # A target set through a resource reference is judged as if every rule applies.
+        target = m.target_or_assumed(max(e["from_target"] for e in rule["restricted"]))
         findings = []
         for entry in rule["restricted"]:
             if target < entry["from_target"]:
                 continue
-            found = _found(m, entry)
-            if not found:
-                continue
-            names = ", ".join(n.rsplit(".", 1)[-1] for n in found)
-            what = "Has an AccessibilityService" if "bound_by" in entry else f"Requests {names}"
-            findings.append(
-                Finding(
-                    self.info.id,
-                    Level.NOTE,
-                    subject=entry["id"],
-                    title=f"{what}.",
-                    detail=entry["need"],
-                    evidence=tuple(
-                        Evidence("manifest", name, "AndroidManifest.xml") for name in found
-                    ),
-                    fix=entry["fix"],
-                    source=entry["source"],
+            # One finding per permission or service, so a baseline doesn't hide one the app
+            # adds later; the text report still explains the group once.
+            for name in _found(m, entry):
+                short = name.rsplit(".", 1)[-1]
+                what = (
+                    f"{short} is bound by {entry['bound_by'].rsplit('.', 1)[-1]}"
+                    if "bound_by" in entry
+                    else f"Requests {short}"
                 )
-            )
+                findings.append(
+                    Finding(
+                        self.info.id,
+                        Level.NOTE,
+                        subject=f"{entry['id']}:{name}",
+                        title=f"{what}.",
+                        detail=entry["need"],
+                        evidence=(Evidence("manifest", name, "AndroidManifest.xml"),),
+                        fix=entry["fix"],
+                        source=entry["source"],
+                    )
+                )
         return findings or [
             Finding(
                 self.info.id,

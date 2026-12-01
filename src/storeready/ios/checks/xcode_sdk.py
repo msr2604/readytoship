@@ -18,7 +18,9 @@ DOC = CheckDoc(
     fix="Build with the required Xcode and SDK, and raise the deployment target if it is lower "
     "than the minimum.",
     example="""[BLOCKER] xcode-sdk: Built with the Xcode, SDK and minimum iOS that uploads need
-  - (blocker) App Store Connect will refuse this build: built with Xcode 16; uploads need Xcode 26+.""",
+  - (blocker) Built with Xcode 16; uploads need Xcode 26 or later.
+      App Store Connect refuses such uploads since 2026-04-28.
+      Fix: Build with Xcode 26 or later.""",
     limitations=("A simulator build is reported as a note, because it can't be uploaded.",),
 )
 
@@ -42,37 +44,49 @@ class XcodeSdk:
             Evidence("plist", f"DTSDKName={app.info.get('DTSDKName', '')}", "Info.plist"),
             Evidence("plist", f"MinimumOSVersion={min_os}", "Info.plist"),
         )
-        # Each problem has its own start date: (what is wrong, enforced from).
-        problems: list[tuple[str, Any]] = []
+        sdk_name = _SDK_NAMES.get(platform, platform or "iOS")
+        # One finding per problem, each with its own start date, so a baseline can't hide a
+        # new reason for refusal behind an old one: (subject, what is wrong, enforced from, fix).
+        problems: list[tuple[str, str, Any, str]] = []
         if sdk is None or xcode is None:
             problems.append(
                 (
-                    "the build doesn't record its Xcode or SDK (DTXcode / DTSDKName)",
+                    "unrecorded",
+                    "The build doesn't record its Xcode or SDK (DTXcode / DTSDKName).",
                     rule["sdk_since"],
+                    "Build and archive with Xcode, which records both.",
                 )
             )
         else:
             if xcode < rule["min_xcode"]:
                 problems.append(
                     (
-                        f"built with Xcode {xcode}; uploads need Xcode {rule['min_xcode']}+",
+                        "xcode",
+                        f"Built with Xcode {xcode}; uploads need Xcode {rule['min_xcode']} or "
+                        "later.",
                         rule["sdk_since"],
+                        f"Build with Xcode {rule['min_xcode']} or later.",
                     )
                 )
             if sdk < rule["min_sdk"]:
                 problems.append(
                     (
-                        f"built with the iOS {sdk} SDK; uploads need iOS {rule['min_sdk']}+",
+                        "sdk",
+                        f"Built with the {sdk_name} {sdk} SDK; uploads need the "
+                        f"{sdk_name} {rule['min_sdk']} SDK or later.",
                         rule["sdk_since"],
+                        f"Build with the {sdk_name} {rule['min_sdk']} SDK or later.",
                     )
                 )
-        # The minimum-iOS rule is for iPhone and iPad apps, not watchOS or tvOS builds.
-        is_ios = platform in _SDK_NAMES
+        # The minimum-iOS rule is for iPhone and iPad apps (or a build that doesn't say).
+        is_ios = platform in _IOS or sdk is None
         if is_ios and min_os and _version(min_os) < _version(rule["min_os"]):
             problems.append(
                 (
-                    f"minimum iOS {min_os}; uploads must target iOS {rule['min_os']}+",
+                    "minimum-os",
+                    f"Minimum iOS {min_os}; uploads must set iOS {rule['min_os']} or later.",
                     rule["min_os_since"],
+                    f"Raise the deployment target to iOS {rule['min_os']} or later.",
                 )
             )
         simulator = (
@@ -84,27 +98,27 @@ class XcodeSdk:
             return [
                 Finding(
                     self.info.id,
-                    Level.BLOCKER
-                    if any(ctx.today >= since for _, since in problems)
-                    else Level.DUE,
-                    subject="build",
-                    title="App Store Connect will refuse this build: "
-                    + "; ".join(text for text, _ in problems)
-                    + ".",
-                    detail=f"Xcode/SDK rule since {rule['sdk_since']}; iOS {rule['min_os']} "
-                    f"minimum since {rule['min_os_since']}.{simulator}",
+                    Level.BLOCKER if ctx.today >= since else Level.DUE,
+                    subject=subject,
+                    title=text,
+                    detail=(
+                        f"App Store Connect refuses such uploads since {since}."
+                        if ctx.today >= since
+                        else f"App Store Connect refuses such uploads from {since}."
+                    )
+                    + simulator,
                     evidence=evidence,
-                    fix=f"Build with Xcode {rule['min_xcode']}+ and a deployment target of iOS "
-                    f"{rule['min_os']}+.",
+                    fix=fix,
                     source=rule.source,
                 )
+                for subject, text, since, fix in problems
             ]
         return [
             Finding(
                 self.info.id,
                 Level.NOTE if simulator else Level.OK,
                 subject="build",
-                title=f"Built with Xcode {xcode} and the {_SDK_NAMES.get(platform, platform)} {sdk} SDK; "
+                title=f"Built with Xcode {xcode} and the {sdk_name} {sdk} SDK; "
                 "minimum iOS "
                 f"{min_os}.",
                 detail=simulator.strip(),
@@ -114,7 +128,17 @@ class XcodeSdk:
         ]
 
 
-_SDK_NAMES = {"iphoneos": "iOS", "iphonesimulator": "iOS Simulator"}
+_SDK_NAMES = {
+    "iphoneos": "iOS",
+    "iphonesimulator": "iOS Simulator",
+    "watchos": "watchOS",
+    "watchsimulator": "watchOS Simulator",
+    "appletvos": "tvOS",
+    "appletvsimulator": "tvOS Simulator",
+    "xros": "visionOS",
+    "xrsimulator": "visionOS Simulator",
+}
+_IOS = {"iphoneos", "iphonesimulator"}
 
 
 def _version(text: str) -> tuple[int, ...]:

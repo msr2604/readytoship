@@ -2,7 +2,7 @@
 
 # `play-permissions`
 
-Permissions Google Play restricts are accounted for.
+Restricted permissions have a Play Console declaration.
 
 | | |
 |---|---|
@@ -13,7 +13,7 @@ Permissions Google Play restricts are accounted for.
 
 ## What it does
 
-Lists the permissions in the manifest that Google Play restricts or allows only with a Play Console declaration: exact alarms, photos and videos, all installed apps, all files, background location, installing packages, SMS and Call Log, full-screen intents, Health Connect, and AccessibilityService. Permissions capped below the app's target by `maxSdkVersion`, and rules that start at a higher target, are left out.
+Lists the permissions and services in the manifest that Google Play restricts or allows only with a Play Console declaration: `USE_EXACT_ALARM`, photos and videos, all installed apps, all files, background location, installing packages, SMS and Call Log, full-screen intents, Health Connect, AccessibilityService and VpnService. Permissions capped with `maxSdkVersion`, and rules that start at a higher target, are left out.
 
 ## Why it matters
 
@@ -22,7 +22,7 @@ Google Play reviews these permissions. An app that requests one without the matc
 ## Example
 
 ```text
-[NOTE] play-permissions: Permissions Google Play restricts are accounted for
+[NOTE] play-permissions: Restricted permissions have a Play Console declaration
   - (note) Requests QUERY_ALL_PACKAGES.
       Google Play allows it only for apps that must see every installed app (device search,
       antivirus, file managers, browsers), with a Permissions Declaration Form; other apps can
@@ -37,7 +37,7 @@ Remove the permission when the app doesn't need it (look for the SDK that adds i
 
 ## Limitations
 
-- storeready can't see Play Console, so it can't tell whether a declaration was made; every finding is a note.
+- storeready can't see Play Console, so it can't tell whether a declaration was made or approved. Every finding is a note, though Play can refuse or remove an app that doesn't qualify.
 - Whether an app qualifies (for example, is a calendar app) is a judgement storeready leaves to you.
 
 ## References

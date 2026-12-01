@@ -142,7 +142,9 @@ Reads from an app are bounded, which limits memory use on zip bombs and corrupt 
 - Android: a manifest or `BundleConfig.pb` over 16 MiB is refused. A resource table over
   64 MiB is skipped, and the `edge-to-edge` check says it couldn't look. Native libraries are
   read only as far as their ELF headers: the first 64 KiB, or further when the program headers
-  sit further in, but never past 64 MiB.
+  sit further in, but never past 1 MiB. Protobuf messages are read without copying, and
+  manifest elements nested more than 256 deep are refused.
 - iOS: `Info.plist` files, privacy manifests and Mach-O binaries are read whole; other files
   only far enough to tell whether they are code. Any single file over 1 GiB is refused, and
-  loading stops when the code across all bundles passes 1.5 GiB.
+  loading stops when the code across all bundles passes 1.5 GiB. A binary is kept only as its imported
+  symbols and its selector-like names, so memory holds one binary at a time.

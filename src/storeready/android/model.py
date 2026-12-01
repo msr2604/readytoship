@@ -37,6 +37,7 @@ class FormFactor(StrEnum):
     WEAR = "wear"
     TV = "tv"
     AUTOMOTIVE = "automotive"
+    XR = "xr"  # an app for the Android XR track (requires the XR spatial or OpenXR feature)
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,7 @@ class Service:
     # attribute is missing, () when it is "none".
     foreground_types: tuple[str, ...] | None
     special_use_subtype: bool = False  # has a PROPERTY_SPECIAL_USE_FGS_SUBTYPE property
+    types_by_reference: bool = False  # foregroundServiceType set through a resource reference
     permission: str | None = None  # android:permission: what a caller must hold to bind it
 
 
@@ -96,15 +98,34 @@ class Manifest:
     activities: tuple[Activity, ...]
     permissions: tuple[Permission, ...] = ()
     services: tuple[Service, ...] = ()
+    app_class: str | None = None  # <application android:name>, the app's own class
 
     def requests(self, permission: str) -> bool:
-        """The app requests this permission on current Android versions (not capped by
-        maxSdkVersion below the app's target)."""
-        return any(
-            p.name == permission
-            and (p.max_sdk is None or self.target_sdk is None or p.max_sdk >= self.target_sdk)
-            for p in self.permissions
-        )
+        """The app requests this permission on current Android versions. One capped with
+        maxSdkVersion is granted only on devices up to that level, so not on current ones."""
+        return any(p.name == permission and p.max_sdk is None for p in self.permissions)
+
+    def is_own_code(self, class_name: str) -> bool:
+        """Whether a class is the app's own rather than a library's. Class names use the code
+        namespace, which can differ from the application id (com.foo vs com.foo.debug, or
+        org.mozilla.fenix vs org.mozilla.firefox), so the namespace is taken from the
+        application class and launcher activities as well as the package."""
+        names = [self.package, self.app_class or ""]
+        names += [a.name for a in self.activities if a.is_launcher]
+        roots = {_root(n) for n in names if n.count(".") >= 1}
+        return _root(class_name) in roots
+
+    def target_or_assumed(self, assumed: int) -> int:
+        """The target API level; when the manifest sets it through a resource reference,
+        `assumed` (a check then judges the app as if it met the level it cares about)."""
+        if self.target_sdk is not None:
+            return self.target_sdk
+        return assumed if self.target_sdk_is_reference else 0
+
+
+def _root(class_name: str) -> str:
+    """com.duckduckgo.duckchat.impl.Service -> com.duckduckgo"""
+    return ".".join(class_name.split(".")[:2])
 
 
 @dataclass(frozen=True)

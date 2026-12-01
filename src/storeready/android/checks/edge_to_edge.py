@@ -48,7 +48,7 @@ class EdgeToEdge:
         rule = ctx.rule("android.edge_to_edge")
         enforced: int = rule["enforced_from_target"]
         removed: int = rule["opt_out_removed_at_target"]
-        target = app.manifest.target_sdk or 0
+        target = app.manifest.target_or_assumed(removed)  # unknown: judge as current
         opt_outs = app.edge_to_edge_opt_outs
 
         if target < enforced:

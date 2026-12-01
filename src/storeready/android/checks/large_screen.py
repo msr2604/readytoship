@@ -54,7 +54,7 @@ class LargeScreen:
         play = (f"Google Play also requires apps to fill foldable displays without letterboxing "
                 f"from {rule['play_adaptive_from']}.")  # fmt: skip
         m = app.manifest
-        target = m.target_sdk or 0
+        target = m.target_or_assumed(applies)  # unknown: judge as if the rule applies
 
         if m.is_game:
             return [

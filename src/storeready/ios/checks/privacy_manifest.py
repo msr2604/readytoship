@@ -113,6 +113,7 @@ class PrivacyManifest:
                             source=rule.source,
                         )
                     )
+        findings += _unreadable(self.info.id, app, rule.source)
         if not findings:
             return [
                 Finding(
@@ -124,3 +125,17 @@ class PrivacyManifest:
                 )
             ]
         return findings
+
+
+def _unreadable(check: str, app: IosApp, source: str) -> list[Finding]:
+    return [
+        Finding(
+            check,
+            Level.NOTE,
+            subject=f"{b.path}:unreadable",
+            title=f"Couldn't read {b.path}; the APIs it uses weren't checked.",
+            detail=f"The Mach-O file is malformed or of an unknown kind ({b.error}).",
+            source=source,
+        )
+        for b in app.unreadable
+    ]

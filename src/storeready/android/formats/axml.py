@@ -42,6 +42,10 @@ ANDROID_ATTR_IDS = {
     0x01010545: "appCategory",
     0x01010560: "maxAspectRatio",
     0x0101059B: "minAspectRatio",
+    0x01010006: "permission",
+    0x01010202: "targetActivity",
+    0x01010271: "maxSdkVersion",
+    0x01010599: "foregroundServiceType",
 }
 
 # android:windowOptOutEdgeToEdgeEnforcement, a theme attribute (read from resources.arsc).
