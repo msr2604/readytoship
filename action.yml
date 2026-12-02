@@ -8,8 +8,9 @@ branding:
 inputs:
   app:
     description: >-
-      The build to check: an .aab, an .apk (with its split APKs, space-separated), an .ipa or a
-      .app folder. Shell patterns such as build/*.apk are expanded.
+      The build to check: an .aab, an .apk (with its split APKs), an .ipa or a .app folder.
+      Separate several paths with spaces, or put one per line when a path contains a space.
+      Shell patterns such as build/*.apk are expanded.
     required: true
   fail-on:
     description: Fail the step when a finding is at least this level (blocker, due, breaks, note).
@@ -85,16 +86,28 @@ runs:
         READYTOSHIP: ${{ steps.install.outputs.path }}
       run: |
         # Inputs arrive as environment variables, never pasted into the script.
-        # shellcheck disable=SC2086  # APP and ARGS are lists: split them on purpose
+        # shellcheck disable=SC2086  # ARGS (and a one-line APP) are lists: split on purpose
         set +e
         readytoship="$READYTOSHIP"
-        "$readytoship" check $APP $ARGS --fail-on "$FAIL_ON"
+        apps=()
+        if [[ "$APP" == *$'\n'* ]]; then
+          # One path or pattern per line, so paths may contain spaces.
+          while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            before=${#apps[@]}
+            while IFS= read -r match; do apps+=("$match"); done < <(compgen -G "$line")
+            [ "${#apps[@]}" -gt "$before" ] || apps+=("$line")  # no match: pass it on as given
+          done <<< "$APP"
+        else
+          apps=($APP)
+        fi
+        "$readytoship" check "${apps[@]}" $ARGS --fail-on "$FAIL_ON"
         code=$?
         # Exit codes 0, 1 and 3 all produce a report. On 3 (a check failed) the SARIF marks the
         # run as incomplete (executionSuccessful: false), which is worth uploading too.
         if [ -n "$SARIF" ] && { [ "$code" -le 1 ] || [ "$code" -eq 3 ]; }; then
           # --format comes last so that nothing in ARGS can change it.
-          "$readytoship" check $APP $ARGS --fail-on blocker --format sarif > "$SARIF"
+          "$readytoship" check "${apps[@]}" $ARGS --fail-on blocker --format sarif > "$SARIF"
           sarif_code=$?
           if [ "$sarif_code" -le 1 ] || [ "$sarif_code" -eq 3 ]; then
             echo "sarif=$SARIF" >> "$GITHUB_OUTPUT"

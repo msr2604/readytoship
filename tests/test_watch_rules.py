@@ -8,7 +8,15 @@ from pathlib import Path
 import pytest
 
 import watch_rules
-from watch_rules import Result, compare, fetch_url, snapshot_path, sources, text_of
+from watch_rules import (
+    Result,
+    compare,
+    fetch_url,
+    load_fingerprints,
+    snapshot_path,
+    sources,
+    text_of,
+)
 
 
 def test_watches_every_link_in_the_rule_data() -> None:
@@ -21,10 +29,17 @@ def test_watches_every_link_in_the_rule_data() -> None:
     assert "rules: ios.sdk" in cited["https://developer.apple.com/news/upcoming-requirements/"]
 
 
-def test_every_watched_page_has_a_saved_copy() -> None:
-    """When rule data cites a new page, run scripts/watch_rules.py once to save it."""
-    missing = [url for url in sources() if not snapshot_path(url).exists()]
-    assert not missing
+def test_every_watched_page_has_a_fingerprint() -> None:
+    """When rule data cites a new page, run scripts/watch_rules.py once to record it."""
+    prints = load_fingerprints()
+    assert not [url for url in sources() if url not in prints]
+    assert not [url for url in prints if url not in sources()]
+
+
+def test_no_page_text_is_committed() -> None:
+    """Only fingerprints are kept in the repository; the pages belong to their publishers."""
+    assert not (watch_rules.ROOT / ".github" / "rule-sources").exists()
+    assert all(len(h) == 64 for h in load_fingerprints().values())
 
 
 def test_reads_pages_where_their_content_is() -> None:
@@ -59,10 +74,14 @@ def test_apple_json_skips_references_and_keeps_content() -> None:
     assert text_of("https://x", doc, "application/json") == "TN3181\nFix it.\nUse a Boolean.\n"
 
 
-def test_a_changed_page_is_saved_and_reported_with_a_diff(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(watch_rules, "SNAPSHOTS", tmp_path)
+@pytest.fixture
+def local(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(watch_rules, "SNAPSHOTS", tmp_path / "copies")
+    monkeypatch.setattr(watch_rules, "FINGERPRINTS", tmp_path / "rule-sources.json")
+    return tmp_path
+
+
+def test_a_changed_page_is_recorded_and_reported_with_a_diff(local: Path) -> None:
     url = "https://example.com/rules"
     result = Result()
     compare(url, "Target API 36.\n", result)
@@ -72,8 +91,19 @@ def test_a_changed_page_is_saved_and_reported_with_a_diff(
     ((changed, diff),) = result.changed
     assert changed == url and "-Target API 36." in diff and "+Target API 37." in diff
     assert snapshot_path(url).read_text(encoding="utf-8") == "Target API 37.\n"
+    assert load_fingerprints()[url] == watch_rules.fingerprint("Target API 37.\n")
     report = watch_rules.report(result, {url: ["rules: android.target_api"]})
     assert "rules: android.target_api" in report and "+Target API 37." in report
+
+
+def test_a_change_without_the_earlier_text_is_still_reported(local: Path) -> None:
+    url = "https://example.com/rules"
+    compare(url, "Target API 36.\n", Result())
+    snapshot_path(url).unlink()  # the Actions cache expired
+    result = Result()
+    compare(url, "Target API 37.\n", result)
+    ((changed, diff),) = result.changed
+    assert changed == url and "No copy of the earlier text" in diff
 
 
 def test_a_long_report_fits_a_pull_request() -> None:

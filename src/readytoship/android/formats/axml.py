@@ -9,7 +9,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
-from readytoship.android.formats._guard import guarded
+from readytoship.core.guard import guarded
 
 _STRING_POOL = 0x0001
 _XML = 0x0003
@@ -18,6 +18,8 @@ _END_ELEMENT = 0x0103
 _RESOURCE_MAP = 0x0180
 
 _UTF8_FLAG = 1 << 8
+_ATTR_SIZE = 20  # bytes in one ResXMLTree_attribute
+MAX_DEPTH = 256  # real documents nest a few dozen levels; this bounds recursion in callers
 # A real pool decodes to at most one character per byte (UTF-8) or one per two (UTF-16).
 POOL_CHARS_PER_BYTE = 2
 
@@ -148,7 +150,9 @@ def parse(data: bytes) -> Element:
             count = (chunk_size - header_size) // 4
             res_ids = list(struct.unpack_from(f"<{count}I", data, pos + header_size))
         elif kind == _START_ELEMENT:
-            element = _read_start(data, pos, header_size, strings, res_ids)
+            element = _read_start(data, pos, header_size, chunk_size, strings, res_ids)
+            if len(stack) >= MAX_DEPTH:
+                raise AxmlError(f"elements nested more than {MAX_DEPTH} deep")
             if stack:
                 stack[-1].children.append(element)
             elif root is None:
@@ -170,12 +174,22 @@ def _string(strings: list[str], index: int) -> str | None:
 
 
 def _read_start(
-    data: bytes, pos: int, header_size: int, strings: list[str], res_ids: list[int]
+    data: bytes,
+    pos: int,
+    header_size: int,
+    chunk_size: int,
+    strings: list[str],
+    res_ids: list[int],
 ) -> Element:
     ext = pos + header_size
     _ns, name_idx, attr_start, attr_size, attr_count = struct.unpack_from("<IIHHH", data, ext)
     element = Element(tag=_string(strings, name_idx) or "")
     at = ext + attr_start
+    stride = attr_size or _ATTR_SIZE
+    # Attributes live inside their element's chunk. Without this bound, thousands of tiny
+    # element chunks could each claim 65535 attributes read from the rest of the file.
+    if stride < _ATTR_SIZE or at + attr_count * stride > pos + chunk_size:
+        raise AxmlError(f"element at {pos} has attributes outside its chunk")
     for _ in range(attr_count):
         _ans, aname, raw_idx, _vsize, _res0, vkind, vdata = struct.unpack_from("<IIIHBBI", data, at)
         name = _string(strings, aname) or ""
@@ -185,7 +199,7 @@ def _read_start(
         if raw is None and vkind == TYPE_STRING:
             raw = _string(strings, vdata)
         element.attrs[name] = Value(kind=vkind, data=vdata, raw=raw)
-        at += attr_size or 20
+        at += stride
     return element
 
 

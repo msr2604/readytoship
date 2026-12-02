@@ -41,7 +41,7 @@ as-of date (2026-11-30), so its numbers can be set next to the original run's. O
 ```
 python -I studies/fdroid/scan.py DATA --out DATA/v0.5.1 --workers 5
 python -I studies/fdroid/scan.py DATA --out DATA/v0.5.1 --retry-errors   # transient errors only
-python -I studies/fdroid/summarize_v051.py DATA/v0.5.1 --old DATA/scan.jsonl \
+python -I studies/fdroid/summarize_six_checks.py DATA/v0.5.1 --old DATA/scan.jsonl \
     --index DATA/v0.5.1/index-v2.json
 ```
 

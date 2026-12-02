@@ -1,0 +1,1798 @@
+{
+ "seed": 20261201,
+ "rng": "python random.Random(seed); pools sorted by (app, finding JSON); one finding per app per stratum",
+ "android_census": "DATA/fdroid/v0.5.1/scan.jsonl",
+ "ios_census": "DATA/ios-census/v0.5.2/scan.jsonl (ipa_date >= 2024-12-01)",
+ "android": {
+  "A1a 16kb-pages problem, RELRO-only evidence": [
+   {
+    "app": "com.agateau.tinywheels.android",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "due",
+     "subject": "lib/arm64-v8a/libgdx-box2d.so",
+     "title": "libgdx-box2d.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "GNU_RELRO ends at 0x4a000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0x4a4e8); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/com.agateau.tinywheels.android_33.apk",
+    "sha256": "61a50936e728518ce90e7191f8454a98ff24a80b866fa58292a0b474d2dabcd1",
+    "size": 29443763,
+    "target_sdk": 35,
+    "id": "A001"
+   },
+   {
+    "app": "com.jarves.mh",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "breaks",
+     "subject": "lib/arm64-v8a/libzstd-jni-1.5.7-12.so",
+     "title": "libzstd-jni-1.5.7-12.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "GNU_RELRO ends at 0x99000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0x9c000); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/com.jarves.mh_11.apk",
+    "sha256": "b76c3a01ff4d8c1fb79316d6d6684410524a7e32c3bfd8ecc8f4b8de90804653",
+    "size": 47610657,
+    "target_sdk": 28,
+    "id": "A002"
+   },
+   {
+    "app": "xyz.zedler.patrick.grocy",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "due",
+     "subject": "lib/arm64-v8a/libconscrypt_jni.so",
+     "title": "libconscrypt_jni.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "GNU_RELRO ends at 0x203000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0x204000); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/xyz.zedler.patrick.grocy_64.apk",
+    "sha256": "60c9be626db202edfcd3489ee2c855d06870ee4672663efba5b07c387cbb4c73",
+    "size": 16414351,
+    "target_sdk": 36,
+    "id": "A003"
+   },
+   {
+    "app": "com.ismartcoding.plain",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "due",
+     "subject": "lib/arm64-v8a/libc++_shared.so",
+     "title": "libc++_shared.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "GNU_RELRO ends at 0xd9000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0xdc000); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/com.ismartcoding.plain_699.apk",
+    "sha256": "b785dd4bea33dff0a6b08c1f12aa2425ceec12eaf02db3d862bffbf5fa5625cb",
+    "size": 38679327,
+    "target_sdk": 36,
+    "id": "A004"
+   },
+   {
+    "app": "com.example.trigger",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "due",
+     "subject": "lib/arm64-v8a/libsodiumjni.so",
+     "title": "libsodiumjni.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "GNU_RELRO ends at 0x53000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0x53108); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/com.example.trigger_408.apk",
+    "sha256": "9c336bd133db0743ac065b20a358a5df42a9591c39a15a7977e657c0326b35e2",
+    "size": 10639957,
+    "target_sdk": 35,
+    "id": "A005"
+   }
+  ],
+  "A1b 16kb-pages problem, any": [
+   {
+    "app": "org.wesnoth.Wesnoth",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "due",
+     "subject": "lib/arm64-v8a/libboost_locale-clang-mt-a64-1_88.so",
+     "title": "libboost_locale-clang-mt-a64-1_88.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "LOAD segment aligned to 4096 bytes, need 16384",
+      "GNU_RELRO ends at 0x62000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0x630f0); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/org.wesnoth.Wesnoth_1192900002.apk",
+    "sha256": "d03ce7bcc7180f1705753bb700b7aa174a002439f97cf87c688998e7f88129de",
+    "size": 59066972,
+    "target_sdk": 35,
+    "id": "A006"
+   },
+   {
+    "app": "com.improvement_roll",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "breaks",
+     "subject": "lib/x86_64/libreactnativeutilsjni.so",
+     "title": "libreactnativeutilsjni.so (x86_64) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "LOAD segment aligned to 4096 bytes, need 16384",
+      "GNU_RELRO ends at 0xc9000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0xca038); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/com.improvement_roll_14.apk",
+    "sha256": "be040ffda8d7d79ef2bc3f3a6ff4140e067b65b2fd0ee192d0e21d9e94d9070b",
+    "size": 30303083,
+    "target_sdk": 31,
+    "id": "A007"
+   },
+   {
+    "app": "com.swordfish.lemuroid",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "due",
+     "subject": "lib/arm64-v8a/liblibretrodroid.so",
+     "title": "liblibretrodroid.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "GNU_RELRO ends at 0x14a000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0x14bf20); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/com.swordfish.lemuroid_252.apk",
+    "sha256": "f83912a5c276f3616833fcf1b44a8e40c61d5a20f76db3f4297d6c1f63805c42",
+    "size": 11970354,
+    "target_sdk": 35,
+    "id": "A008"
+   },
+   {
+    "app": "com.teakids.app",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "breaks",
+     "subject": "lib/arm64-v8a/librrc_text.so",
+     "title": "librrc_text.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "LOAD segment aligned to 4096 bytes, need 16384",
+      "GNU_RELRO ends at 0x3e000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0x3fa30); it becomes read-only on 16 KB devices",
+      "stored uncompressed at offset 14917632, not a multiple of 16384"
+     ]
+    },
+    "file": "/com.teakids.app_172.apk",
+    "sha256": "025821904c4c585d3194075da140722941102179cd324206a1402686560b08a2",
+    "size": 19600347,
+    "target_sdk": 34,
+    "id": "A009"
+   },
+   {
+    "app": "com.gnethomelinux.midistrum",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "breaks",
+     "subject": "lib/arm64-v8a/libpython3.11.so",
+     "title": "libpython3.11.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "LOAD segment aligned to 4096 bytes, need 16384",
+      "GNU_RELRO ends at 0x3cd000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0x3d0000); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/com.gnethomelinux.midistrum_1021211.apk",
+    "sha256": "c41469992644ede6aac2de473882f64224d534ad91984b9de01d6da83472a045",
+    "size": 31950806,
+    "target_sdk": 33,
+    "id": "A010"
+   },
+   {
+    "app": "de.democracydeutschland.app",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "due",
+     "subject": "lib/x86_64/libgifimage.so",
+     "title": "libgifimage.so (x86_64) doesn't support 16 KB pages.",
+     "owner": "sdk:Fresco",
+     "evidence": [
+      "LOAD segment aligned to 4096 bytes, need 16384",
+      "GNU_RELRO ends at 0x45000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0x463dc); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/de.democracydeutschland.app_103580.apk",
+    "sha256": "aae4c555a0cb3884720ce5d03fc1b640a0f1e3af0c452baeabc321f0f6388b39",
+    "size": 95371062,
+    "target_sdk": 35,
+    "id": "A011"
+   },
+   {
+    "app": "io.theoneapp",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "breaks",
+     "subject": "lib/arm64-v8a/libthe_one_app_lib.so",
+     "title": "libthe_one_app_lib.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "LOAD segment aligned to 4096 bytes, need 16384",
+      "GNU_RELRO ends at 0x138b000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0x138c000); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/io.theoneapp_342.apk",
+    "sha256": "b0d44253b2d88519bd7983bb6aa1cedae8429b0e2fbba500bb717a5b86cbc01d",
+    "size": 23820313,
+    "target_sdk": 34,
+    "id": "A012"
+   },
+   {
+    "app": "com.agateau.burgerparty",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "due",
+     "subject": "lib/x86_64/libgdx.so",
+     "title": "libgdx.so (x86_64) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "LOAD segment aligned to 4096 bytes, need 16384"
+     ]
+    },
+    "file": "/com.agateau.burgerparty_36.apk",
+    "sha256": "e934cc28018e5ce52d5d0ed3304fed8d28585dafe1cc377e84ba8ee856a08df4",
+    "size": 8771081,
+    "target_sdk": 35,
+    "id": "A013"
+   },
+   {
+    "app": "com.typeassist.app",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "due",
+     "subject": "lib/arm64-v8a/libggml.so",
+     "title": "libggml.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "LOAD segment aligned to 4096 bytes, need 16384",
+      "GNU_RELRO ends at 0x1f000, not a multiple of 0x4000, and other data is mapped after it on the same page (up to 0x20000); it becomes read-only on 16 KB devices"
+     ]
+    },
+    "file": "/com.typeassist.app_12.apk",
+    "sha256": "67e6fb55895c6033faacfa9efd56e19372806a8b74464d2e429d6d4020a86e14",
+    "size": 8338890,
+    "target_sdk": 35,
+    "id": "A014"
+   },
+   {
+    "app": "app.siftrecipes",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "breaks",
+     "subject": "lib/arm64-v8a/libhermesinstancejni.so",
+     "title": "libhermesinstancejni.so (arm64-v8a) doesn't support 16 KB pages.",
+     "owner": "app",
+     "evidence": [
+      "LOAD segment aligned to 4096 bytes, need 16384",
+      "stored uncompressed at offset 9728000, not a multiple of 16384"
+     ]
+    },
+    "file": "/app.siftrecipes_8.apk",
+    "sha256": "fdc68ce83806767d43b057aaa5db12c8eead58093623f09f37fec9928507244e",
+    "size": 78674715,
+    "target_sdk": 34,
+    "id": "A015"
+   }
+  ],
+  "A2 16kb-pages ok with 64-bit libs (misses)": [
+   {
+    "app": "org.roto",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "ok",
+     "subject": "all",
+     "title": "All 2 64-bit native libraries support 16 KB pages.",
+     "owner": "",
+     "evidence": []
+    },
+    "file": "/org.roto_6.apk",
+    "sha256": "23ef9800ce88f93f037d656eb383409a78462b485e7c137fe3ab04b769ad1e2e",
+    "size": 5547325,
+    "target_sdk": 35,
+    "id": "A016"
+   },
+   {
+    "app": "org.openobservatory.ooniprobe",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "ok",
+     "subject": "all",
+     "title": "All 5 64-bit native libraries support 16 KB pages.",
+     "owner": "",
+     "evidence": []
+    },
+    "file": "/org.openobservatory.ooniprobe_392.apk",
+    "sha256": "152cd62df12e5c18e8795037cabfbd38f75f2efba4cbf66efbed78b5710e1a73",
+    "size": 68709785,
+    "target_sdk": 37,
+    "id": "A017"
+   },
+   {
+    "app": "com.hexcorp.ringr",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "ok",
+     "subject": "all",
+     "title": "All 2 64-bit native libraries support 16 KB pages.",
+     "owner": "",
+     "evidence": []
+    },
+    "file": "/com.hexcorp.ringr_44.apk",
+    "sha256": "e6ad8e9a99522bd1385925b5dac7d7f8cf18065c7395dc020ac21f92871a6f01",
+    "size": 2343585,
+    "target_sdk": 35,
+    "id": "A018"
+   },
+   {
+    "app": "org.fcitx.fcitx5.android",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "ok",
+     "subject": "all",
+     "title": "All 24 64-bit native libraries support 16 KB pages.",
+     "owner": "",
+     "evidence": []
+    },
+    "file": "/org.fcitx.fcitx5.android_112.apk",
+    "sha256": "8e5de1036aea1f55895b39b4fc25a2d563e7b0663fa2708c86598f81768b106d",
+    "size": 45935104,
+    "target_sdk": 36,
+    "id": "A019"
+   },
+   {
+    "app": "top.stevezmt.calsync",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "ok",
+     "subject": "all",
+     "title": "All 5 64-bit native libraries support 16 KB pages.",
+     "owner": "",
+     "evidence": []
+    },
+    "file": "/top.stevezmt.calsync_142.apk",
+    "sha256": "5edc1ddd4a7f76a05bde0bb32ff4afe3f1c031c802733456ea2142d4eaa5d3bf",
+    "size": 12376293,
+    "target_sdk": 36,
+    "id": "A020"
+   },
+   {
+    "app": "dev.xitee.sleeptimer",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "ok",
+     "subject": "all",
+     "title": "All 4 64-bit native libraries support 16 KB pages.",
+     "owner": "",
+     "evidence": []
+    },
+    "file": "/dev.xitee.sleeptimer_104000.apk",
+    "sha256": "ae4ee413206cdc3659fbcd7e1f410ba10e9894e32c92d344bd0e2977ae8aca2b",
+    "size": 1501842,
+    "target_sdk": 36,
+    "id": "A021"
+   },
+   {
+    "app": "com.rogeriodocarmo.miroji",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "ok",
+     "subject": "all",
+     "title": "All 20 64-bit native libraries support 16 KB pages.",
+     "owner": "",
+     "evidence": []
+    },
+    "file": "/com.rogeriodocarmo.miroji_10400.apk",
+    "sha256": "ece2822d824da064b1ab760e58bd6546108bd1b19205fbe44c44504753f1667e",
+    "size": 16935913,
+    "target_sdk": 36,
+    "id": "A022"
+   },
+   {
+    "app": "app.plugbrain.android",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "ok",
+     "subject": "all",
+     "title": "All 4 64-bit native libraries support 16 KB pages.",
+     "owner": "",
+     "evidence": []
+    },
+    "file": "/app.plugbrain.android_165.apk",
+    "sha256": "1aac36ad13aeba62ebe4120956165648c6fbbc45585dd85b98c11d9878a19bf0",
+    "size": 4251104,
+    "target_sdk": 36,
+    "id": "A023"
+   },
+   {
+    "app": "space.nish.stlviewer",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "ok",
+     "subject": "all",
+     "title": "All 2 64-bit native libraries support 16 KB pages.",
+     "owner": "",
+     "evidence": []
+    },
+    "file": "/space.nish.stlviewer_5.apk",
+    "sha256": "82df4639ad85f4a58040061e80b15549d616ed6c2e0186ee9616d0ddf78b5a5b",
+    "size": 1224033,
+    "target_sdk": 36,
+    "id": "A024"
+   },
+   {
+    "app": "com.moaymandev.hadithsearcher",
+    "finding": {
+     "check": "16kb-pages",
+     "level": "ok",
+     "subject": "all",
+     "title": "All 6 64-bit native libraries support 16 KB pages.",
+     "owner": "",
+     "evidence": []
+    },
+    "file": "/com.moaymandev.hadithsearcher_261.apk",
+    "sha256": "6a2634bbb17195682cf2c3af27f16b9942bc1d52449a3a68bea3e13992808324",
+    "size": 23521299,
+    "target_sdk": 37,
+    "id": "A025"
+   }
+  ],
+  "A3 large-screens breaks": [
+   {
+    "app": "app.michaelwuensch.bitbanana",
+    "finding": {
+     "check": "large-screens",
+     "level": "breaks",
+     "subject": "app.michaelwuensch.bitbanana.listViews.channels.itemDetails.AdvancedChannelDetailsActivity",
+     "title": "AdvancedChannelDetailsActivity sets screenOrientation=\"portrait\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"portrait\""
+     ]
+    },
+    "file": "/app.michaelwuensch.bitbanana_83.apk",
+    "sha256": "5d4d4952a120a2c28e4399ed12f83de07d4d876284e55679811e959ad971845a",
+    "size": 66217598,
+    "target_sdk": 36,
+    "id": "A026"
+   },
+   {
+    "app": "com.wmstein.transektcount",
+    "finding": {
+     "check": "large-screens",
+     "level": "breaks",
+     "subject": "com.wmstein.transektcount.CountingActivity",
+     "title": "CountingActivity sets screenOrientation=\"portrait\", resizeableActivity=\"false\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"portrait\"",
+      "resizeableActivity=\"false\""
+     ]
+    },
+    "file": "/com.wmstein.transektcount_516.apk",
+    "sha256": "0b33cbb37921a73dcb99066c458244691b31d5b3aa0de4ae5634713e375d6256",
+    "size": 28383105,
+    "target_sdk": 37,
+    "id": "A027"
+   },
+   {
+    "app": "org.woheller69.audiometry",
+    "finding": {
+     "check": "large-screens",
+     "level": "breaks",
+     "subject": "org.woheller69.audiometry.TestData",
+     "title": "TestData sets screenOrientation=\"portrait\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"portrait\""
+     ]
+    },
+    "file": "/org.woheller69.audiometry_230.apk",
+    "sha256": "59e93ecd996d65b251df124bb52ca48a8ce09fac5e3f32fdb2b80510c2a209c3",
+    "size": 1379662,
+    "target_sdk": 35,
+    "id": "A028"
+   },
+   {
+    "app": "org.secuso.privacyfriendlynotes",
+    "finding": {
+     "check": "large-screens",
+     "level": "breaks",
+     "subject": "org.secuso.privacyfriendlynotes.ui.notes.SketchActivity",
+     "title": "SketchActivity sets screenOrientation=\"portrait\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"portrait\""
+     ]
+    },
+    "file": "/org.secuso.privacyfriendlynotes_105.apk",
+    "sha256": "71e874f45fa4655f14296fce13791a82f994ea9bc26699f433383f0b4d334037",
+    "size": 8483558,
+    "target_sdk": 34,
+    "id": "A029"
+   },
+   {
+    "app": "io.github.dorumrr.privacyflip",
+    "finding": {
+     "check": "large-screens",
+     "level": "breaks",
+     "subject": "io.github.dorumrr.privacyflip.MainActivity",
+     "title": "MainActivity (launcher) sets screenOrientation=\"portrait\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"portrait\""
+     ]
+    },
+    "file": "/io.github.dorumrr.privacyflip_38.apk",
+    "sha256": "25a7c475de640bf5ceb5c1ef3d0a2c65cbfc049a4fb06125840d9046be62b301",
+    "size": 2134173,
+    "target_sdk": 35,
+    "id": "A030"
+   },
+   {
+    "app": "de.moroway.oc",
+    "finding": {
+     "check": "large-screens",
+     "level": "breaks",
+     "subject": "de.moroway.oc.MainActivity",
+     "title": "MainActivity (launcher) sets screenOrientation=\"sensorLandscape\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"sensorLandscape\""
+     ]
+    },
+    "file": "/de.moroway.oc_110002.apk",
+    "sha256": "57d84ff0d0d7c3ceb4de32e3b68df83e57dc30c81ffb50c06bd0212054832f4c",
+    "size": 13840427,
+    "target_sdk": 36,
+    "id": "A031"
+   },
+   {
+    "app": "at.krixec.rosary",
+    "finding": {
+     "check": "large-screens",
+     "level": "breaks",
+     "subject": "at.krixec.rosary.SettingsActivity",
+     "title": "SettingsActivity sets screenOrientation=\"portrait\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"portrait\""
+     ]
+    },
+    "file": "/at.krixec.rosary_14.apk",
+    "sha256": "5e44015be864ed458437bd235f36e4f0a2a326f6350c890268bfef8459836b24",
+    "size": 2586850,
+    "target_sdk": 34,
+    "id": "A032"
+   },
+   {
+    "app": "ru.wohlsoft.thextech.fdroid",
+    "finding": {
+     "check": "large-screens",
+     "level": "breaks",
+     "subject": "ru.wohlsoft.thextech.GameSettings",
+     "title": "GameSettings sets screenOrientation=\"landscape\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"landscape\""
+     ]
+    },
+    "file": "/ru.wohlsoft.thextech.fdroid_1070401.apk",
+    "sha256": "852e0566661fc09e139e1316b61f130b1a5170e84cf4f41d241ef3dc01cc3869",
+    "size": 28030316,
+    "target_sdk": 36,
+    "id": "A033"
+   },
+   {
+    "app": "com.blogspot.e_kanivets.moneytracker",
+    "finding": {
+     "check": "large-screens",
+     "level": "breaks",
+     "subject": "com.blogspot.e_kanivets.moneytracker.activity.record.MainActivity",
+     "title": "MainActivity (launcher) sets screenOrientation=\"portrait\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"portrait\""
+     ]
+    },
+    "file": "/com.blogspot.e_kanivets.moneytracker_46.apk",
+    "sha256": "faf689193af5f3db940091132f063913331144e63c258dca6d27216a73ae50c3",
+    "size": 5940305,
+    "target_sdk": 34,
+    "id": "A034"
+   },
+   {
+    "app": "io.github.gonbei774.calisthenicsmemory",
+    "finding": {
+     "check": "large-screens",
+     "level": "breaks",
+     "subject": "io.github.gonbei774.calisthenicsmemory.MainActivity",
+     "title": "MainActivity (launcher) sets screenOrientation=\"portrait\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"portrait\""
+     ]
+    },
+    "file": "/io.github.gonbei774.calisthenicsmemory_35.apk",
+    "sha256": "0660f7b997a3458d01a5c0845e7f4c38835e00ad4d1d0b3a7f27202651fae80e",
+    "size": 10259151,
+    "target_sdk": 35,
+    "id": "A035"
+   }
+  ],
+  "A4 large-screens note, library activity": [
+   {
+    "app": "com.pep1lo.bakerspercentagecalculator",
+    "finding": {
+     "check": "large-screens",
+     "level": "note",
+     "subject": "com.journeyapps.barcodescanner.CaptureActivity",
+     "title": "CaptureActivity sets screenOrientation=\"sensorLandscape\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"sensorLandscape\""
+     ]
+    },
+    "file": "/com.pep1lo.bakerspercentagecalculator_7.apk",
+    "sha256": "124483af2319dc9135ad0043b7318eb23d00fdeb5ddc11a15adb0da46caac95d",
+    "size": 2005290,
+    "target_sdk": 35,
+    "id": "A036"
+   },
+   {
+    "app": "proton.android.pass.fdroid",
+    "finding": {
+     "check": "large-screens",
+     "level": "note",
+     "subject": "me.proton.core.auth.presentation.ui.SecondFactorActivity",
+     "title": "SecondFactorActivity sets screenOrientation=\"portrait\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"portrait\""
+     ]
+    },
+    "file": "/proton.android.pass.fdroid_14105000.apk",
+    "sha256": "128785567e8bbc27cc8af16a59d57aa8f16d05096906551c4a48117e39e96fd8",
+    "size": 105166633,
+    "target_sdk": 36,
+    "id": "A037"
+   },
+   {
+    "app": "com.flasskamp.energize",
+    "finding": {
+     "check": "large-screens",
+     "level": "note",
+     "subject": "com.journeyapps.barcodescanner.CaptureActivity",
+     "title": "CaptureActivity sets screenOrientation=\"sensorLandscape\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"sensorLandscape\""
+     ]
+    },
+    "file": "/com.flasskamp.energize_372.apk",
+    "sha256": "0346bacdd81080eadcf2ee743d482fccfa5ea1e2c30a7dd41edca22383167542",
+    "size": 25517155,
+    "target_sdk": 36,
+    "id": "A038"
+   },
+   {
+    "app": "net.clench.wallet",
+    "finding": {
+     "check": "large-screens",
+     "level": "note",
+     "subject": "com.journeyapps.barcodescanner.CaptureActivity",
+     "title": "CaptureActivity sets screenOrientation=\"sensorLandscape\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"sensorLandscape\""
+     ]
+    },
+    "file": "/net.clench.wallet_336.apk",
+    "sha256": "a42d27e6f6258cb439c9a8a6ac8b3b16154ff6fe917fe099b302be2465a964ce",
+    "size": 36084894,
+    "target_sdk": 35,
+    "id": "A039"
+   },
+   {
+    "app": "network.mysterium.vpn",
+    "finding": {
+     "check": "large-screens",
+     "level": "note",
+     "subject": "com.journeyapps.barcodescanner.CaptureActivity",
+     "title": "CaptureActivity sets screenOrientation=\"sensorLandscape\".",
+     "owner": "app",
+     "evidence": [
+      "screenOrientation=\"sensorLandscape\""
+     ]
+    },
+    "file": "/network.mysterium.vpn_107186.apk",
+    "sha256": "3a79dcc01871f5e77e363c28bc8ed5577bf5f3191d2cf61705bbdc6eeb4be013",
+    "size": 209028105,
+    "target_sdk": 37,
+    "id": "A040"
+   }
+  ],
+  "A5a edge-to-edge breaks, target below 35": [
+   {
+    "app": "eus.ordunte.app",
+    "finding": {
+     "check": "edge-to-edge",
+     "level": "breaks",
+     "subject": "app",
+     "title": "Targets API 34; screens are drawn edge to edge once it targets API 35.",
+     "owner": "app",
+     "evidence": [
+      "targetSdkVersion=34"
+     ]
+    },
+    "file": "/eus.ordunte.app_6.apk",
+    "sha256": "5b5c715356839ee204c95d3ef37c4a48e82e1475c4d47ce03c5089f0bf0b27e6",
+    "size": 4841933,
+    "target_sdk": 34,
+    "id": "A041"
+   },
+   {
+    "app": "com.reteget",
+    "finding": {
+     "check": "edge-to-edge",
+     "level": "breaks",
+     "subject": "app",
+     "title": "Targets API 28; screens are drawn edge to edge once it targets API 35.",
+     "owner": "app",
+     "evidence": [
+      "targetSdkVersion=28"
+     ]
+    },
+    "file": "/com.reteget_12.apk",
+    "sha256": "f00eb62b8b95e47438fa18e95831012066d21d79b5298e7827f2dace9cdbc2e6",
+    "size": 274930,
+    "target_sdk": 28,
+    "id": "A042"
+   },
+   {
+    "app": "org.codeberg.rozworld.finalrozgamenew",
+    "finding": {
+     "check": "edge-to-edge",
+     "level": "breaks",
+     "subject": "app",
+     "title": "Targets API 34; screens are drawn edge to edge once it targets API 35.",
+     "owner": "app",
+     "evidence": [
+      "targetSdkVersion=34"
+     ]
+    },
+    "file": "/org.codeberg.rozworld.finalrozgamenew_1.apk",
+    "sha256": "7af0e27e4d26d8e19b9a87a8ef00d9fac6107e3a125837044601eeab3a44b67d",
+    "size": 100824824,
+    "target_sdk": 34,
+    "id": "A043"
+   },
+   {
+    "app": "com.github.olga_yakovleva.rhvoice.android",
+    "finding": {
+     "check": "edge-to-edge",
+     "level": "breaks",
+     "subject": "app",
+     "title": "Targets API 33; screens are drawn edge to edge once it targets API 35.",
+     "owner": "app",
+     "evidence": [
+      "targetSdkVersion=33"
+     ]
+    },
+    "file": "/com.github.olga_yakovleva.rhvoice.android_118050.apk",
+    "sha256": "1525dec5a14e3bb229b2eafdc0afff6963da9240905ea4c09cd6602c44e5cf39",
+    "size": 15929734,
+    "target_sdk": 33,
+    "id": "A044"
+   },
+   {
+    "app": "app.motionui.android",
+    "finding": {
+     "check": "edge-to-edge",
+     "level": "breaks",
+     "subject": "app",
+     "title": "Targets API 34; screens are drawn edge to edge once it targets API 35.",
+     "owner": "app",
+     "evidence": [
+      "targetSdkVersion=34"
+     ]
+    },
+    "file": "/app.motionui.android_101.apk",
+    "sha256": "4078771c337ce41815ee3c1bb4316ea3f1ea12a99c0c6488d504d89c32790b71",
+    "size": 11905428,
+    "target_sdk": 34,
+    "id": "A045"
+   }
+  ],
+  "A5b edge-to-edge breaks, theme opt-out (targets 35-37)": [
+   {
+    "app": "eu.schmidt.systems.opensyncedlists",
+    "finding": {
+     "check": "edge-to-edge",
+     "level": "breaks",
+     "subject": "style/Theme.OpenSyncedLists",
+     "title": "Theme Theme.OpenSyncedLists opts out of edge-to-edge (used by ListSettingsActivity).",
+     "owner": "app",
+     "evidence": [
+      "windowOptOutEdgeToEdgeEnforcement=true"
+     ]
+    },
+    "file": "/eu.schmidt.systems.opensyncedlists_15.apk",
+    "sha256": "a354d1b3d61093cbd0404f1b7b2fc573fd96f2082a7a5974d9a4eea3d654b93d",
+    "size": 5562993,
+    "target_sdk": 35,
+    "id": "A046"
+   },
+   {
+    "app": "de.duecki.calibraw",
+    "finding": {
+     "check": "edge-to-edge",
+     "level": "breaks",
+     "subject": "style/AppTheme",
+     "title": "Theme AppTheme opts out of edge-to-edge (used by CalibRawActivity).",
+     "owner": "app",
+     "evidence": [
+      "windowOptOutEdgeToEdgeEnforcement=true"
+     ]
+    },
+    "file": "/de.duecki.calibraw_1000714.apk",
+    "sha256": "006441475f38748c38062ee3f6a794eea535154ab7fad78ed2cade772e422e09",
+    "size": 73029859,
+    "target_sdk": 36,
+    "id": "A047"
+   },
+   {
+    "app": "org.billthefarmer.scope",
+    "finding": {
+     "check": "edge-to-edge",
+     "level": "breaks",
+     "subject": "style/AppDarkTheme",
+     "title": "Theme AppDarkTheme opts out of edge-to-edge (used by Main).",
+     "owner": "app",
+     "evidence": [
+      "windowOptOutEdgeToEdgeEnforcement=true"
+     ]
+    },
+    "file": "/org.billthefarmer.scope_140.apk",
+    "sha256": "0e34439ce43bfd47d039ab91a7056051e0cf94c03948eb97236d7d2648ea17de",
+    "size": 98161,
+    "target_sdk": 35,
+    "id": "A048"
+   },
+   {
+    "app": "org.musicbrainz.picard.barcodescanner",
+    "finding": {
+     "check": "edge-to-edge",
+     "level": "breaks",
+     "subject": "style/PicardBarcodeScanner",
+     "title": "Theme PicardBarcodeScanner opts out of edge-to-edge (used by ScannerActivity).",
+     "owner": "app",
+     "evidence": [
+      "windowOptOutEdgeToEdgeEnforcement=true"
+     ]
+    },
+    "file": "/org.musicbrainz.picard.barcodescanner_38.apk",
+    "sha256": "9b56ca6e19a93f06716281fc732545bce7c2754a8492d3e01bc90b061ca62014",
+    "size": 4545558,
+    "target_sdk": 35,
+    "id": "A049"
+   },
+   {
+    "app": "org.billthefarmer.siggen",
+    "finding": {
+     "check": "edge-to-edge",
+     "level": "breaks",
+     "subject": "style/AppDarkTheme",
+     "title": "Theme AppDarkTheme opts out of edge-to-edge (used by Main).",
+     "owner": "app",
+     "evidence": [
+      "windowOptOutEdgeToEdgeEnforcement=true"
+     ]
+    },
+    "file": "/org.billthefarmer.siggen_137.apk",
+    "sha256": "e2cad1884047d80856141432169baaf9313722188ef5881e9c2a15d78b1d3601",
+    "size": 93505,
+    "target_sdk": 35,
+    "id": "A050"
+   }
+  ],
+  "A6a foreground-services breaks": [
+   {
+    "app": "com.wmstein.transektcount",
+    "finding": {
+     "check": "foreground-services",
+     "level": "breaks",
+     "subject": "com.wmstein.transektcount.LocationService:FOREGROUND_SERVICE",
+     "title": "LocationService (every foreground service) is missing FOREGROUND_SERVICE.",
+     "owner": "app",
+     "evidence": [
+      "foregroundServiceType=location"
+     ]
+    },
+    "file": "/com.wmstein.transektcount_516.apk",
+    "sha256": "0b33cbb37921a73dcb99066c458244691b31d5b3aa0de4ae5634713e375d6256",
+    "size": 28383105,
+    "target_sdk": 37,
+    "id": "A051"
+   },
+   {
+    "app": "com.topjohnwu.magisk",
+    "finding": {
+     "check": "foreground-services",
+     "level": "breaks",
+     "subject": "com.topjohnwu.magisk.core.Service:FOREGROUND_SERVICE_DATA_SYNC",
+     "title": "Service (type dataSync) is missing FOREGROUND_SERVICE_DATA_SYNC.",
+     "owner": "app",
+     "evidence": [
+      "foregroundServiceType=dataSync"
+     ]
+    },
+    "file": "/com.topjohnwu.magisk_31100.apk",
+    "sha256": "28c3ae91b147dd7f65044f5e0e1a6233e9fcc9f68d1c6a1a6f90b433faf71a20",
+    "size": 10478302,
+    "target_sdk": 37,
+    "id": "A052"
+   }
+  ],
+  "A6b foreground-services note": [
+   {
+    "app": "com.acho.chat.app",
+    "finding": {
+     "check": "foreground-services",
+     "level": "note",
+     "subject": "play-declaration:dataSync",
+     "title": "Google Play asks for a declaration of foreground service type dataSync.",
+     "owner": "app",
+     "evidence": []
+    },
+    "file": "/com.acho.chat.app_2.apk",
+    "sha256": "c0f0fbf74a92020d2f4859e02e1ff8564acec66e036435d5160cf74a12e20297",
+    "size": 103439,
+    "target_sdk": 35,
+    "id": "A053"
+   }
+  ],
+  "A6c play-permissions note": [
+   {
+    "app": "com.termoneplus",
+    "finding": {
+     "check": "play-permissions",
+     "level": "note",
+     "subject": "all-files:android.permission.MANAGE_EXTERNAL_STORAGE",
+     "title": "Requests MANAGE_EXTERNAL_STORAGE.",
+     "owner": "app",
+     "evidence": [
+      "android.permission.MANAGE_EXTERNAL_STORAGE"
+     ]
+    },
+    "file": "/com.termoneplus_571.apk",
+    "sha256": "7be1d862cfdcb62dad85fbf77fedcc2c37545adcaeb95c9090e72bf998064f3c",
+    "size": 5711740,
+    "target_sdk": 36,
+    "id": "A054"
+   },
+   {
+    "app": "org.fdroid.basic",
+    "finding": {
+     "check": "play-permissions",
+     "level": "note",
+     "subject": "install-packages:android.permission.REQUEST_INSTALL_PACKAGES",
+     "title": "Requests REQUEST_INSTALL_PACKAGES.",
+     "owner": "app",
+     "evidence": [
+      "android.permission.REQUEST_INSTALL_PACKAGES"
+     ]
+    },
+    "file": "/org.fdroid.basic_2000053.apk",
+    "sha256": "59c65a93d5ac09256e7cbfbe268676367ad7c5d65acc9255ac1c53f7bdb0ce2d",
+    "size": 8954287,
+    "target_sdk": 37,
+    "id": "A055"
+   }
+  ],
+  "A7 target-api blocker (phone; no non-phone blockers exist)": [
+   {
+    "app": "org.woheller69.solxpect",
+    "finding": {
+     "check": "target-api",
+     "level": "blocker",
+     "subject": "phone",
+     "title": "Targets API 35; Google Play needs API 36.",
+     "owner": "app",
+     "evidence": [
+      "targetSdkVersion=35"
+     ]
+    },
+    "file": "/org.woheller69.solxpect_29.apk",
+    "sha256": "cb0db2ab43c135b29b2c9c4fc458abbc5cc07132765e36d456c4d656e0cd39f7",
+    "size": 7560905,
+    "target_sdk": 35,
+    "id": "A056"
+   },
+   {
+    "app": "de.katzenmue.birdipedia",
+    "finding": {
+     "check": "target-api",
+     "level": "blocker",
+     "subject": "phone",
+     "title": "Targets API 35; Google Play needs API 36.",
+     "owner": "app",
+     "evidence": [
+      "targetSdkVersion=35"
+     ]
+    },
+    "file": "/de.katzenmue.birdipedia_113.apk",
+    "sha256": "8ee57135c36af4fde2c075b5a83bce00a5a8654fb89f31faa00d4edeefa342f1",
+    "size": 8395362,
+    "target_sdk": 35,
+    "id": "A057"
+   },
+   {
+    "app": "dev.davidv.translator",
+    "finding": {
+     "check": "target-api",
+     "level": "blocker",
+     "subject": "phone",
+     "title": "Targets API 34; Google Play needs API 36.",
+     "owner": "app",
+     "evidence": [
+      "targetSdkVersion=34"
+     ]
+    },
+    "file": "/dev.davidv.translator_322.apk",
+    "sha256": "e061cb1fa5ae1267f2f3bad83a569b31c5b7205728ac4c5e8611aeb2e687e476",
+    "size": 44880710,
+    "target_sdk": 34,
+    "id": "A058"
+   },
+   {
+    "app": "cn.rbc.termuc",
+    "finding": {
+     "check": "target-api",
+     "level": "blocker",
+     "subject": "phone",
+     "title": "Targets API 34; Google Play needs API 36.",
+     "owner": "app",
+     "evidence": [
+      "targetSdkVersion=34"
+     ]
+    },
+    "file": "/cn.rbc.termuc_13.apk",
+    "sha256": "d27b05c6a214b2cc02a4d27255cab2fad06e803b02940572a3baf163102b14cc",
+    "size": 196745,
+    "target_sdk": 34,
+    "id": "A059"
+   },
+   {
+    "app": "io.github.davidchilin.werewolves_game",
+    "finding": {
+     "check": "target-api",
+     "level": "blocker",
+     "subject": "phone",
+     "title": "Targets API 34; Google Play needs API 36.",
+     "owner": "app",
+     "evidence": [
+      "targetSdkVersion=34"
+     ]
+    },
+    "file": "/io.github.davidchilin.werewolves_game_5.apk",
+    "sha256": "a3df13aa2a105fe50f12231e6efd852d73c17958572dcdf8448e1996211f488b",
+    "size": 23127229,
+    "target_sdk": 34,
+    "id": "A060"
+   }
+  ]
+ },
+ "ios": {
+  "I1 privacy-manifest note": [
+   {
+    "app": "utmapp/UTM",
+    "finding": {
+     "check": "privacy-manifest",
+     "level": "note",
+     "subject": "Frameworks/MoltenVK.framework:SystemBootTime",
+     "title": "Frameworks/MoltenVK.framework uses system boot time (_mach_absolute_time); nothing in the app declares it.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/utmapp/UTM/releases/download/v5.0.9-2/UTM-SE.ipa",
+    "sha256": null,
+    "size": 237418770,
+    "id": "I061"
+   },
+   {
+    "app": "skar404/slowth",
+    "finding": {
+     "check": "privacy-manifest",
+     "level": "note",
+     "subject": "the app:UserDefaults",
+     "title": "the app uses user defaults (_OBJC_CLASS_$_NSUserDefaults); nothing in the app declares it.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/skar404/slowth/releases/download/v2026.11.5/Unscroll.ipa",
+    "sha256": "95089e61a4a807e2561e17d94b55cf522542b3fab0164ecc494e257daf0c2f09",
+    "size": 21085840,
+    "id": "I062"
+   },
+   {
+    "app": "ppy/osu",
+    "finding": {
+     "check": "privacy-manifest",
+     "level": "note",
+     "subject": "Frameworks/SDL2.framework:SystemBootTime",
+     "title": "Frameworks/SDL2.framework uses system boot time (_mach_absolute_time); nothing in the app declares it.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/ppy/osu/releases/download/2026.1117.0-lazer/osu.iOS.ipa",
+    "sha256": null,
+    "size": 269016022,
+    "id": "I063"
+   },
+   {
+    "app": "minh-ton/reynard-browser",
+    "finding": {
+     "check": "privacy-manifest",
+     "level": "note",
+     "subject": "the app:UserDefaults",
+     "title": "the app uses user defaults (_OBJC_CLASS_$_NSUserDefaults); nothing in the app declares it.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/minh-ton/reynard-browser/releases/download/0.23.3/Reynard-Jailbroken.ipa",
+    "sha256": "159d74100b889a7b85682a7be20c37c31c2fbaac410edf96fe5ba7fde32e63a5",
+    "size": 115523706,
+    "id": "I064"
+   },
+   {
+    "app": "can4hou6joeng4/Sonar",
+    "finding": {
+     "check": "privacy-manifest",
+     "level": "note",
+     "subject": "PlugIns/SonarWidgetExtension.appex:UserDefaults",
+     "title": "PlugIns/SonarWidgetExtension.appex uses user defaults (_OBJC_CLASS_$_NSUserDefaults); nothing in the app declares it.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/can4hou6joeng4/Sonar/releases/download/v1.0.0-preview.5/Sonar-1.0-build27-unsigned.ipa",
+    "sha256": "e80f4a001fb1d8648c53269240b1684a43a9a0c1ce0d7756f441b98cf08d1f30",
+    "size": 2936112,
+    "id": "I065"
+   },
+   {
+    "app": "aeharding/voyager",
+    "finding": {
+     "check": "privacy-manifest",
+     "level": "note",
+     "subject": "the app:UserDefaults",
+     "title": "the app uses user defaults (_OBJC_CLASS_$_NSUserDefaults); nothing in the app declares it.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/aeharding/voyager/releases/download/2.49.1/Voyager-iOS-2.49.1.ipa",
+    "sha256": "584dae7a9738908def30873c016b1dd5e26f15187cd201a7d95386682c6a46a9",
+    "size": 8232319,
+    "id": "I066"
+   },
+   {
+    "app": "saxobroko/SaxWeather",
+    "finding": {
+     "check": "privacy-manifest",
+     "level": "note",
+     "subject": "the app:UserDefaults",
+     "title": "the app uses user defaults (_OBJC_CLASS_$_NSUserDefaults); nothing in the app declares it.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/saxobroko/SaxWeather/releases/download/v1.1/SaxWeather.ipa",
+    "sha256": "9c727f431d6f2fa9281f58a295c3dcd4a03d04d3019217ab821e081e7121feaf",
+    "size": 1618236,
+    "id": "I067"
+   },
+   {
+    "app": "akinal5765-byte/Silverphase",
+    "finding": {
+     "check": "privacy-manifest",
+     "level": "note",
+     "subject": "the app:SystemBootTime",
+     "title": "the app may use system boot time (selector systemUptime); nothing declares it.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/akinal5765-byte/Silverphase/releases/download/v1.1.1/Silverphase-1.1.1-iOS-unsigned.ipa",
+    "sha256": "e0d9937c90a80ed68ae02beb672ad8ab4e7a4fb95ab901c5f2a4ff5d5242bba0",
+    "size": 92284015,
+    "id": "I068"
+   },
+   {
+    "app": "w3ltyyy/Grain",
+    "finding": {
+     "check": "privacy-manifest",
+     "level": "note",
+     "subject": "Frameworks/MobileVLCKit.framework:UserDefaults",
+     "title": "Frameworks/MobileVLCKit.framework uses user defaults (_OBJC_CLASS_$_NSUserDefaults); nothing in the app declares it.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/w3ltyyy/Grain/releases/download/v0.24/Grain.ipa",
+    "sha256": "ed4626b2ca65a0077f045a4ef96f3f4c796f95d89971712bbf5dd1d90e74afe4",
+    "size": 52513900,
+    "id": "I069"
+   },
+   {
+    "app": "altstoreio/AltStore",
+    "finding": {
+     "check": "privacy-manifest",
+     "level": "note",
+     "subject": "Frameworks/OpenSSL.framework:FileTimestamp",
+     "title": "Frameworks/OpenSSL.framework uses file timestamps (_fstat, _stat); nothing in the app declares it.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/altstoreio/AltStore/releases/download/v2.3/AltStore_Classic_Notarized_2_3.ipa",
+    "sha256": "3cffaf3045f34a6728f51f1462fa14de7555130a4342c62837604563bdabef34",
+    "size": 40616419,
+    "id": "I070"
+   }
+  ],
+  "I2 privacy-reasons empty-types note": [
+   {
+    "app": "yichengchen/ATV-Bilibili-demo",
+    "finding": {
+     "check": "privacy-reasons",
+     "level": "note",
+     "subject": "SnapKit_SnapKit.bundle/PrivacyInfo.xcprivacy:NSPrivacyAccessedAPITypes:empty",
+     "title": "SnapKit_SnapKit.bundle/PrivacyInfo.xcprivacy: NSPrivacyAccessedAPITypes is empty",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/yichengchen/ATV-Bilibili-demo/releases/download/nightly/BilbiliAtvDemo-unsigned.ipa",
+    "sha256": "3369af372b820eadac140f8617b2e379baa10ca020d518d5731feda0f812e630",
+    "size": 4587690,
+    "id": "I071"
+   },
+   {
+    "app": "aeharding/voyager",
+    "finding": {
+     "check": "privacy-reasons",
+     "level": "note",
+     "subject": "Frameworks/Cordova.framework/PrivacyInfo.xcprivacy:NSPrivacyAccessedAPITypes:empty",
+     "title": "Frameworks/Cordova.framework/PrivacyInfo.xcprivacy: NSPrivacyAccessedAPITypes is empty",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/aeharding/voyager/releases/download/2.49.1/Voyager-iOS-2.49.1.ipa",
+    "sha256": "584dae7a9738908def30873c016b1dd5e26f15187cd201a7d95386682c6a46a9",
+    "size": 8232319,
+    "id": "I072"
+   },
+   {
+    "app": "saber-notes/saber",
+    "finding": {
+     "check": "privacy-reasons",
+     "level": "note",
+     "subject": "package_info_plus_package_info_plus.bundle/PrivacyInfo.xcprivacy:NSPrivacyAccessedAPITypes:empty",
+     "title": "package_info_plus_package_info_plus.bundle/PrivacyInfo.xcprivacy: NSPrivacyAccessedAPITypes is empty",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/saber-notes/saber/releases/download/v1.38.0/Saber_v1.38.0.ipa",
+    "sha256": "1e488c9ddbad14e1ce1250c277f4b3de063ece22a8ec7d7ac05b64d7bec7e3aa",
+    "size": 41255445,
+    "id": "I073"
+   },
+   {
+    "app": "rokrokss/recly",
+    "finding": {
+     "check": "privacy-reasons",
+     "level": "note",
+     "subject": "AppAuth_AppAuth.bundle/PrivacyInfo.xcprivacy:NSPrivacyAccessedAPITypes:empty",
+     "title": "AppAuth_AppAuth.bundle/PrivacyInfo.xcprivacy: NSPrivacyAccessedAPITypes is empty",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/rokrokss/recly/releases/download/v0.3.6-build.52/Recly-iOS-Watch-0.3.6-52.ipa",
+    "sha256": "3f511e3a885a60a748e74f508859ec470cb158b3ffb59b6af9122d97185427a0",
+    "size": 62636718,
+    "id": "I074"
+   },
+   {
+    "app": "ben-milanko/dart-pdf",
+    "finding": {
+     "check": "privacy-reasons",
+     "level": "note",
+     "subject": "image_picker_ios_image_picker_ios.bundle/PrivacyInfo.xcprivacy:NSPrivacyAccessedAPITypes:empty",
+     "title": "image_picker_ios_image_picker_ios.bundle/PrivacyInfo.xcprivacy: NSPrivacyAccessedAPITypes is empty",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/ben-milanko/dart-pdf/releases/download/app-v9.0.0/DartPDF.ipa",
+    "sha256": "27e83be889eff2ae14580a3806a44419319376d6a6ba83ab9c9d20f3a44644b0",
+    "size": 38556648,
+    "id": "I075"
+   }
+  ],
+  "I3 usage-descriptions blocker+note (all)": [
+   {
+    "app": "mattermost/mattermost-mobile",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "note",
+     "subject": "PlugIns/NotificationService.appex:NSLocationWhenInUseUsageDescription",
+     "title": "Code uses location while in use (PlugIns/NotificationService.appex/NotificationService: CLLocationManager) but PlugIns/NotificationService.appex/Info.plist has no NSLocationWhenInUseUsageDescription.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/mattermost/mattermost-mobile/releases/download/v2.46.2/Mattermost-unsigned.ipa",
+    "sha256": "3e03c3d7185bf98bf69825e7f9c06b2a6210f1fe6e8bc5aed5aac45a876a3d7b",
+    "size": 48749388,
+    "id": "I076"
+   },
+   {
+    "app": "ossappscollective/oss-weather",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "blocker",
+     "subject": "NSCalendarsFullAccessUsageDescription",
+     "title": "Code uses calendars (Frameworks/NativeScript.framework/NativeScript: requestAccessToEntityType:completion:, ossweather: requestAccessToEntityType:completion:) but Info.plist has no NSCalendarsFullAccessUsageDescription.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/ossappscollective/oss-weather/releases/download/ios/alpha/3.02.0/170/ossweather.ipa",
+    "sha256": "609d86540c756bcc63960719fcc5ebbc39ce040a4936b67be01b67551c8ed494",
+    "size": 27517158,
+    "id": "I077"
+   },
+   {
+    "app": "ossappscollective/oss-weather",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "blocker",
+     "subject": "NSPhotoLibraryAddUsageDescription",
+     "title": "Code uses saving to the photo library (Frameworks/SDWebImagePhotosPlugin.framework/SDWebImagePhotosPlugin: PHPhotoLibrary) but Info.plist has no NSPhotoLibraryAddUsageDescription.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/ossappscollective/oss-weather/releases/download/ios/alpha/3.02.0/170/ossweather.ipa",
+    "sha256": "609d86540c756bcc63960719fcc5ebbc39ce040a4936b67be01b67551c8ed494",
+    "size": 27517158,
+    "id": "I078"
+   },
+   {
+    "app": "ossappscollective/oss-weather",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "blocker",
+     "subject": "NSPhotoLibraryUsageDescription",
+     "title": "Code uses the photo library (Frameworks/SDWebImagePhotosPlugin.framework/SDWebImagePhotosPlugin: PHAsset) but Info.plist has no NSPhotoLibraryUsageDescription.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/ossappscollective/oss-weather/releases/download/ios/alpha/3.02.0/170/ossweather.ipa",
+    "sha256": "609d86540c756bcc63960719fcc5ebbc39ce040a4936b67be01b67551c8ed494",
+    "size": 27517158,
+    "id": "I079"
+   },
+   {
+    "app": "ossappscollective/oss-weather",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "blocker",
+     "subject": "NSUserTrackingUsageDescription",
+     "title": "Code uses tracking (AppTrackingTransparency) (Frameworks/NativeScript.framework/NativeScript: requestTrackingAuthorizationWithCompletionHandler:, ossweather: requestTrackingAuthorizationWithCompletionHandler:) but Info.plist has no NSUserTrackingUsageDescription.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/ossappscollective/oss-weather/releases/download/ios/alpha/3.02.0/170/ossweather.ipa",
+    "sha256": "609d86540c756bcc63960719fcc5ebbc39ce040a4936b67be01b67551c8ed494",
+    "size": 27517158,
+    "id": "I080"
+   },
+   {
+    "app": "ossappscollective/oss-weather",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "note",
+     "subject": "NSFaceIDUsageDescription",
+     "title": "Code uses Face ID (Frameworks/NativeScript.framework/NativeScript: evaluatePolicy:localizedReason:reply:, ossweather: evaluatePolicy:localizedReason:reply:) but Info.plist has no NSFaceIDUsageDescription.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/ossappscollective/oss-weather/releases/download/ios/alpha/3.02.0/170/ossweather.ipa",
+    "sha256": "609d86540c756bcc63960719fcc5ebbc39ce040a4936b67be01b67551c8ed494",
+    "size": 27517158,
+    "id": "I081"
+   },
+   {
+    "app": "ossappscollective/oss-weather",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "note",
+     "subject": "NSLocationAlwaysAndWhenInUseUsageDescription",
+     "title": "Code uses location at all times (Frameworks/NativeScript.framework/NativeScript: requestAlwaysAuthorization, ossweather: requestAlwaysAuthorization) but Info.plist has no NSLocationAlwaysAndWhenInUseUsageDescription.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/ossappscollective/oss-weather/releases/download/ios/alpha/3.02.0/170/ossweather.ipa",
+    "sha256": "609d86540c756bcc63960719fcc5ebbc39ce040a4936b67be01b67551c8ed494",
+    "size": 27517158,
+    "id": "I082"
+   },
+   {
+    "app": "ossappscollective/oss-weather",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "note",
+     "subject": "NSMicrophoneUsageDescription",
+     "title": "Code uses the microphone (Frameworks/NativeScript.framework/NativeScript: requestRecordPermission:, ossweather: requestRecordPermission:) but Info.plist has no NSMicrophoneUsageDescription.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/ossappscollective/oss-weather/releases/download/ios/alpha/3.02.0/170/ossweather.ipa",
+    "sha256": "609d86540c756bcc63960719fcc5ebbc39ce040a4936b67be01b67551c8ed494",
+    "size": 27517158,
+    "id": "I083"
+   },
+   {
+    "app": "ossappscollective/oss-weather",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "note",
+     "subject": "NSRemindersFullAccessUsageDescription",
+     "title": "Code uses reminders (ossweather: requestFullAccessToRemindersWithCompletion:) but Info.plist has no NSRemindersFullAccessUsageDescription.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/ossappscollective/oss-weather/releases/download/ios/alpha/3.02.0/170/ossweather.ipa",
+    "sha256": "609d86540c756bcc63960719fcc5ebbc39ce040a4936b67be01b67551c8ed494",
+    "size": 27517158,
+    "id": "I084"
+   },
+   {
+    "app": "ben-milanko/dart-pdf",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "blocker",
+     "subject": "NSPhotoLibraryAddUsageDescription",
+     "title": "Code uses saving to the photo library (Runner: PHPhotoLibrary) but Info.plist has no NSPhotoLibraryAddUsageDescription.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/ben-milanko/dart-pdf/releases/download/app-v9.0.0/DartPDF.ipa",
+    "sha256": "27e83be889eff2ae14580a3806a44419319376d6a6ba83ab9c9d20f3a44644b0",
+    "size": 38556648,
+    "id": "I085"
+   },
+   {
+    "app": "off-grid-ai/OGAM",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "blocker",
+     "subject": "NSLocationWhenInUseUsageDescription",
+     "title": "Code uses location while in use (OffgridMobile: CLLocationManager) but Info.plist has no NSLocationWhenInUseUsageDescription.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/off-grid-ai/OGAM/releases/download/v0.0.127/OffgridMobile-0.0.127-beta.2.ipa",
+    "sha256": "fb029565e257e0c9c65a2f7e82bdb1beccf55bd453a9bcfe2644e9c095668dd5",
+    "size": 128967577,
+    "id": "I086"
+   }
+  ],
+  "I4 xcode-sdk blocker (all)": [
+   {
+    "app": "saxobroko/SaxWeather",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "sdk",
+     "title": "Built with the iOS 18 SDK; uploads need the iOS 26 SDK or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/saxobroko/SaxWeather/releases/download/v1.1/SaxWeather.ipa",
+    "sha256": "9c727f431d6f2fa9281f58a295c3dcd4a03d04d3019217ab821e081e7121feaf",
+    "size": 1618236,
+    "id": "I087"
+   },
+   {
+    "app": "saxobroko/SaxWeather",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "xcode",
+     "title": "Built with Xcode 16; uploads need Xcode 26 or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/saxobroko/SaxWeather/releases/download/v1.1/SaxWeather.ipa",
+    "sha256": "9c727f431d6f2fa9281f58a295c3dcd4a03d04d3019217ab821e081e7121feaf",
+    "size": 1618236,
+    "id": "I088"
+   },
+   {
+    "app": "status-im/status-mobile",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "sdk",
+     "title": "Built with the iOS 18 SDK; uploads need the iOS 26 SDK or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/status-im/status-legacy/releases/download/2.34.4/StatusIm-Mobile-v2.34.4-2de761.ipa",
+    "sha256": "a16384854ecb317c08a4393db46031b8caf80db32cee12a3d767daadd65c8e83",
+    "size": 68690442,
+    "id": "I089"
+   },
+   {
+    "app": "status-im/status-mobile",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "xcode",
+     "title": "Built with Xcode 16; uploads need Xcode 26 or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/status-im/status-legacy/releases/download/2.34.4/StatusIm-Mobile-v2.34.4-2de761.ipa",
+    "sha256": "a16384854ecb317c08a4393db46031b8caf80db32cee12a3d767daadd65c8e83",
+    "size": 68690442,
+    "id": "I090"
+   },
+   {
+    "app": "verback2308/Opaline",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "minimum-os",
+     "title": "Minimum iOS 12.0; uploads must set iOS 13.0 or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/verback2308/Opaline/releases/download/1.12.0/Opaline_1.12.0.ipa",
+    "sha256": "a254306109b09bcf4d3ba4de80592f7a89b3932e7484f41f570c4a81913141d1",
+    "size": 6685919,
+    "id": "I091"
+   },
+   {
+    "app": "verback2308/Opaline",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "sdk",
+     "title": "Built with the iOS 18 SDK; uploads need the iOS 26 SDK or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/verback2308/Opaline/releases/download/1.12.0/Opaline_1.12.0.ipa",
+    "sha256": "a254306109b09bcf4d3ba4de80592f7a89b3932e7484f41f570c4a81913141d1",
+    "size": 6685919,
+    "id": "I092"
+   },
+   {
+    "app": "verback2308/Opaline",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "xcode",
+     "title": "Built with Xcode 16; uploads need Xcode 26 or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/verback2308/Opaline/releases/download/1.12.0/Opaline_1.12.0.ipa",
+    "sha256": "a254306109b09bcf4d3ba4de80592f7a89b3932e7484f41f570c4a81913141d1",
+    "size": 6685919,
+    "id": "I093"
+   },
+   {
+    "app": "xsxs18-dev/FileManager",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "sdk",
+     "title": "Built with the iOS 18 SDK; uploads need the iOS 26 SDK or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/xsxs18-dev/FileManager/releases/download/build-27/FileManager-unsigned.ipa",
+    "sha256": "f2a87e96163ea0b581b15efe54d143d83547c18332cba24a5f8cec81274760d1",
+    "size": 2879453,
+    "id": "I094"
+   },
+   {
+    "app": "xsxs18-dev/FileManager",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "xcode",
+     "title": "Built with Xcode 16; uploads need Xcode 26 or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/xsxs18-dev/FileManager/releases/download/build-27/FileManager-unsigned.ipa",
+    "sha256": "f2a87e96163ea0b581b15efe54d143d83547c18332cba24a5f8cec81274760d1",
+    "size": 2879453,
+    "id": "I095"
+   },
+   {
+    "app": "sithewok13-dev/SeriousSamClassic",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "unrecorded",
+     "title": "The build doesn't record its Xcode or SDK (DTXcode / DTSDKName).",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/sithewok13-dev/SeriousSamClassic/releases/download/ios-v0.4/serioussamse-ios.ipa",
+    "sha256": "a0bfa2a33a8eefff76802423ee9e96f2403e5c8b59db30b9257da278069e4ecd",
+    "size": 8404903,
+    "id": "I096"
+   },
+   {
+    "app": "rileytestut/Clip",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "sdk",
+     "title": "Built with the iOS 18 SDK; uploads need the iOS 26 SDK or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://cdn.altstore.io/file/altstore/apps/clip/1_2.ipa",
+    "sha256": "e501d1899938568fb7b4e6dce3eca86e01571de239c6f48ebf28c488804f2855",
+    "size": 765019,
+    "id": "I097"
+   },
+   {
+    "app": "rileytestut/Clip",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "xcode",
+     "title": "Built with Xcode 16; uploads need Xcode 26 or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://cdn.altstore.io/file/altstore/apps/clip/1_2.ipa",
+    "sha256": "e501d1899938568fb7b4e6dce3eca86e01571de239c6f48ebf28c488804f2855",
+    "size": 765019,
+    "id": "I098"
+   },
+   {
+    "app": "SideStore/SideStore",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "sdk",
+     "title": "Built with the iOS 18 SDK; uploads need the iOS 26 SDK or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/SideStore/SideStore/releases/download/0.6.2/SideStore.ipa",
+    "sha256": "34d230f77367693bd2c1ff397a451304bfb512cd86c41bc6959703d31d5cc1d9",
+    "size": 28873303,
+    "id": "I099"
+   },
+   {
+    "app": "SideStore/SideStore",
+    "finding": {
+     "check": "xcode-sdk",
+     "level": "blocker",
+     "subject": "xcode",
+     "title": "Built with Xcode 16; uploads need Xcode 26 or later.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/SideStore/SideStore/releases/download/0.6.2/SideStore.ipa",
+    "sha256": "34d230f77367693bd2c1ff397a451304bfb512cd86c41bc6959703d31d5cc1d9",
+    "size": 28873303,
+    "id": "I100"
+   }
+  ],
+  "I5 liquid-glass + ipad-multitasking breaks (all)": [
+   {
+    "app": "mattermost/mattermost-mobile",
+    "finding": {
+     "check": "liquid-glass",
+     "level": "breaks",
+     "subject": "app",
+     "title": "UIDesignRequiresCompatibility (Info.plist) keeps the old look only until you build with the iOS 27 SDK.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/mattermost/mattermost-mobile/releases/download/v2.46.2/Mattermost-unsigned.ipa",
+    "sha256": "3e03c3d7185bf98bf69825e7f9c06b2a6210f1fe6e8bc5aed5aac45a876a3d7b",
+    "size": 48749388,
+    "id": "I101"
+   },
+   {
+    "app": "can4hou6joeng4/Sonar",
+    "finding": {
+     "check": "ipad-multitasking",
+     "level": "breaks",
+     "subject": "app",
+     "title": "UIRequiresFullScreen no longer opts this build out of resizing on iPhone: it is built with the iOS 27 SDK.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/can4hou6joeng4/Sonar/releases/download/v1.0.0-preview.5/Sonar-1.0-build27-unsigned.ipa",
+    "sha256": "e80f4a001fb1d8648c53269240b1684a43a9a0c1ce0d7756f441b98cf08d1f30",
+    "size": 2936112,
+    "id": "I102"
+   },
+   {
+    "app": "emlavankhoahienma-hue/ai-smart-framing-camera",
+    "finding": {
+     "check": "ipad-multitasking",
+     "level": "breaks",
+     "subject": "app",
+     "title": "UIRequiresFullScreen stops opting the app out of resizing on iPhone and iPad once it is built with the iOS 27 SDK.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/emlavankhoahienma-hue/ai-smart-framing-camera/releases/download/v1.0.0-build.787/AISmartFramingCamera.ipa",
+    "sha256": null,
+    "size": 535345838,
+    "id": "I103"
+   },
+   {
+    "app": "sithewok13-dev/SeriousSamClassic",
+    "finding": {
+     "check": "ipad-multitasking",
+     "level": "breaks",
+     "subject": "app",
+     "title": "UIRequiresFullScreen stops opting the app out of resizing on iPhone and iPad once it is built with the iOS 27 SDK.",
+     "owner": "app"
+    },
+    "ipa_url": "https://github.com/sithewok13-dev/SeriousSamClassic/releases/download/ios-v0.4/serioussamse-ios.ipa",
+    "sha256": "a0bfa2a33a8eefff76802423ee9e96f2403e5c8b59db30b9257da278069e4ecd",
+    "size": 8404903,
+    "id": "I104"
+   }
+  ],
+  "I6 usage-descriptions ok (misses)": [
+   {
+    "app": "yattee/yattee",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "ok",
+     "subject": "app",
+     "title": "Every protected resource the code uses has a purpose string.",
+     "owner": ""
+    },
+    "ipa_url": "https://github.com/yattee/yattee/releases/download/2.0.0-beta.278/Yattee-2.0.0-iOS.ipa",
+    "sha256": "144be06eed90a11b38a8866e9d236a4e4580777dc5b594857d9ade84981f94c1",
+    "size": 39795855,
+    "id": "I105"
+   },
+   {
+    "app": "AbinGanlary/Tuck",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "ok",
+     "subject": "app",
+     "title": "Every protected resource the code uses has a purpose string.",
+     "owner": ""
+    },
+    "ipa_url": "https://github.com/AbinGanlary/Tuck/releases/download/v1.2.0/Tuck-1.2.0.ipa",
+    "sha256": "9b7de52d73a808105088e3f4ab3b30693c9cc1209f70c6ca144e1f3370da3d3a",
+    "size": 447052,
+    "id": "I106"
+   },
+   {
+    "app": "altstoreio/AltStore",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "ok",
+     "subject": "app",
+     "title": "Every protected resource the code uses has a purpose string.",
+     "owner": ""
+    },
+    "ipa_url": "https://github.com/altstoreio/AltStore/releases/download/v2.3/AltStore_Classic_Notarized_2_3.ipa",
+    "sha256": "3cffaf3045f34a6728f51f1462fa14de7555130a4342c62837604563bdabef34",
+    "size": 40616419,
+    "id": "I107"
+   },
+   {
+    "app": "saber-notes/saber",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "ok",
+     "subject": "app",
+     "title": "Every protected resource the code uses has a purpose string.",
+     "owner": ""
+    },
+    "ipa_url": "https://github.com/saber-notes/saber/releases/download/v1.38.0/Saber_v1.38.0.ipa",
+    "sha256": "1e488c9ddbad14e1ce1250c277f4b3de063ece22a8ec7d7ac05b64d7bec7e3aa",
+    "size": 41255445,
+    "id": "I108"
+   },
+   {
+    "app": "akinal5765-byte/Silverphase",
+    "finding": {
+     "check": "usage-descriptions",
+     "level": "ok",
+     "subject": "app",
+     "title": "Every protected resource the code uses has a purpose string.",
+     "owner": ""
+    },
+    "ipa_url": "https://github.com/akinal5765-byte/Silverphase/releases/download/v1.1.1/Silverphase-1.1.1-iOS-unsigned.ipa",
+    "sha256": "e0d9937c90a80ed68ae02beb672ad8ab4e7a4fb95ab901c5f2a4ff5d5242bba0",
+    "size": 92284015,
+    "id": "I109"
+   }
+  ]
+ }
+}

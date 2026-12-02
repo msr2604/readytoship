@@ -10,8 +10,8 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
-from readytoship.android.formats._guard import guarded
 from readytoship.android.formats.axml import TYPE_BOOLEAN, TYPE_REFERENCE, read_string_pool
+from readytoship.core.guard import guarded
 
 _TABLE = 0x0002
 _STRING_POOL = 0x0001
@@ -34,13 +34,28 @@ class ArscError(ValueError):
 UNKNOWN = None
 _REFERENCE_DEPTH = 8  # @bool/a -> @bool/b -> ...; real tables alias once at most
 _TYPE_ATTRIBUTE = 0x02  # ?attr/...: depends on the theme, not readable from the table
+_CONFIG_AT = 20  # ResTable_type: the ResTable_config follows a 20-byte header
+_CONFIG_SDK = 24  # ResTable_config.sdkVersion
+_MAP_ENTRY = 12  # bytes in one ResTable_map
+
+
+@dataclass
+class Variant:
+    """A style as defined for one API level (values/, values-v35/...): its parent and the
+    values it gives the attribute. Other qualifiers (night, locale...) share a variant."""
+
+    parent: int = 0
+    values: list[tuple[int, int]] = field(default_factory=list)  # (dataType, data)
 
 
 @dataclass
 class Style:
     name: str
-    parent: int = 0
-    values: list[tuple[int, int]] = field(default_factory=list)  # (dataType, data) per config
+    variants: dict[int, Variant] = field(default_factory=dict)  # API level (0: none) -> variant
+
+    def newest(self) -> Variant:
+        """The variant the newest devices use: the one with the highest API-level qualifier."""
+        return self.variants[max(self.variants)]
 
 
 @dataclass
@@ -54,8 +69,10 @@ class StyleTable:
     def merge(self, other: StyleTable) -> StyleTable:
         for res_id, style in other.styles.items():
             mine = self.styles.setdefault(res_id, Style(style.name))
-            mine.parent = mine.parent or style.parent
-            mine.values.extend(style.values)
+            for sdk, variant in style.variants.items():
+                own = mine.variants.setdefault(sdk, Variant())
+                own.parent = own.parent or variant.parent
+                own.values.extend(variant.values)
         for res_id, values in other.bools.items():
             self.bools.setdefault(res_id, []).extend(values)
         return self
@@ -71,9 +88,13 @@ class StyleTable:
         return True if True in found else UNKNOWN if UNKNOWN in found else False
 
     def resolve(self) -> tuple[dict[int, str], dict[int, str]]:
-        """(sure, maybe): resource id -> name of every style whose effective value is true in
-        at least one configuration, counting values inherited from parent styles; and of those
-        whose value comes through a reference that couldn't be resolved."""
+        """(sure, maybe): resource id -> name of every style whose effective value is true on
+        the newest devices, counting values inherited from parent styles; and of those whose
+        value comes through a reference that couldn't be resolved.
+
+        Each style is judged by its variant with the highest API-level qualifier, the one
+        current devices load: an opt-out in values/ that values-v35/ drops has no effect on
+        API 35 and later. Variants for other qualifiers at that level count together."""
         sure: dict[int, str] = {}
         maybe: dict[int, str] = {}
         for style_id, style in self.styles.items():
@@ -81,7 +102,7 @@ class StyleTable:
             current = style_id
             while current in self.styles and current not in seen:
                 seen.add(current)
-                node = self.styles[current]
+                node = self.styles[current].newest()
                 found = {self._truth(kind, data) for kind, data in node.values}
                 if True in found:
                     sure[style_id] = style.name
@@ -102,8 +123,8 @@ def is_flag_value(kind: int) -> bool:
 
 @guarded(ArscError)
 def styles_with_flag(data: bytes, attr: int) -> dict[int, str]:
-    """Resource id -> name of every style whose effective value of `attr` is true in at
-    least one configuration, counting values inherited from parent styles."""
+    """Resource id -> name of every style whose effective value of `attr` is true on the
+    newest devices, counting values inherited from parent styles (see StyleTable.resolve)."""
     return read_styles(data, attr).resolve()[0]
 
 
@@ -146,7 +167,9 @@ def _read_package(data: bytes, start: int, size: int, attr: int, table: StyleTab
             type_id = data[pos + 8]
             name = type_names[type_id - 1] if 0 < type_id <= len(type_names) else None
             if name == "style":
-                _read_styles(data, pos, chunk_header, package_id, type_id, key_names, attr, table)
+                _read_styles(
+                    data, pos, chunk_header, chunk_size, package_id, type_id, key_names, attr, table
+                )
             elif name == "bool":
                 _read_bools(data, pos, chunk_header, package_id, type_id, table)
         pos += chunk_size
@@ -156,6 +179,7 @@ def _read_styles(
     data: bytes,
     pos: int,
     header_size: int,
+    chunk_size: int,
     package_id: int,
     type_id: int,
     keys: list[str],
@@ -164,21 +188,42 @@ def _read_styles(
 ) -> None:
     flags = data[pos + 9]
     entry_count, entries_start = struct.unpack_from("<II", data, pos + 12)
-    offsets_at = pos + header_size
-    for index, offset in _entry_offsets(data, offsets_at, entry_count, flags):
+    config_size = struct.unpack_from("<I", data, pos + _CONFIG_AT)[0]
+    sdk = (
+        struct.unpack_from("<H", data, pos + _CONFIG_AT + _CONFIG_SDK)[0]
+        if config_size >= _CONFIG_SDK + 2
+        else 0
+    )
+    end = pos + chunk_size
+    # Entries may share one map (offsets can repeat), so each map is read once: otherwise a
+    # small table whose entries all point at one long map costs entries x map length.
+    maps: dict[int, tuple[int, list[tuple[int, int]]]] = {}
+    for index, offset in _entry_offsets(data, pos + header_size, entry_count, flags):
         at = pos + entries_start + offset
         _size, entry_flags, key = struct.unpack_from("<HHI", data, at)
         if entry_flags & _ENTRY_COMPACT or not entry_flags & _ENTRY_COMPLEX:
             continue  # a style is always a map entry
-        parent, count = struct.unpack_from("<II", data, at + 8)
+        if at not in maps:
+            parent, count = struct.unpack_from("<II", data, at + 8)
+            map_at = at + _size
+            if map_at + _MAP_ENTRY * count > end:
+                raise ArscError(f"style map at {at} runs past its chunk")
+            # A style sets an attribute once (aapt2 writes each key once), so only one value
+            # is kept: a crafted map repeating it can't multiply the work per entry.
+            values: list[tuple[int, int]] = []
+            for i in range(count):
+                name, _vsize, _res0, kind, value = struct.unpack_from(
+                    "<IHBBI", data, map_at + _MAP_ENTRY * i
+                )
+                if name == attr and is_flag_value(kind):
+                    values = [(kind, value)]
+            maps[at] = (parent, values)
+        parent, values = maps[at]
         res_id = (package_id << 24) | (type_id << 16) | index
         style = table.styles.setdefault(res_id, Style(keys[key] if key < len(keys) else "?"))
-        style.parent = style.parent or parent
-        map_at = at + _size
-        for i in range(count):
-            name, _vsize, _res0, kind, value = struct.unpack_from("<IHBBI", data, map_at + 12 * i)
-            if name == attr and is_flag_value(kind):
-                style.values.append((kind, value))
+        variant = style.variants.setdefault(sdk, Variant())
+        variant.parent = variant.parent or parent
+        variant.values.extend(values)
 
 
 def _read_bools(

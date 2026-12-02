@@ -3,10 +3,11 @@ names its code references."""
 
 from __future__ import annotations
 
-import functools
 import re
 import struct
 from collections.abc import Callable
+
+from readytoship.core.guard import guarded
 
 _MH_MAGIC_64 = 0xFEEDFACF
 _MH_MAGIC_32 = 0xFEEDFACE
@@ -43,22 +44,7 @@ def is_macho(data: bytes) -> bool:
     return 1 <= count <= _MAX_SLICES
 
 
-def _guard[T](fn: Callable[[bytes], set[T]]) -> Callable[[bytes], set[T]]:
-    """Malformed binaries fail with MachOError only (see android.formats._guard)."""
-
-    @functools.wraps(fn)
-    def inner(data: bytes) -> set[T]:
-        try:
-            return fn(data)
-        except MachOError:
-            raise
-        except (struct.error, IndexError, ValueError, OverflowError, UnicodeError) as e:
-            raise MachOError(f"malformed binary ({type(e).__name__}: {e})") from e
-
-    return inner
-
-
-@_guard
+@guarded(MachOError)
 def imported_symbols(data: bytes) -> set[str]:
     """Undefined external symbols, from every architecture slice."""
     magic_be = struct.unpack_from(">I", data)[0] if len(data) >= 4 else 0
@@ -67,7 +53,7 @@ def imported_symbols(data: bytes) -> set[str]:
     return _thin(data, 0)
 
 
-@_guard
+@guarded(MachOError)
 def selector_names(data: bytes) -> set[bytes]:
     """Selector names in __TEXT,__objc_methname, from every architecture slice. Only this
     section counts: selector-like strings elsewhere (NativeScript's SDK-wide metadata, for

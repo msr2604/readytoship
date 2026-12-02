@@ -37,7 +37,7 @@ package may also import itself.
 | `android.model`, `ios.model` | The platform's app model | `core` |
 | `ios.privacy` | Apple's required-reason API categories and how their use shows in a binary, shared by the privacy checks | `ios.model`, `core` |
 | `android.formats` | Byte-level readers: binary XML, protobuf, resource tables, ELF | `android.model`, `core` |
-| `ios.formats` | Byte-level reader for Mach-O | nothing else in readytoship |
+| `ios.formats` | Byte-level reader for Mach-O | `core` (only its shared malformed-input guard) |
 | `android` | The loader and the platform's `SUPPORT` | `android.formats`, `android.model`, `android.checks`, `core` |
 | `ios` | The loader and the platform's `SUPPORT` | `ios.formats`, `ios.model`, `ios.privacy`, `ios.checks`, `core` |
 | `android.checks` | One module per store rule | `android.model`, `android.formats`, `core` |

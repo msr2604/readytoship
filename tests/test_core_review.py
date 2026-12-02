@@ -299,6 +299,7 @@ class _Response:
 @pytest.fixture
 def watcher(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(watch_rules, "SNAPSHOTS", tmp_path / "snaps")
+    monkeypatch.setattr(watch_rules, "FINGERPRINTS", tmp_path / "rule-sources.json")
     monkeypatch.setattr(time, "sleep", lambda s: None)
     monkeypatch.setattr(
         watch_rules,
@@ -346,22 +347,22 @@ def test_dropped_connections_are_retried(watcher: Path, monkeypatch: pytest.Monk
     assert watch_rules.main([]) == 1  # reported, not a crash
 
 
-def test_empty_page_never_replaces_a_saved_copy(
+def test_empty_page_never_replaces_a_recorded_one(
     watcher: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    saved = watch_rules.snapshot_path("https://a.test/x")
-    saved.parent.mkdir(parents=True)
-    saved.write_text("Rule text\n", encoding="utf-8")
+    watch_rules.compare("https://a.test/x", "Rule text\n", watch_rules.Result())
+    recorded = watch_rules.load_fingerprints()
     monkeypatch.setattr(
         urllib.request,
         "urlopen",
         lambda request, timeout=0: _Response(b"<main><script>x()</script></main>"),
     )
     assert watch_rules.main([]) == 1
-    assert saved.read_text(encoding="utf-8") == "Rule text\n"
     result = watch_rules.Result()
     watch_rules.compare("https://a.test/x", "  \n", result)
-    assert result.failed and saved.read_text(encoding="utf-8") == "Rule text\n"
+    assert result.failed and watch_rules.load_fingerprints() == recorded
+    saved = watch_rules.snapshot_path("https://a.test/x")
+    assert saved.read_text(encoding="utf-8") == "Rule text\n"
 
 
 def test_fragment_sections_follow_nesting() -> None:

@@ -14,7 +14,7 @@ python -m venv .venv
 
 ## Before you finish a change
 
-All four must pass (CI runs them on Linux, macOS and Windows):
+All four must pass. CI runs them on Linux and Windows for every pull request; a separate macOS run (`ci-macos`) reports but does not block merging.
 
 ```bash
 .venv/bin/pytest

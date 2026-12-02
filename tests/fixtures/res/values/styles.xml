@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themes for the edge-to-edge tests. Base opts out; Child inherits it; Reset turns it off. -->
+<!-- Themes for the edge-to-edge tests. Base opts out; Child inherits it; Reset turns it off.
+     Dropped opts out here but not in values-v35, which API 35+ devices load; Newer opts out
+     only in values-v35. -->
 <resources>
   <style name="Base" parent="android:Theme.Material.Light">
     <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
@@ -9,4 +11,8 @@
     <item name="android:windowOptOutEdgeToEdgeEnforcement">false</item>
   </style>
   <style name="Plain" parent="android:Theme.Material.Light"/>
+  <style name="Dropped" parent="android:Theme.Material.Light">
+    <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+  </style>
+  <style name="Newer" parent="android:Theme.Material.Light"/>
 </resources>

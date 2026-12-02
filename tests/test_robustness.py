@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import plistlib
 import random
+import time
 import zipfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -21,7 +22,7 @@ from readytoship.core import LoadError
 from readytoship.ios.formats import macho as macho_mod
 from readytoship.ios.load import load as load_ios
 
-SEEDS = range(40)
+SEEDS = range(500)  # 1,500 mutations per reader, about 2 s in all
 
 
 def _mutations(data: bytes, seed: int) -> Iterator[bytes]:
@@ -65,8 +66,11 @@ def test_readers_fail_only_with_their_own_error(
 ) -> None:
     for seed in SEEDS:
         for mutated in _mutations(data, seed):
+            start = time.monotonic()
             with contextlib.suppress(error):
                 read(mutated)
+            # Not just no crash: no mutation of a small input may make a reader slow.
+            assert time.monotonic() - start < 1, f"{name}: seed {seed} took too long"
 
 
 def test_string_pool_claiming_too_many_strings() -> None:

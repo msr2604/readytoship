@@ -53,17 +53,19 @@ are not enough.
 
 Once a week the [rule-watch workflow](.github/workflows/rule-watch.yml) runs
 [`scripts/watch_rules.py`](scripts/watch_rules.py). It fetches every page that `rules.toml`,
-`fixes.toml` and `checklist.toml` link to, reduces each to its readable text, and compares it
-with the copy saved in [`.github/rule-sources/`](.github/rule-sources). When a page has
-changed or no longer exists, it opens a pull request labelled `rule-watch` from the
-`rule-watch` branch. The pull request updates the saved copies, and its description shows the
+`fixes.toml` and `checklist.toml` link to, reduces each to its readable text, and compares its
+SHA-256 with the fingerprint in [`.github/rule-sources.json`](.github/rule-sources.json). When
+a page has changed or no longer exists, it opens a pull request labelled `rule-watch` from the
+`rule-watch` branch. The pull request updates the fingerprints, and its description shows the
 diff and the rule sections that cite each page. If the pull request is still open the next
 week, the workflow updates it. Pages that fail to load for other reasons are listed under
 "Pages that could not be fetched" in the pull request, and the workflow run fails so that
 someone looks; they are tried again the next week. Nothing is merged automatically.
 
-The saved copies belong to the pages' publishers and are kept only for this comparison; see
-[their README](.github/rule-sources/README.md).
+The repository keeps only fingerprints, never the pages, which belong to their publishers.
+The text needed for the diff is kept between runs in the workflow's Actions cache (and, when
+you run the script yourself, in the git-ignored `.rule-sources/` folder). If the cache has
+expired, the pull request still says which pages changed, without a diff.
 
 GitHub doesn't run CI on a pull request opened by Actions until a maintainer approves it:
 click "Approve and run workflows" on the pull request. The CI checks must pass before it can
@@ -73,7 +75,7 @@ To act on the pull request, read each change. If a rule moved, push the rule upd
 `rule-watch` branch as described above. Either way, set `checked` to today in every section
 whose source you re-read, then merge.
 
-When you add a link to the rule data, run the script once to save a copy of the new page;
+When you add a link to the rule data, run the script once to record the new page's fingerprint;
 `tests/test_watch_rules.py` fails until you do:
 
 ```bash
@@ -107,9 +109,8 @@ network; users get updated rules by upgrading.
    `build-tools;36.0.0` and `platforms;android-36` installed). A new test manifest must also be
    added to the `for name in ...` loop in that script.
 8. Generate its documentation page with `python scripts/gen_docs.py`, then run the checks
-   above. `tests/test_docs.py` fails if a generated page is out of date.
-9. Update the count in the README's "Runs 14 checks, 6 for Android and 8 for iOS" line;
-   `gen_docs.py` doesn't write it.
+   above. The script also rewrites the README's list of checks; `tests/test_docs.py` fails if
+   a generated page or that list is out of date.
 
 ## Adding a known fix
 

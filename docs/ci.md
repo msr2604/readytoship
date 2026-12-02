@@ -59,7 +59,7 @@ the step's log, writes a SARIF file, and fails the step on blockers.
 
 | Input | Default | Meaning |
 |---|---|---|
-| `app` | (required) | The build: an `.aab`, an `.apk` with its split APKs (space-separated), an `.ipa` or a `.app` folder. Patterns such as `build/*.apk` are expanded; paths can't contain spaces. |
+| `app` | (required) | The build: an `.aab`, an `.apk` with its split APKs, an `.ipa` or a `.app` folder. Separate several paths with spaces, or put one per line when a path contains a space. Patterns such as `build/*.apk` are expanded. |
 | `fail-on` | `blocker` | Fail when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
 | `sarif` | `readytoship.sarif` | Where to write the SARIF report. Empty to skip. |
 | `args` | | More options, such as `--only target-api,16kb-pages` or `--baseline readytoship-baseline.json`. |

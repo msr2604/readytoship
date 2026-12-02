@@ -69,7 +69,9 @@ def test_form_factor_from_uses_feature() -> None:
 
 
 def test_theme_opt_outs_follow_parents_in_both_table_formats() -> None:
-    expected = {"Base", "Child"}  # Reset turns it off again; Plain never sets it
+    # Reset turns it off again; Plain never sets it; Dropped's values-v35 variant, which
+    # current devices load, has no opt-out; Newer opts out only in values-v35.
+    expected = {"Base", "Child", "Newer"}
     binary = arsc.styles_with_flag(fixture("themed.arsc"), axml.ATTR_EDGE_TO_EDGE_OPT_OUT)
     proto = bundle.styles_with_flag(fixture("themed-resources.pb"), axml.ATTR_EDGE_TO_EDGE_OPT_OUT)
     assert set(binary.values()) == expected
@@ -157,7 +159,7 @@ def test_loads_an_app_bundle(tmp_path: Path) -> None:
     assert app.is_bundle and app.manifest.package == "com.example.themed"
     assert [lib.path for lib in app.native_libs] == ["lib/arm64-v8a/libok.so"]  # as in an APK
     assert app.bundle_alignment is PageAlignment.K16
-    assert set((app.edge_to_edge_opt_outs or {}).values()) == {"Base", "Child"}
+    assert set((app.edge_to_edge_opt_outs or {}).values()) == {"Base", "Child", "Newer"}
 
 
 def test_bundle_must_be_alone(tmp_path: Path) -> None:
@@ -309,7 +311,7 @@ def test_edge_to_edge_opt_out_in_use(tmp_path: Path, ctx: Ctx) -> None:
         ]
     )
     findings = {f.subject: f for f in EdgeToEdge().run(app, ctx())}
-    assert set(findings) == {"style/Base", "style/Child"}
+    assert set(findings) == {"style/Base", "style/Child", "style/Newer"}
     child = findings["style/Child"]
     assert child.level is Level.BREAKS and "used by" in child.title  # the app's theme
     assert findings["style/Base"].level is Level.NOTE  # only reached through Child

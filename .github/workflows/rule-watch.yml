@@ -1,9 +1,10 @@
 name: rule-watch
 
 # Once a week, fetch every page readytoship's rule data cites. When one has changed, open a pull
-# request (branch rule-watch) that updates the saved page text, with the diff in its
-# description, so a maintainer can update the rules in the same pull request. Nothing is merged
-# automatically. See scripts/watch_rules.py and CONTRIBUTING.md.
+# request (branch rule-watch) that updates the page fingerprints in .github/rule-sources.json,
+# with the diff in its description, so a maintainer can update the rules in the same pull
+# request. The page text itself stays in this workflow's Actions cache, never in the
+# repository. Nothing is merged automatically. See scripts/watch_rules.py and CONTRIBUTING.md.
 
 on:
   schedule:
@@ -20,6 +21,7 @@ concurrency:
 
 env:
   BRANCH: rule-watch
+  RULE_SOURCES_CACHE: ${{ github.workspace }}/.rule-sources
 
 jobs:
   watch:
@@ -31,6 +33,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
+      - name: Restore last week's page text
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .rule-sources
+          key: rule-sources-${{ github.run_id }}
+          restore-keys: rule-sources-
       - name: Fetch and compare the rule sources
         id: watch
         # The script exits 1 when a page couldn't be fetched (named in this step's log). It writes
@@ -40,6 +48,11 @@ jobs:
           set +e
           python scripts/watch_rules.py --report "$RUNNER_TEMP/report.md"
           echo "rc=$?" >> "$GITHUB_OUTPUT"
+      - name: Keep this week's page text for next week's diffs
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .rule-sources
+          key: rule-sources-${{ github.run_id }}
       - name: Open or update the pull request
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,21 +66,21 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # The copies were compared with main's, so the report lists every change since main.
-          # If last week's branch is still open, add to it rather than replace it: a maintainer
-          # may have pushed rule updates there.
-          cp -R .github/rule-sources "$RUNNER_TEMP/rule-sources"
+          # The fingerprints were compared with main's, so the report lists every change since
+          # main. If last week's branch is still open, add to it rather than replace it: a
+          # maintainer may have pushed rule updates there.
+          cp .github/rule-sources.json "$RUNNER_TEMP/rule-sources.json"
           if git fetch --quiet origin "$BRANCH" 2>/dev/null; then
             git stash --include-untracked --quiet
             git switch --quiet "$BRANCH"
-            rm -rf .github/rule-sources && cp -R "$RUNNER_TEMP/rule-sources" .github/rule-sources
+            cp "$RUNNER_TEMP/rule-sources.json" .github/rule-sources.json
           else
             git switch --quiet -c "$BRANCH"
           fi
-          git add -A .github/rule-sources
-          # A week where a page only disappeared changes no copy; commit anyway so the pull
-          # request exists and says so.
-          git commit --quiet --allow-empty -m "Update rule source snapshots ($(date -u +%Y-%m-%d))"
+          git add .github/rule-sources.json
+          # A week where a page only disappeared changes no fingerprint; commit anyway so the
+          # pull request exists and says so.
+          git commit --quiet --allow-empty -m "Update rule source fingerprints ($(date -u +%Y-%m-%d))"
           # The checkout keeps no credentials, so the fetch above is anonymous and only this
           # push is authenticated, with a header that is never written to .git/config.
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)

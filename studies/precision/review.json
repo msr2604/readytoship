@@ -1,0 +1,58 @@
+{
+ "A014": {
+  "verdict": "correct",
+  "reason": "Library fails 16 KB (LOAD align 4096, confirmed). RELRO evidence holds under the intent reading of Google's condition (3) (RELRO fills its LOAD, but the next writable LOAD starts at 0x1ff40 on the same 16 KB page) but not under the literal reading (LOAD end == RELRO end); the finding itself is correct either way."
+ },
+ "A027": {
+  "verdict": "correct",
+  "reason": "aapt2: CountingActivity has screenOrientation=portrait; resizeableActivity=false is set on <application> and inherited by the activity (the title attributes it to the activity). Target 37, not a game."
+ },
+ "A037": {
+  "verdict": "correct",
+  "reason": "aapt2: me.proton.core.auth.presentation.ui.SecondFactorActivity sets screenOrientation=portrait; the class is from Proton's shared core library (me.proton.core), not the app's own namespace (proton.android.pass); note level per readytoship's library policy."
+ },
+ "A052": {
+  "verdict": "correct",
+  "reason": "aapt2: com.topjohnwu.magisk.core.Service has foregroundServiceType=dataSync and FOREGROUND_SERVICE_DATA_SYNC is not requested; target 37. Caveat: FOREGROUND_SERVICE is capped at maxSdkVersion=33 and the app requests RUN_USER_INITIATED_JOBS, so it probably never starts this service in the foreground on API 34+; the manifest fact is right, the runtime impact may be nil."
+ },
+ "I077": {
+  "verdict": "correct",
+  "reason": "NSCalendarsFullAccessUsageDescription absent (plutil). The cited selector is not code: it occurs only in the __DATA,__TNSMetadata section (NativeScript's API metadata) of both binaries, with no __objc_selrefs reference. But the app's JS bundle (app/vendor.js) ships a permissions module calling EKEventStore.new().requestAccessToEntityTypeCompletion(...), so code that requests calendar access is present: claim right, evidence weak.",
+  "evidence_from_metadata_only": true
+ },
+ "I080": {
+  "verdict": "incorrect",
+  "reason": "requestTrackingAuthorizationWithCompletionHandler: occurs only in __TNSMetadata (NativeScript API metadata), never in __objc_selrefs, and the JS bundle has no reference to ATTrackingManager/requestTrackingAuthorization. No code requests tracking: false positive from treating metadata strings as selectors."
+ },
+ "I081": {
+  "verdict": "incorrect",
+  "reason": "evaluatePolicy:localizedReason:reply: occurs only in __TNSMetadata; no LAContext import, no selref, no JS reference to LAContext/evaluatePolicy. No code uses Face ID: false positive (note level)."
+ },
+ "I082": {
+  "verdict": "correct",
+  "reason": "NSLocationAlwaysAndWhenInUseUsageDescription absent; cited selector only in __TNSMetadata, but the JS bundle calls CLLocationManager requestAlwaysAuthorization() (for an 'always' request) in its permissions module: claim right, evidence weak.",
+  "evidence_from_metadata_only": true
+ },
+ "I083": {
+  "verdict": "correct",
+  "reason": "NSMicrophoneUsageDescription absent. The cited selector requestRecordPermission: is only in __TNSMetadata and is not used anywhere, but the JS bundle requests microphone access through AVCaptureDevice.requestAccessForMediaTypeCompletionHandler(AVMediaTypeAudio): claim right, cited evidence wrong.",
+  "evidence_from_metadata_only": true
+ },
+ "I084": {
+  "verdict": "correct",
+  "reason": "NSRemindersFullAccessUsageDescription absent. The cited selector requestFullAccessToRemindersWithCompletion: is only in __TNSMetadata and not used, but the JS bundle requests EKEntityTypeReminder access via requestAccessToEntityTypeCompletion(1): claim right, cited evidence wrong.",
+  "evidence_from_metadata_only": true
+ },
+ "I104": {
+  "verdict": "correct",
+  "reason": "plutil: UIRequiresFullScreen=true, UIDeviceFamily=[1,2], no DTSDKName/DTXcode recorded; the claim is about a future iOS 27 SDK build (TN3192). The automatic check misread the tense."
+ },
+ "I109": {
+  "verdict": "correct",
+  "reason": "Only protected-resource reference: _OBJC_CLASS_$_PHPhotoLibrary (no PHAsset), and NSPhotoLibraryAddUsageDescription is present; consistent with add-only use, so no miss can be established statically."
+ },
+ "I103": {
+  "verdict": "correct",
+  "reason": "plutil (Info.plist range-read): UIRequiresFullScreen=true, UIDeviceFamily=[1,2], DTSDKName=iphoneos26.2; the claim is about a future iOS 27 SDK build. The automatic check misread the tense."
+ }
+}
