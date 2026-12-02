@@ -201,6 +201,32 @@ def test_purpose_string_selector_only_is_a_note(tmp_path: Path, ctx: Ctx) -> Non
     }
 
 
+def test_selector_strings_outside_objc_methname_are_not_selectors(tmp_path: Path, ctx: Ctx) -> None:
+    # NativeScript ships metadata for the whole iOS SDK in a data section, so selector-like
+    # strings appear in every NativeScript app whether or not it calls them (precision study,
+    # oss-weather). Only __TEXT,__objc_methname holds the selectors the code references.
+    metadata = (
+        b"\0requestTrackingAuthorizationWithCompletionHandler:"
+        b"\0evaluatePolicy:localizedReason:reply:\0"
+    )
+    app = _app(tmp_path / "a", {"Example": macho([], data=metadata)})
+    assert _levels(UsageDescriptions().run(app, ctx())) == [Level.OK]
+    used = _app(tmp_path / "b", {"Example": macho([], extra=metadata)})
+    assert {f.subject for f in UsageDescriptions().run(used, ctx())} == {
+        "NSUserTrackingUsageDescription",
+        "NSFaceIDUsageDescription",
+    }
+
+
+def test_nativescript_apps_get_a_note_that_javascript_is_not_checked(
+    tmp_path: Path, ctx: Ctx
+) -> None:
+    # NativeScript apps call iOS APIs from JavaScript, which the binary doesn't show.
+    files = {"Example": macho([]), "Frameworks/NativeScript.framework/NativeScript": macho([])}
+    (f,) = UsageDescriptions().run(_app(tmp_path, files), ctx())
+    assert f.level is Level.NOTE and f.subject == "Frameworks/NativeScript.framework:javascript"
+
+
 def test_extensions_need_purpose_strings_in_their_own_info_plist(tmp_path: Path, ctx: Ctx) -> None:
     files = {
         "PlugIns/Share.appex/Share": macho(["_OBJC_CLASS_$_AVCapturePhotoOutput"]),

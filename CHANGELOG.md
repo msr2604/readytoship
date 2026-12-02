@@ -6,6 +6,19 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- iOS: Objective-C selector names are read only from a binary's `__TEXT,__objc_methname`
+  section, not from every selector-like string in the file. NativeScript embeds metadata for the
+  whole iOS SDK, so `usage-descriptions` and `privacy-manifest` reported APIs the app never calls
+  (for example a tracking blocker and a Face ID note in oss-weather; found by the precision
+  study). Binaries that can't be parsed are still searched as before.
+
+### Added
+
+- `usage-descriptions`: apps that ship NativeScript get a note that permissions requested from
+  JavaScript can't be seen in the binary and should be checked by hand.
+
 ### Changed
 
 - A shorter README with a diagram; longer material moved to the getting-started guide and the

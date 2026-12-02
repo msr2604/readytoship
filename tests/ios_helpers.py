@@ -11,26 +11,43 @@ from typing import Any
 _MH_MAGIC_64 = 0xFEEDFACF
 _CPU_ARM64 = 0x0100000C
 _LC_SYMTAB = 0x2
+_LC_SEGMENT_64 = 0x19
 _N_UNDF_EXT = 0x01
 _N_SECT_EXT = 0x0F
 
 
-def macho(imports: list[str], defines: tuple[str, ...] = (), extra: bytes = b"") -> bytes:
+def macho(
+    imports: list[str], defines: tuple[str, ...] = (), extra: bytes = b"", data: bytes = b""
+) -> bytes:
     """A 64-bit Mach-O whose symbol table imports `imports` and defines `defines`.
-    `extra` is appended (for Objective-C selector names)."""
+
+    `extra` holds Objective-C selector names (NUL-separated) and is placed in a
+    __TEXT,__objc_methname section, as a compiler does. `data` goes into a __DATA section
+    (for example framework metadata that merely contains selector-like strings)."""
     names = list(imports) + list(defines)
     strings = b"\0" + b"".join(n.encode() + b"\0" for n in names)
-    header_size, cmd_size = 32, 24
-    symoff = header_size + cmd_size
+    sections = [(b"__objc_methname", b"__TEXT", extra), (b"__metadata", b"__DATA", data)]
+    header_size, seg_size, sym_size = 32, 72 + 80, 24
+    ncmds = len(sections) + 1
+    sizeofcmds = seg_size * len(sections) + sym_size
+    symoff = header_size + sizeofcmds
     stroff = symoff + 16 * len(names)
-    out = bytearray(struct.pack("<IiiIIIII", _MH_MAGIC_64, _CPU_ARM64, 0, 2, 1, cmd_size, 0, 0))
-    out += struct.pack("<IIIIII", _LC_SYMTAB, cmd_size, symoff, len(names), stroff, len(strings))
+    at = stroff + len(strings)
+    out = bytearray(
+        struct.pack("<IiiIIIII", _MH_MAGIC_64, _CPU_ARM64, 0, 2, ncmds, sizeofcmds, 0, 0)
+    )
+    for sect, seg, body in sections:
+        out += struct.pack("<II16sQQQQiiII", _LC_SEGMENT_64, seg_size, seg, 0, len(body), at,
+                           len(body), 7, 7, 1, 0)  # fmt: skip
+        out += struct.pack("<16s16sQQIIIIIIII", sect, seg, 0, len(body), at, 0, 0, 0, 0, 0, 0, 0)
+        at += len(body)
+    out += struct.pack("<IIIIII", _LC_SYMTAB, sym_size, symoff, len(names), stroff, len(strings))
     strx = 1
     for i, name in enumerate(names):
         ntype = _N_UNDF_EXT if i < len(imports) else _N_SECT_EXT
         out += struct.pack("<IBBHQ", strx, ntype, 0 if ntype == _N_UNDF_EXT else 1, 0, 0)
         strx += len(name.encode()) + 1
-    return bytes(out) + strings + extra
+    return bytes(out) + strings + extra + data
 
 
 def fat(*slices: bytes) -> bytes:
