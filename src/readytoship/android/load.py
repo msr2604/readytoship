@@ -9,6 +9,7 @@ from __future__ import annotations
 import struct
 import zipfile
 import zlib
+from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from functools import partial
@@ -45,8 +46,14 @@ def load(paths: Sequence[Path]) -> AndroidApp:
         raise LoadError("check an .aab on its own, without other files")
     try:
         return load_bundle(bundles[0]) if bundles else load_apks(paths)
-    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError) as e:
-        # NotImplementedError: unsupported compression; RuntimeError: an encrypted entry.
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError) as e:
+        # NotImplementedError: unsupported compression.
+        raise LoadError(f"unreadable archive: {e}") from e
+    except RuntimeError as e:
+        # zipfile raises a bare RuntimeError for an encrypted entry. Any other RuntimeError
+        # (RecursionError included) is a bug in readytoship, not bad input, so it propagates.
+        if type(e) is not RuntimeError or "encrypted" not in str(e):
+            raise
         raise LoadError(f"unreadable archive: {e}") from e
     except OSError as e:
         raise LoadError(f"cannot read {e.filename or paths[0]}: {e.strerror or e}") from e
@@ -159,6 +166,10 @@ def load_bundle(path: Path) -> AndroidApp:
 
 
 XML_CONFIG_MAX = 1024 * 1024  # network security configs and FileProvider paths are tiny
+# All res/ XML files read while looking for those configs: real apps' compiled XML adds up
+# to tens of MB at most, so a zip of many small deflate bombs is refused instead of costing
+# minutes of decompression.
+XML_CONFIGS_BUDGET = 256 * 1024 * 1024
 
 # FileProvider path elements; each shares a directory (its path attribute narrows it).
 _PATH_TAGS = (
@@ -190,6 +201,7 @@ class _XmlConfigs:
     def __init__(self) -> None:
         self.network: list[NetworkConfig] = []
         self.paths: list[SharedPaths] = []
+        self._budget = XML_CONFIGS_BUDGET
 
     def scan(
         self, zf: zipfile.ZipFile, prefix: str, parse: Callable[[bytes], axml.Element]
@@ -202,6 +214,12 @@ class _XmlConfigs:
                 continue
             with zf.open(info) as f:
                 data = f.read(XML_CONFIG_MAX)
+            self._budget -= len(data)
+            if self._budget < 0:
+                raise LoadError(
+                    f"the XML files under {prefix} decompress to more than "
+                    f"{XML_CONFIGS_BUDGET // (1024 * 1024)} MB"
+                )
             is_network = any(m in data for m in _NETWORK)
             if not is_network and not any(m in data for m in _PATHS):
                 continue
@@ -220,7 +238,11 @@ def _network_config(path: str, root: axml.Element) -> NetworkConfig:
     cleartext: list[str] = []
     user_certs: list[str] = []
 
-    def visit(el: axml.Element, where: str) -> None:
+    # Iterative: <domain-config> elements nest, and crafted files can nest them deeply.
+    todo = deque((el, "base-config") for el in root.find_all("base-config"))
+    todo += ((el, "domain-config") for el in root.find_all("domain-config"))
+    while todo:
+        el, where = todo.popleft()
         value = el.attrs.get("cleartextTrafficPermitted")
         if value is not None and value.as_bool() is True:
             cleartext.append(where)
@@ -230,13 +252,7 @@ def _network_config(path: str, root: axml.Element) -> NetworkConfig:
                 for c in anchors.find_all("certificates")
             ):
                 user_certs.append(where)
-        for child in el.find_all("domain-config"):
-            visit(child, "domain-config")
-
-    for el in root.find_all("base-config"):
-        visit(el, "base-config")
-    for el in root.find_all("domain-config"):
-        visit(el, "domain-config")
+        todo += [(child, "domain-config") for child in el.find_all("domain-config")]
     # <debug-overrides> apply only when android:debuggable is true, so they are skipped.
     return NetworkConfig(path, tuple(dict.fromkeys(cleartext)), tuple(dict.fromkeys(user_certs)))
 

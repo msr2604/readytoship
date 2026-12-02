@@ -31,7 +31,7 @@ def render(
     show_suppressed: bool = False,
 ) -> str:
     ident = report.app.identity
-    lines = [f"{clean(ident.label)}  — rules as of {report.ctx.today}"]
+    lines = [f"{clean(ident.label)}  — rules as of {report.ctx.today} (UTC)"]
     if frameworks:
         lines.append(f"Frameworks found: {clean(', '.join(frameworks))}")
     lines.append(_summary(report))

@@ -10,9 +10,9 @@ from __future__ import annotations
 import re
 
 from readytoship.android.formats import arsc, axml
-from readytoship.android.formats._guard import guarded
 from readytoship.android.formats.protobuf import Buffer, Field, ProtoError, fields, first
 from readytoship.android.model import PageAlignment
+from readytoship.core.guard import guarded
 
 MAX_DEPTH = 256  # real manifests nest a few levels; this bounds recursion on crafted input
 
@@ -175,8 +175,8 @@ def page_alignment(data: bytes) -> PageAlignment | None:
 
 @guarded(ProtoError)
 def styles_with_flag(data: bytes, attr: int) -> dict[int, str]:
-    """Resource id -> name of every style whose effective value of `attr` is true in at
-    least one configuration, counting values inherited from parent styles."""
+    """Resource id -> name of every style whose effective value of `attr` is true on the
+    newest devices, counting values inherited from parent styles (see StyleTable.resolve)."""
     return read_styles(data, attr).resolve()[0]
 
 
@@ -202,10 +202,19 @@ def read_styles(data: bytes, attr: int) -> arsc.StyleTable:
                 style = arsc.Style(entry_name.text if entry_name else "?")
                 for config in configs:
                     parent, values = _style(config, attr)
-                    style.parent = style.parent or parent
-                    style.values.extend(values)
-                table.styles[res_id] = style
+                    variant = style.variants.setdefault(_sdk(config), arsc.Variant())
+                    variant.parent = variant.parent or parent
+                    variant.values.extend(values)
+                if style.variants:
+                    table.styles[res_id] = style
     return table
+
+
+def _sdk(config_value: Buffer) -> int:
+    """ConfigValue.config (field 1) -> Configuration.sdk_version (field 24); 0 when unset."""
+    config = first(config_value, 1)
+    sdk = first(config.data, 24) if config else None
+    return sdk.uint if sdk else 0
 
 
 def _bool_item(config_value: Buffer) -> tuple[int, int] | None:

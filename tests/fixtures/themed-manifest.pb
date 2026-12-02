@@ -19,7 +19,7 @@
 *http://schemas.android.com/apk/res/androidexportedtrue"(€„2:@">
 *http://schemas.android.com/apk/res/androidname.Main(ƒ€„"c
 *http://schemas.android.com/apk/res/androidtheme@style/Plain"(€€„2
-‚€„østyle/Plain0*	
+„€„østyle/Plain0*	
         ]*V
 Nactivity"B
 *http://schemas.android.com/apk/res/androidname	.Settings(ƒ€„*

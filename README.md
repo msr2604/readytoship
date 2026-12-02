@@ -18,7 +18,7 @@ Android SDK, Xcode or device, and never runs your app.
 <sup>Element 1.6.62 from F-Droid, checked on 2026-11-30: it targets API 35, below the API 36
 Google Play requires. [More real reports](docs/getting-started.md#more-real-reports).</sup>
 
-## 🚀 Try it
+## Try it
 
 ```bash
 pipx install readytoship          # Python 3.12 or newer, no other dependencies
@@ -29,20 +29,27 @@ readytoship explain 16kb-pages
 
 [Other ways to install](docs/installation.md) · [Getting started](docs/getting-started.md) walks through a report.
 
-## 🔍 What it checks
+## What it checks
 
-| ![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white) | ![iOS](https://img.shields.io/badge/iOS-000000?logo=apple&logoColor=white) |
+<!-- checks:start -->
+16 checks: 7 for Android, 9 for iOS.
+
+| Android | iOS |
 |---|---|
-| Target API level | Xcode, SDK and minimum iOS |
-| 16 KB memory pages | Upload settings in `Info.plist` |
-| Large screens and orientation | Purpose strings |
-| Edge-to-edge display | Privacy manifests and reasons |
-| Foreground service types | SDK privacy manifests |
-| Play restricted permissions | Liquid Glass opt-out, window resizing |
+| [Targets the API level Google Play requires](docs/checks/target-api.md) | [Built with the Xcode, SDK and minimum iOS that uploads need](docs/checks/xcode-sdk.md) |
+| [Native code supports 16 KB memory pages](docs/checks/16kb-pages.md) | [Info.plist has the keys App Store Connect asks about](docs/checks/upload-settings.md) |
+| [Screens work when large screens ignore orientation and size limits](docs/checks/large-screens.md) | [Protected resources the code uses have purpose strings](docs/checks/usage-descriptions.md) |
+| [Screens handle being drawn edge to edge](docs/checks/edge-to-edge.md) | [Required-reason API use is declared](docs/checks/privacy-manifest.md) |
+| [Foreground services have the permissions their types need](docs/checks/foreground-services.md) | [Privacy manifests are valid and use approved reasons](docs/checks/privacy-reasons.md) |
+| [Restricted permissions have a Play Console declaration](docs/checks/play-permissions.md) | [Listed third-party SDKs ship privacy manifests](docs/checks/sdk-manifests.md) |
+| [Release build is not debuggable and keeps safe defaults](docs/checks/release-build.md) | [Works without UIDesignRequiresCompatibility](docs/checks/liquid-glass.md) |
+|  | [Works when iPhone and iPad windows are resized](docs/checks/ipad-multitasking.md) |
+|  | [No code uses UIWebView](docs/checks/uiwebview.md) |
+<!-- checks:end -->
 
-Each of the [14 checks](docs/checks/index.md) links to the Google or Apple page its rule comes
-from. When a problem comes from Flutter, React Native, Unity or another framework it
-recognises, the fix names the version that solves it.
+Each check links to the Google or Apple page its rule comes from. When a problem comes from
+Flutter, React Native, Unity or another framework it recognises, the fix names the version
+that solves it.
 
 | Level | Meaning |
 |---|---|
@@ -53,7 +60,7 @@ recognises, the fix names the version that solves it.
 
 ```mermaid
 flowchart LR
-    A["Your build<br/>.aab .apk .ipa .app"] --> B["readytoship<br/>offline, 14 checks"]
+    A["Your build<br/>.aab .apk .ipa .app"] --> B["readytoship<br/>offline checks"]
     B --> C["Findings<br/>blocker · due · breaks · note"]
     C --> D["Text, JSON or SARIF"]
     C --> E["CI: exit 1 on a blocker,<br/>GitHub code scanning"]
@@ -62,7 +69,7 @@ flowchart LR
 A clean report isn't an approval; `readytoship checklist` lists what review checks that no
 build shows ([review checklist](docs/checklist.md)).
 
-## ⚙️ In CI
+## In CI
 
 ```yaml
 - uses: msr2604/readytoship@v0.6.0
@@ -73,7 +80,7 @@ build shows ([review checklist](docs/checklist.md)).
 [CI guide](docs/ci.md): code scanning, baselines, other CI systems. For coding agents there
 is an [Agent Skill](docs/agents.md).
 
-## 📅 Next store changes
+## Next store changes
 
 Run `readytoship check --as-of <date>` to see your build's report on one of these dates.
 
@@ -92,9 +99,14 @@ Run `readytoship check --as-of <date>` to see your build's report on one of thes
 Every date and its source: [deadlines](docs/deadlines.md). The rules ship inside the package;
 upgrade to get new ones ([how rules stay current](docs/faq.md#how-current-are-the-rules)).
 
-## 🧪 How far to trust it
+## How far to trust it
 
-Findings are compared with other tools, App Store Connect emails and accepted apps in
+In a [precision study](studies/precision/README.md), 94 findings drawn at random from scans of
+3,264 F-Droid apps and 45 recent iOS apps were re-checked with tools that share no code with
+readytoship (Android build-tools, Xcode's LLVM tools, `plutil`): 92 were correct (Android
+50/50, iOS 42/44). Both wrong ones came from NativeScript metadata and were fixed in 0.6.0.
+
+Findings are also compared with other tools, App Store Connect emails and accepted apps in
 [studies/validation](studies/validation/README.md), the
 [App Store cross-check](studies/appstore-crosscheck/README.md) and an
 [F-Droid study](studies/fdroid/RESULTS-2026-11-30.md). See also the
@@ -102,7 +114,7 @@ Findings are compared with other tools, App Store Connect emails and accepted ap
 [how it compares](docs/faq.md#how-does-it-compare-with-other-tools) with lint, Xcode and the
 store consoles.
 
-## 🤝 Contributing
+## Contributing
 
 Reports of wrong findings and rule changes help most: [CONTRIBUTING.md](CONTRIBUTING.md) ·
 [SECURITY.md](SECURITY.md) · Apache License 2.0 ([NOTICE](NOTICE)).

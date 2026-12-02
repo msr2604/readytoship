@@ -6,6 +6,41 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- Android binary XML: an element's attributes must lie inside its own chunk, and elements may
+  nest at most 256 deep. A crafted 1 MB file whose tiny elements each claimed 65,535
+  attributes took about 20 minutes to read; it is now refused at once.
+- Resource tables: a style map may not run past its chunk, and entries that share one map
+  read it once. Crafted tables could otherwise cost billions of reads.
+- `release-build`: deeply nested `<domain-config>` elements no longer crash the scan (they made
+  readytoship report a good app as an "unreadable archive").
+- Only zipfile's error for an encrypted entry is reported as an unreadable archive; any other
+  internal error now surfaces as one (exit 4) instead of being blamed on the input.
+- `edge-to-edge`: a theme is judged by its variant with the highest API-level qualifier, the
+  one current devices load. An opt-out in `values/` that `values-v35/` drops is no longer
+  reported, and one set only in `values-v35/` is.
+- Mach-O reading now turns every kind of malformed input into its own error, like the Android
+  readers (it missed `KeyError`, `TypeError` and `RecursionError`).
+
+### Changed
+
+- All XML under `res/` read while looking for network and FileProvider configs is capped at
+  256 MB decompressed per app, so a zip of many small deflate bombs is refused.
+- iOS loading is split into a read budget, a pure file layout and per-bundle assembly; file
+  lookups use a set, so apps with many bundles and files no longer load in quadratic time.
+- Rule data is type-checked when it loads: dates, API levels and https sources are validated
+  by key, so a typo in `rules.toml` fails at once with its location.
+- The GitHub Action takes one path per line in `app`, so paths may contain spaces.
+- The text report says its date is in UTC.
+- Rule watching keeps only a SHA-256 fingerprint of each cited page in the repository
+  (`.github/rule-sources.json`); the page text used for diffs stays in the workflow's Actions
+  cache. The saved copies of Google's and Apple's pages were removed.
+- The README's list of checks is generated from the checks, so its count can't go stale, and
+  it leads its accuracy section with the precision study. The precision study and the App
+  Store cross-check scripts and raw results are now in `studies/`.
+- Fuzzing runs 1,500 mutations per reader and fails if any one takes over a second.
+
 ## 0.6.0 - 2026-12-01
 
 0.5.3 was prepared but never published; its changes ship in this release.

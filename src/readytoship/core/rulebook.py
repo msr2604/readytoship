@@ -53,8 +53,49 @@ class Rule:
         return self.checked is None or (today - self.checked).days > STALE_AFTER_DAYS
 
 
+# The type each kind of rule value must have, by key name; checked when rules load, so a typo
+# in rules.toml fails at once with its location instead of inside a check at run time.
+_DATE_KEYS = ("checked", "deadline", "since", "next_deadline", "extension_until")
+_INT_KEYS = ("alignment", "level", "next_level", "min_sdk", "min_xcode", "deprecated_in")
+
+
+def _expected(key: str) -> type | None:
+    if key == "source" or key.endswith("_source"):
+        return str
+    if key in _DATE_KEYS or key.endswith("_since"):
+        return date
+    if key in _INT_KEYS or key.endswith(("_target", "_sdk")):
+        return int
+    return None
+
+
+def validate(data: Mapping[str, Any], prefix: str = "") -> list[str]:
+    """Problems in rule data: values of the wrong type for their key, sources that aren't
+    https links, and sections with a source but no `checked` date."""
+    problems: list[str] = []
+    if "source" in data and not isinstance(data.get("checked"), date):
+        problems.append(f"[{prefix}] has a source but no checked date")
+    for key, value in data.items():
+        where = f"[{prefix}] {key}" if prefix else key
+        if isinstance(value, Mapping):
+            problems += validate(value, f"{prefix}.{key}" if prefix else key)
+            continue
+        want = _expected(key)
+        if want is None:
+            continue
+        # bool is an int in Python, but never a valid API level or count here.
+        if not isinstance(value, want) or isinstance(value, bool):
+            problems.append(f"{where} should be {want.__name__}, not {type(value).__name__}")
+        elif isinstance(value, str) and not value.startswith("https://"):
+            problems.append(f"{where} should be an https link")
+    return problems
+
+
 class RuleBook:
     def __init__(self, data: Mapping[str, Any]) -> None:
+        problems = validate(data)
+        if problems:
+            raise RuleError("rules.toml: " + "; ".join(problems))
         self._data: Mapping[str, Any] = freeze(data)
 
     @classmethod

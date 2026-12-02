@@ -1,0 +1,206 @@
+[
+ {
+  "repo": "weiran/Hackers",
+  "tag": "v5.6.3+173",
+  "ipa_date": "2026-11-30",
+  "flagged": [
+   "the app:UserDefaults"
+  ],
+  "store": {
+   "version": "5.6.2",
+   "updated": "2026-11-28"
+  },
+  "at_tag": {},
+  "at_head": {}
+ },
+ {
+  "repo": "saxobroko/SaxWeather",
+  "tag": "v1.1",
+  "ipa_date": "2025-03-11",
+  "flagged": [
+   "the app:UserDefaults"
+  ],
+  "store": {
+   "version": "1.3.0",
+   "updated": "2026-06-30"
+  },
+  "at_tag": {},
+  "at_head": {}
+ },
+ {
+  "repo": "yattee/yattee",
+  "tag": "2.0.0-beta.278",
+  "ipa_date": "2026-10-31",
+  "flagged": [
+   "the app:SystemBootTime"
+  ],
+  "store": {
+   "version": null,
+   "updated": null
+  },
+  "at_tag": {
+   "Yattee/PrivacyInfo.xcprivacy": [
+    "DiskSpace",
+    "FileTimestamp",
+    "UserDefaults"
+   ]
+  },
+  "at_head": {
+   "Yattee/PrivacyInfo.xcprivacy": [
+    "DiskSpace",
+    "FileTimestamp",
+    "UserDefaults"
+   ]
+  }
+ },
+ {
+  "repo": "status-im/status-mobile",
+  "tag": "2.34.4",
+  "ipa_date": "2025-10-24",
+  "flagged": [
+   "the app:DiskSpace",
+   "the app:SystemBootTime"
+  ],
+  "store": {
+   "version": null,
+   "updated": null
+  },
+  "at_tag": {},
+  "at_head": {}
+ },
+ {
+  "repo": "saber-notes/saber",
+  "tag": "v1.38.0",
+  "ipa_date": "2026-11-21",
+  "flagged": [
+   "the app:DiskSpace"
+  ],
+  "store": {
+   "version": "1.38.0",
+   "updated": "2026-11-22"
+  },
+  "at_tag": {},
+  "at_head": {}
+ },
+ {
+  "repo": "cranci1/Sora",
+  "tag": "1.3.0",
+  "ipa_date": "2026-08-20",
+  "flagged": [
+   "the app:UserDefaults"
+  ],
+  "store": {
+   "version": null,
+   "updated": null
+  },
+  "at_tag": {},
+  "at_head": {}
+ },
+ {
+  "repo": "guardianproject/orbot-apple",
+  "tag": "v1.14.2",
+  "ipa_date": "2026-11-18",
+  "flagged": [
+   "PlugIns/StatusWidget.appex:FileTimestamp",
+   "PlugIns/StatusWidget.appex:SystemBootTime",
+   "PlugIns/StatusWidget.appex:UserDefaults",
+   "PlugIns/TorVPN.appex:FileTimestamp",
+   "PlugIns/TorVPN.appex:SystemBootTime",
+   "PlugIns/TorVPN.appex:UserDefaults",
+   "the app:FileTimestamp",
+   "the app:SystemBootTime",
+   "the app:UserDefaults"
+  ],
+  "store": {
+   "version": "1.14.2",
+   "updated": "2026-11-20"
+  },
+  "at_tag": {},
+  "at_head": {}
+ },
+ {
+  "repo": "FriesI23/mhabit",
+  "tag": "v1.27.25+214",
+  "ipa_date": "2026-11-25",
+  "flagged": [
+   "Frameworks/sqlite3.framework:DiskSpace",
+   "the app:DiskSpace"
+  ],
+  "store": {
+   "version": "1.27.24",
+   "updated": "2026-11-24"
+  },
+  "at_tag": {},
+  "at_head": {}
+ },
+ {
+  "repo": "Loriage/Beszel-Swift-App",
+  "tag": "v26.9.4",
+  "ipa_date": "2026-09-28",
+  "flagged": [
+   "PlugIns/BeszelWidgetExtension.appex:UserDefaults",
+   "the app:UserDefaults"
+  ],
+  "store": {
+   "version": "26.9.4",
+   "updated": "2026-09-28"
+  },
+  "at_tag": {},
+  "at_head": {}
+ },
+ {
+  "repo": "aeharding/voyager",
+  "tag": "2.49.1",
+  "ipa_date": "2026-09-13",
+  "flagged": [
+   "the app:FileTimestamp",
+   "the app:UserDefaults"
+  ],
+  "store": {
+   "version": "2.49.1",
+   "updated": "2026-09-14"
+  },
+  "at_tag": {},
+  "at_head": {}
+ },
+ {
+  "repo": "skar404/slowth",
+  "tag": "v2026.11.5",
+  "ipa_date": "2026-11-28",
+  "flagged": [
+   "PlugIns/UnscrollBroadcastIOS.appex:UserDefaults",
+   "PlugIns/UnscrollDeviceActivityIOS.appex:UserDefaults",
+   "PlugIns/UnscrollExtension.appex:UserDefaults",
+   "PlugIns/UnscrollShieldActionIOS.appex:UserDefaults",
+   "PlugIns/UnscrollShieldConfigIOS.appex:UserDefaults",
+   "the app:UserDefaults"
+  ],
+  "store": {
+   "version": "2026.11.5",
+   "updated": "2026-11-30"
+  },
+  "at_tag": {},
+  "at_head": {}
+ },
+ {
+  "repo": "akinal5765-byte/Silverphase",
+  "tag": "v1.1.1",
+  "ipa_date": "2026-11-02",
+  "flagged": [
+   "the app:FileTimestamp",
+   "the app:UserDefaults"
+  ],
+  "store": {
+   "version": "1.4.5",
+   "updated": "2026-11-30"
+  },
+  "at_tag": {},
+  "at_head": {
+   "ios/Silverphase/PrivacyInfo.xcprivacy": [
+    "FileTimestamp",
+    "SystemBootTime",
+    "UserDefaults"
+   ]
+  }
+ }
+]

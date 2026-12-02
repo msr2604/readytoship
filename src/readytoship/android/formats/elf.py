@@ -5,7 +5,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
-from readytoship.android.formats._guard import guarded
+from readytoship.core.guard import guarded
 
 PT_LOAD = 1
 PT_GNU_RELRO = 0x6474E552

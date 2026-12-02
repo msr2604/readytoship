@@ -1,0 +1,6 @@
+{"repo": "ossappscollective/oss-weather", "tag": "ios/alpha/3.02.0/170", "store": ["3.1.1", "2026-11-20"], "flagged": ["NSPhotoLibraryUsageDescription"], "key_in_source": {}, "files_searched": 3}
+{"repo": "ben-milanko/dart-pdf", "tag": "app-v9.0.0", "store": ["16.2.0", "2026-11-24"], "flagged": ["NSPhotoLibraryUsageDescription"], "key_in_source": {}, "files_searched": 10}
+{"repo": "adrbn/aura", "tag": "v1.10.0-build.642", "store": ["1.10.0", "2026-11-30"], "flagged": ["NSPhotoLibraryUsageDescription"], "key_in_source": {}, "files_searched": 6}
+{"repo": "aeharding/voyager", "tag": "2.49.1", "store": ["2.49.1", "2026-09-14"], "flagged": ["NSPhotoLibraryUsageDescription"], "key_in_source": {}, "files_searched": 3}
+{"repo": "akinal5765-byte/Silverphase", "tag": "v1.1.1", "store": ["1.4.5", "2026-11-30"], "flagged": ["NSPhotoLibraryUsageDescription"], "key_in_source": {}, "files_searched": 4}
+{"repo": "off-grid-ai/OGAM", "tag": "v0.0.127", "store": ["0.0.125", "2026-11-18"], "flagged": ["NSLocationWhenInUseUsageDescription"], "key_in_source": {}, "files_searched": 5}

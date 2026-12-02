@@ -84,8 +84,14 @@ def load(paths: Sequence[Path]) -> IosApp:
     path = paths[0]
     try:
         return _load(path)
-    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError) as e:
-        # NotImplementedError: unsupported compression; RuntimeError: an encrypted entry.
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError) as e:
+        # NotImplementedError: unsupported compression.
+        raise LoadError(f"unreadable archive: {e}") from e
+    except RuntimeError as e:
+        # zipfile raises a bare RuntimeError for an encrypted entry. Any other RuntimeError
+        # (RecursionError included) is a bug in readytoship, not bad input, so it propagates.
+        if type(e) is not RuntimeError or "encrypted" not in str(e):
+            raise
         raise LoadError(f"unreadable archive: {e}") from e
     except OSError as e:
         raise LoadError(f"cannot read {e.filename or paths[0]}: {e.strerror or e}") from e
@@ -117,108 +123,130 @@ def _app_root(path: Path, listing: list[str]) -> str:
     return roots.pop() + "/"
 
 
-def _build(path: Path, source: _Source) -> IosApp:
-    names = source.names()
-    code_read = 0
-    data_read = 0
-    if "Info.plist" not in names:
-        raise LoadError(f"{path} has no Info.plist")
+class _Budget:
+    """Reads files from one app within the per-file and per-app limits above."""
 
-    def read_data(name: str) -> bytes:
-        """A property list or .strings file, within the per-file and per-app data limits."""
-        nonlocal data_read
-        size = source.size(name)
+    def __init__(self, source: _Source) -> None:
+        self.source = source
+        self.code_read = 0
+        self.data_read = 0
+
+    def data(self, name: str) -> bytes:
+        """A property list or .strings file."""
+        size = self.source.size(name)
         if size > MAX_DATA_FILE:
             raise LoadError(f"{name} is larger than {MAX_DATA_FILE >> 20} MiB; refusing to "
                             "read it")  # fmt: skip
-        data_read += size
-        if data_read > MAX_DATA:
+        self.data_read += size
+        if self.data_read > MAX_DATA:
             raise LoadError(f"the app has more than {MAX_DATA >> 20} MiB of property lists and "
                             ".strings files; refusing to read them all")  # fmt: skip
-        return source.read(name)
+        return self.source.read(name)
 
-    try:
-        info = _plist(read_data("Info.plist"))
-    except ValueError as e:
-        raise LoadError(f"{path}: unreadable Info.plist ({e})") from e
+    def code(self, name: str) -> bytes:
+        """A Mach-O binary."""
+        size = self.source.size(name)
+        if size > MAX_FILE:
+            raise LoadError(f"{name} is larger than {MAX_FILE >> 20} MiB; refusing to read it")
+        self.code_read += size
+        if self.code_read > MAX_CODE:
+            raise LoadError(f"the app has more than {MAX_CODE >> 20} MiB of code; refusing "
+                            "to read it all")  # fmt: skip
+        return self.source.read(name)
 
-    owned: dict[str, list[str]] = {}
-    for n in names:
-        owned.setdefault(_owner(n), []).append(n)
-    governed = {  # bundles with their own Info.plist govern the code inside them
-        p for p in owned if _kind(p) in ("extension", "nested-app") and p + "Info.plist" in names
-    }
 
-    def host_of(prefix: str) -> str:
+class _Layout:
+    """Which files belong to which code bundle. Pure: computed from the file names alone."""
+
+    def __init__(self, names: Sequence[str]) -> None:
+        self.names = frozenset(names)
+        self.owned: dict[str, list[str]] = {}
+        for n in names:
+            self.owned.setdefault(_owner(n), []).append(n)
+        # Bundles with their own Info.plist govern the code inside them.
+        self.governed = frozenset(
+            p
+            for p in self.owned
+            if _kind(p) in ("extension", "nested-app") and p + "Info.plist" in self.names
+        )
+
+    def host_of(self, prefix: str) -> str:
         """The nearest enclosing extension or nested app with its own Info.plist."""
         parts = prefix.rstrip("/").split("/")
         for i in range(len(parts), 0, -1):
             candidate = "/".join(parts[:i]) + "/"
-            if candidate in governed:
+            if candidate in self.governed:
                 return candidate.rstrip("/")
         return ""
 
-    def bundle(prefix: str, name: str, kind: str) -> CodeBundle:
-        own = owned.get(prefix, [])
-        binaries = []
-        for n in own:
-            if "/" in n[len(prefix) :] and not n.endswith(".dylib"):
-                continue  # only top-level files and dylibs are this bundle's code
-            if not macho.is_macho(source.head(n, 8)):
-                continue  # read whole files only when they are code
-            nonlocal code_read
-            code_read += source.size(n)
-            if code_read > MAX_CODE:
-                raise LoadError(f"the app has more than {MAX_CODE >> 20} MiB of code; refusing "
-                                "to read it all")  # fmt: skip
-            data = _read(source, n)
-            try:
-                binaries.append(
-                    Binary(
-                        n,
-                        frozenset(macho.imported_symbols(data)),
-                        frozenset(macho.selector_names(data)),
-                    )
-                )
-            except macho.MachOError as e:
-                binaries.append(Binary(n, frozenset(), Binary.names_in(data), error=str(e)))
-        manifests = tuple(
-            _manifest(n, read_data(n))
-            for n in own
-            if PurePosixPath(n).name == MANIFEST
-            and (n == prefix + MANIFEST or _in_resource_bundle(n, prefix))
-        )
-        own_info = None
-        if kind in ("extension", "nested-app") and prefix + "Info.plist" in names:
-            try:
-                own_info = _plist(read_data(prefix + "Info.plist"))
-            except LoadError:
-                raise  # a size limit: refuse the app, as for every other file
-            except ValueError:
-                own_info = None
-        localized = frozenset(
-            key
-            for n in own
-            if kind != "framework" and _is_info_strings(n[len(prefix) :])
-            for key in _strings_keys(read_data(n))
-        )
-        return CodeBundle(
-            prefix.rstrip("/"),
-            name,
-            kind,
-            tuple(binaries),
-            manifests,
-            own_info,
-            host_of(prefix),
-            localized,
-        )
+    def resource_bundles(self) -> tuple[ResourceBundle, ...]:
+        folders = sorted({_bundle_folder(n) for n in self.names} - {""})
+        return tuple(ResourceBundle(r, f"{r}/{MANIFEST}" in self.names) for r in folders)
 
-    bundles = [bundle("", str(info.get("CFBundleName", path.stem)), "app")]
-    for prefix in sorted(set(owned) - {""}):
-        bundles.append(bundle(prefix, PurePosixPath(prefix).stem, _kind(prefix)))
-    resources = sorted({_bundle_folder(n) for n in names} - {""})
-    resource_bundles = tuple(ResourceBundle(r, f"{r}/{MANIFEST}" in names) for r in resources)
-    return IosApp((path,), info, tuple(bundles), resource_bundles)
+
+def _build(path: Path, source: _Source) -> IosApp:
+    layout = _Layout(source.names())
+    if "Info.plist" not in layout.names:
+        raise LoadError(f"{path} has no Info.plist")
+    budget = _Budget(source)
+    try:
+        info = _plist(budget.data("Info.plist"))
+    except ValueError as e:
+        raise LoadError(f"{path}: unreadable Info.plist ({e})") from e
+    bundles = [_bundle(budget, layout, "", str(info.get("CFBundleName", path.stem)), "app")]
+    for prefix in sorted(set(layout.owned) - {""}):
+        bundles.append(_bundle(budget, layout, prefix, PurePosixPath(prefix).stem, _kind(prefix)))
+    return IosApp((path,), info, tuple(bundles), layout.resource_bundles())
+
+
+def _bundle(budget: _Budget, layout: _Layout, prefix: str, name: str, kind: str) -> CodeBundle:
+    own = layout.owned.get(prefix, [])
+    binaries = []
+    for n in own:
+        if "/" in n[len(prefix) :] and not n.endswith(".dylib"):
+            continue  # only top-level files and dylibs are this bundle's code
+        if not macho.is_macho(budget.source.head(n, 8)):
+            continue  # read whole files only when they are code
+        binaries.append(_binary(n, budget.code(n)))
+    manifests = tuple(
+        _manifest(n, budget.data(n))
+        for n in own
+        if PurePosixPath(n).name == MANIFEST
+        and (n == prefix + MANIFEST or _in_resource_bundle(n, prefix))
+    )
+    own_info = None
+    if kind in ("extension", "nested-app") and prefix + "Info.plist" in layout.names:
+        try:
+            own_info = _plist(budget.data(prefix + "Info.plist"))
+        except LoadError:
+            raise  # a size limit: refuse the app, as for every other file
+        except ValueError:
+            own_info = None
+    localized = frozenset(
+        key
+        for n in own
+        if kind != "framework" and _is_info_strings(n[len(prefix) :])
+        for key in _strings_keys(budget.data(n))
+    )
+    return CodeBundle(
+        prefix.rstrip("/"),
+        name,
+        kind,
+        tuple(binaries),
+        manifests,
+        own_info,
+        layout.host_of(prefix),
+        localized,
+    )
+
+
+def _binary(name: str, data: bytes) -> Binary:
+    try:
+        return Binary(
+            name, frozenset(macho.imported_symbols(data)), frozenset(macho.selector_names(data))
+        )
+    except macho.MachOError as e:
+        return Binary(name, frozenset(), Binary.names_in(data), error=str(e))
 
 
 def _bundle_folder(name: str) -> str:
@@ -228,12 +256,6 @@ def _bundle_folder(name: str) -> str:
         if part.endswith(".bundle"):
             return "/".join(parts[: i + 1])
     return ""
-
-
-def _read(source: _Source, name: str) -> bytes:
-    if source.size(name) > MAX_FILE:
-        raise LoadError(f"{name} is larger than {MAX_FILE >> 20} MiB; refusing to read it")
-    return source.read(name)
 
 
 def _manifest(name: str, data: bytes) -> PrivacyManifest:

@@ -3,10 +3,12 @@
     python scripts/watch_rules.py [--report report.md]
 
 Every link in the rule data (knowledge/rules.toml, fixes.toml and checklist.toml) is fetched,
-reduced to its readable text, and compared with the copy saved in .github/rule-sources/ the
-last time. Changed pages are saved and listed in the report with a diff, so a maintainer can
-see what moved and update the rule data. The weekly workflow .github/workflows/rule-watch.yml
-runs this and opens a pull request with the new copies and the report.
+reduced to its readable text, and compared with the fingerprint (SHA-256) recorded in
+.github/rule-sources.json the last time. Changed pages are listed in the report, with a diff
+when the text from the last run is in the local copy folder (.rule-sources/, or
+$RULE_SOURCES_CACHE). The repository keeps only fingerprints, never the pages themselves; the
+weekly workflow .github/workflows/rule-watch.yml keeps the copies in its Actions cache, runs
+this, and opens a pull request with the new fingerprints and the report.
 
 This is maintainer tooling: readytoship itself never connects to the network.
 """
@@ -15,8 +17,10 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import hashlib
 import http.client
 import json
+import os
 import re
 import sys
 import time
@@ -32,7 +36,9 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 KNOWLEDGE = ROOT / "src" / "readytoship" / "knowledge"
-SNAPSHOTS = ROOT / ".github" / "rule-sources"
+FINGERPRINTS = ROOT / ".github" / "rule-sources.json"
+# The page text from the last run, for diffs. Not committed: the pages belong to their publishers.
+SNAPSHOTS = Path(os.environ.get("RULE_SOURCES_CACHE") or ROOT / ".rule-sources")
 USER_AGENT = "readytoship-rule-watch (+https://github.com/msr2604/readytoship)"
 DIFF_LINES = 80  # per page in the report; the saved snapshot has the rest
 
@@ -255,23 +261,48 @@ def fetch(url: str, attempts: int = 3) -> str:
     raise AssertionError("unreachable")
 
 
+def fingerprint(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def load_fingerprints() -> dict[str, str]:
+    if not FINGERPRINTS.exists():
+        return {}
+    data: dict[str, str] = json.loads(FINGERPRINTS.read_text(encoding="utf-8"))
+    return data
+
+
+def save_fingerprints(prints: Mapping[str, str]) -> None:
+    text = json.dumps(dict(sorted(prints.items())), indent=1) + "\n"
+    FINGERPRINTS.write_text(text, encoding="utf-8")
+
+
 def compare(url: str, text: str, result: Result) -> None:
-    path = snapshot_path(url)
-    if not text.strip():  # never replace a saved copy with nothing
+    if not text.strip():  # never replace a recorded page with nothing
         result.failed.append((url, "no text found on the page"))
         return
-    if not path.exists():
+    prints = load_fingerprints()
+    path = snapshot_path(url)
+    new = fingerprint(text)
+    old = prints.get(url)
+    if old is None:
         result.new.append(url)
-    else:
-        old = path.read_text(encoding="utf-8")
-        if old == text:
-            return
-        diff = difflib.unified_diff(
-            old.splitlines(), text.splitlines(), "before", "now", n=1, lineterm=""
-        )
-        result.changed.append((url, "\n".join(diff)))
+    elif old != new:
+        before = path.read_text(encoding="utf-8") if path.exists() else None
+        if before is not None and fingerprint(before) == old:
+            diff = "\n".join(
+                difflib.unified_diff(
+                    before.splitlines(), text.splitlines(), "before", "now", n=1, lineterm=""
+                )
+            )
+        else:
+            diff = "(No copy of the earlier text to compare with; read the page.)"
+        result.changed.append((url, diff))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+    if old != new:
+        prints[url] = new
+        save_fingerprints(prints)
 
 
 def report(result: Result, cited: Mapping[str, list[str]]) -> str:
@@ -292,7 +323,7 @@ def report(result: Result, cited: Mapping[str, list[str]]) -> str:
         out += [shown.replace("```", "'''") + more, "```", ""]
     if result.failed:
         out += ["## Pages that could not be fetched", ""]
-        out += ["Their copies were kept; they will be tried again next week.", ""]
+        out += ["Their fingerprints were kept; they will be tried again next week.", ""]
         out += [
             f"- {url}: {error}, used by {', '.join(cited.get(url, ['?']))}"
             for url, error in result.failed
@@ -301,7 +332,7 @@ def report(result: Result, cited: Mapping[str, list[str]]) -> str:
     out += [
         "Before merging: read each change, update the rule data and checks on this branch if a",
         "rule moved, and set `checked` to today in every rules.toml section whose source you",
-        "re-read. If nothing in the rules changed, merging just saves the new page copies.",
+        "re-read. If nothing in the rules changed, merging just records the new fingerprints.",
         "GitHub holds CI on pull requests opened by Actions until a maintainer clicks",
         '"Approve and run workflows" on this pull request; the checks must pass to merge. See',
         "[CONTRIBUTING.md](https://github.com/msr2604/readytoship/blob/main/CONTRIBUTING.md).",
@@ -316,7 +347,7 @@ def fit(text: str, limit: int = 60_000) -> str:
     cut = text[:limit].rsplit("\n", 1)[0]
     if cut.count("```") % 2:  # don't leave a code block open
         cut += "\n```"
-    return cut + "\n\n(Report shortened; see the changed files in this pull request.)\n"
+    return cut + "\n\n(Report shortened; read the pages themselves for the rest.)\n"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -333,7 +364,10 @@ def main(argv: list[str] | None = None) -> int:
             (result.gone if e.code in (404, 410) else result.failed).append((url, f"HTTP {e.code}"))
         except (OSError, http.client.HTTPException, ValueError) as e:
             result.failed.append((url, f"{type(e).__name__}: {e}"))
-    # Pages no longer cited: drop their snapshots.
+    # Pages no longer cited: drop their fingerprints and copies.
+    prints = load_fingerprints()
+    if set(prints) - set(cited):
+        save_fingerprints({url: h for url, h in prints.items() if url in cited})
     keep = {snapshot_path(url) for url in cited}
     for path in SNAPSHOTS.glob("*.txt"):
         if path not in keep:

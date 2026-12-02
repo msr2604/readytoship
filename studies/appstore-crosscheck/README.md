@@ -16,7 +16,10 @@ reports on such an app is worth a second look. This check led to the changes in 
   purpose-string keys).
 - The App Store version and its last update date come from Apple's public iTunes lookup API.
 
-The scripts and raw results are kept outside the repository.
+The scripts and raw results are in this folder: `check.py` (privacy manifests in the source
+and App Store dates, written to `results.json`) and `purpose.py` (purpose-string keys, written
+to `purpose.jsonl`). Both need the GitHub CLI (`gh`), signed in. They are also in the study
+dataset ([DOI 10.5281/zenodo.24734295](https://doi.org/10.5281/zenodo.24734295)).
 
 ## Undeclared required-reason APIs (`privacy-manifest`)
 

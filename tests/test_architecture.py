@@ -24,7 +24,7 @@ ALLOWED: dict[str, set[str]] = {
     "android.formats": {"android.formats", "android.model", "core"},
     "android": {"android", "android.formats", "android.model", "android.checks", "core"},
     "android.checks": {"android.checks", "android.model", "android.formats", "core"},
-    "ios.formats": {"ios.formats"},
+    "ios.formats": {"ios.formats", "core"},
     "ios": {"ios", "ios.formats", "ios.model", "ios.privacy", "ios.checks", "core"},
     "ios.checks": {"ios.checks", "ios.model", "ios.privacy", "core"},
     "advice": {"core"},

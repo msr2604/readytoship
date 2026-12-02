@@ -324,11 +324,38 @@ def checklist(items: tuple[ChecklistItem, ...]) -> str:
 
 README = OUT.parent.parent / "README.md"
 _START, _END = "<!-- deadlines:start -->", "<!-- deadlines:end -->"
+_CHECKS_START, _CHECKS_END = "<!-- checks:start -->", "<!-- checks:end -->"
 
 
-def readme(book: RuleBook) -> str:
-    """README.md with its "Next store changes" table refreshed: the rules dated after the
-    rule data was last checked against its sources."""
+def _between(text: str, start: str, end: str, body: list[str]) -> str:
+    head, rest = text.split(start, 1)
+    _, tail = rest.split(end, 1)
+    return head + start + "\n" + "\n".join(body) + "\n" + end + tail
+
+
+def readme_checks(infos: list[CheckInfo]) -> list[str]:
+    """The README's list of checks, side by side per platform, so its count can't go stale."""
+    by_platform = {
+        p: [f"[{i.title}](docs/checks/{i.id}.md)" for i in infos if i.platform.value == p]
+        for p in PLATFORM
+    }
+    android, ios = by_platform["android"], by_platform["ios"]
+    count = f"{len(infos)} checks: {len(android)} for Android, {len(ios)} for iOS."
+    rows = max(len(android), len(ios))
+    android = android + [""] * (rows - len(android))
+    ios = ios + [""] * (rows - len(ios))
+    return [
+        count,
+        "",
+        "| Android | iOS |",
+        "|---|---|",
+        *(f"| {a} | {i} |" for a, i in zip(android, ios, strict=True)),
+    ]
+
+
+def readme(book: RuleBook, infos: list[CheckInfo]) -> str:
+    """README.md with its list of checks and its "Next store changes" table refreshed: the
+    rules dated after the rule data was last checked against its sources."""
     checked = max(c for k in book.sections() if (c := book.rule(k).checked) is not None)
     upcoming = [e for e in _events(book) if e[0] > checked]
     # Both stores: Google's dated rules, then Apple's changes that come with its next SDK.
@@ -348,9 +375,8 @@ def readme(book: RuleBook) -> str:
         ),
     ]
     text = README.read_text(encoding="utf-8")
-    head, rest = text.split(_START, 1)
-    _, tail = rest.split(_END, 1)
-    return head + _START + "\n" + "\n".join(rows) + "\n" + _END + tail
+    text = _between(text, _CHECKS_START, _CHECKS_END, readme_checks(infos))
+    return _between(text, _START, _END, rows)
 
 
 def render() -> dict[Path, str]:
@@ -362,7 +388,7 @@ def render() -> dict[Path, str]:
         OUT.parent / "checklist.md": checklist(load_checklist()),
     }
     files.update({OUT / f"{info.id}.md": page(info, book) for info in infos})
-    files[README] = readme(book)
+    files[README] = readme(book, infos)
     return files
 
 
