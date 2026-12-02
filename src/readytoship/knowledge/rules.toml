@@ -53,6 +53,18 @@ source = "https://developer.android.com/reference/android/R.attr#windowOptOutEdg
 android16_source = "https://developer.android.com/about/versions/16/behavior-changes-16"
 checked = 2026-11-30
 
+[android.release_build]
+# App stores don't accept apps marked debuggable (stated on the network security config page,
+# "Configure CAs for debugging"). Cleartext is off by default from API 28 and apps trust only
+# system CAs from API 24 (same page); Android's risk pages advise against app-wide cleartext
+# and broad FileProvider paths.
+source = "https://developer.android.com/privacy-and-security/security-config"
+network_config_source = "https://developer.android.com/privacy-and-security/security-config"
+cleartext_source = "https://developer.android.com/privacy-and-security/risks/cleartext-communications"
+file_provider_source = "https://developer.android.com/privacy-and-security/risks/file-providers"
+debuggable_source = "https://developer.android.com/privacy-and-security/risks/android-debuggable"
+checked = 2026-12-02
+
 [android.large_screen]
 # On screens of sw600dp or more, Android 16 ignores orientation, resizability and
 # aspect-ratio limits for apps that target API 36+. Games are exempt.
@@ -214,6 +226,12 @@ min_os = "13.0"
 min_os_since = 2026-09-09
 source = "https://developer.apple.com/news/upcoming-requirements/"
 checked = 2026-11-30
+
+[ios.uiwebview]
+# Apple news, 8 Oct 2020: new apps containing UIWebView are no longer accepted; the deadline
+# for app updates was extended with no new date announced.
+source = "https://developer.apple.com/news/?id=edwud51q"
+checked = 2026-12-02
 
 [ios.liquid_glass]
 # UIDesignRequiresCompatibility keeps the pre-iOS 26 look. Ignored when built for iOS 27+.

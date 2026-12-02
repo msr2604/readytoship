@@ -17,7 +17,13 @@ from typing import Any, BinaryIO
 
 from readytoship.android import manifest as manifest_mod
 from readytoship.android.formats import arsc, axml, bundle, elf
-from readytoship.android.model import AndroidApp, Manifest, NativeLib
+from readytoship.android.model import (
+    AndroidApp,
+    Manifest,
+    NativeLib,
+    NetworkConfig,
+    SharedPaths,
+)
 from readytoship.core import LoadError, freeze
 
 _LOCAL_HEADER = 30
@@ -55,6 +61,7 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
     features: list[Manifest] = []
     base_styles: arsc.StyleTable | None = None
     split_styles: list[arsc.StyleTable] = []
+    configs = _XmlConfigs()
     for path in paths:
         with _open_zip(path) as zf, path.open("rb") as raw:
             data = _read(zf, "AndroidManifest.xml", MANIFEST_MAX)
@@ -62,6 +69,7 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
             for info in zf.infolist():
                 if _is_lib(info):
                     libs.add(_native_lib(zf, raw, info))
+            configs.scan(zf, "res/", axml.parse)
             if manifest.split is None:
                 if base is not None:
                     raise LoadError("more than one base APK given; pass one base and its splits")
@@ -84,6 +92,8 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
         edge_to_edge_opt_outs=opt_outs,
         edge_to_edge_maybe=maybe,
         split_names=tuple(m.split for m in features if m.split),
+        network_configs=tuple(configs.network),
+        shared_paths=tuple(configs.paths),
     )
 
 
@@ -132,6 +142,8 @@ def load_bundle(path: Path) -> AndroidApp:
         base_styles = _styles(zf, "base/resources.pb", proto=True)
         split_styles = [t for n in module_tables if (t := _styles(zf, n, proto=True)) is not None]
         opt_outs, maybe = _opt_outs(base_styles, split_styles)
+        configs = _XmlConfigs()
+        configs.scan(zf, "base/res/", bundle.read_xml)
     return AndroidApp(
         (path,),
         manifest,
@@ -141,7 +153,104 @@ def load_bundle(path: Path) -> AndroidApp:
         bundletool_version=version,
         edge_to_edge_opt_outs=opt_outs,
         edge_to_edge_maybe=maybe,
+        network_configs=tuple(configs.network),
+        shared_paths=tuple(configs.paths),
     )
+
+
+XML_CONFIG_MAX = 1024 * 1024  # network security configs and FileProvider paths are tiny
+
+# FileProvider path elements; each shares a directory (its path attribute narrows it).
+_PATH_TAGS = (
+    "root-path",
+    "files-path",
+    "cache-path",
+    "external-path",
+    "external-files-path",
+    "external-cache-path",
+    "external-media-path",
+)
+_BROAD = ("", ".", "/", "./")
+
+
+def _marker(text: str) -> tuple[bytes, bytes]:
+    """The bytes a compiled XML file's string pool holds for text, in UTF-8 and UTF-16LE."""
+    return text.encode(), text.encode("utf-16-le")
+
+
+_NETWORK = _marker("network-security-config")
+_PATHS = _marker("-path")
+
+
+class _XmlConfigs:
+    """Network security configs and FileProvider path files found under res/. They are matched
+    by their root element rather than through the resource table, which is cheaper and works
+    when a resource shrinker renamed the files."""
+
+    def __init__(self) -> None:
+        self.network: list[NetworkConfig] = []
+        self.paths: list[SharedPaths] = []
+
+    def scan(
+        self, zf: zipfile.ZipFile, prefix: str, parse: Callable[[bytes], axml.Element]
+    ) -> None:
+        for info in zf.infolist():
+            name = info.filename
+            if not (name.startswith(prefix) and name.endswith(".xml")):
+                continue
+            if info.file_size > XML_CONFIG_MAX:
+                continue
+            with zf.open(info) as f:
+                data = f.read(XML_CONFIG_MAX)
+            is_network = any(m in data for m in _NETWORK)
+            if not is_network and not any(m in data for m in _PATHS):
+                continue
+            try:
+                root = parse(data)
+            except (axml.AxmlError, bundle.ProtoError):
+                continue
+            shown = name.removeprefix("base/")
+            if root.tag == "network-security-config":
+                self.network.append(_network_config(shown, root))
+            elif root.tag == "paths":
+                self.paths.append(SharedPaths(shown, _broad_paths(root)))
+
+
+def _network_config(path: str, root: axml.Element) -> NetworkConfig:
+    cleartext: list[str] = []
+    user_certs: list[str] = []
+
+    def visit(el: axml.Element, where: str) -> None:
+        value = el.attrs.get("cleartextTrafficPermitted")
+        if value is not None and value.as_bool() is True:
+            cleartext.append(where)
+        for anchors in el.find_all("trust-anchors"):
+            if any(
+                (c.attrs.get("src") and (c.attrs["src"].as_str() or "").strip() == "user")
+                for c in anchors.find_all("certificates")
+            ):
+                user_certs.append(where)
+        for child in el.find_all("domain-config"):
+            visit(child, "domain-config")
+
+    for el in root.find_all("base-config"):
+        visit(el, "base-config")
+    for el in root.find_all("domain-config"):
+        visit(el, "domain-config")
+    # <debug-overrides> apply only when android:debuggable is true, so they are skipped.
+    return NetworkConfig(path, tuple(dict.fromkeys(cleartext)), tuple(dict.fromkeys(user_certs)))
+
+
+def _broad_paths(root: axml.Element) -> tuple[str, ...]:
+    broad = []
+    for el in root.children:
+        if el.tag not in _PATH_TAGS:
+            continue
+        value = el.attrs.get("path")
+        shared = (value.as_str() if value is not None else "") or ""
+        if el.tag == "root-path" or shared.strip() in _BROAD:
+            broad.append(f'<{el.tag} path="{shared}">')
+    return tuple(broad)
 
 
 class _Libs:

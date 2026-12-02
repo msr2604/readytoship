@@ -4,6 +4,17 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
+## Unreleased
+
+### Added
+
+- `release-build` (Android): a debuggable release build is a blocker (app stores don't accept
+  it); notes for app-wide cleartext traffic, trusting user-added certificates outside
+  `<debug-overrides>`, and FileProvider paths that share the device root or a whole storage
+  area.
+- `uiwebview` (iOS): names the app or framework that still links UIWebView, which the App Store
+  no longer accepts in new apps.
+
 ## 0.5.3 - 2026-12-01
 
 ### Fixed

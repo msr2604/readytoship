@@ -5,6 +5,7 @@ from readytoship.ios.checks.liquid_glass import LiquidGlass
 from readytoship.ios.checks.privacy_manifest import PrivacyManifest
 from readytoship.ios.checks.privacy_reasons import PrivacyReasons
 from readytoship.ios.checks.sdk_manifests import SdkManifests
+from readytoship.ios.checks.uiwebview import UIWebViewUse
 from readytoship.ios.checks.upload_settings import UploadSettings
 from readytoship.ios.checks.usage_descriptions import UsageDescriptions
 from readytoship.ios.checks.xcode_sdk import XcodeSdk
@@ -18,6 +19,7 @@ CHECKS = (
     SdkManifests(),
     LiquidGlass(),
     IpadMultitasking(),
+    UIWebViewUse(),
 )
 
 __all__ = [
@@ -27,6 +29,7 @@ __all__ = [
     "PrivacyManifest",
     "PrivacyReasons",
     "SdkManifests",
+    "UIWebViewUse",
     "UploadSettings",
     "UsageDescriptions",
     "XcodeSdk",
