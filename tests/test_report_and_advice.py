@@ -73,6 +73,15 @@ def test_attaches_known_fix_and_owner() -> None:
     assert "app.json" not in advice.advisor([])(expo.with_(fix="")).fix  # only for RN apps
 
 
+def test_conscrypt_relro_finding_gets_the_upgrade_fix() -> None:
+    # Conscrypt 2.5.3 is aligned but its GNU_RELRO layout fails; 2.6.0 fixed it
+    # (google/conscrypt#1558).
+    lib = "lib/arm64-v8a/libconscrypt_jni.so"
+    relro = (Evidence("elf", "GNU_RELRO ends at 0x203000, not a multiple of 0x4000"),)
+    found = advice.advisor([])(Finding("16kb-pages", Level.DUE, lib, "t", evidence=relro))
+    assert found.owner == "sdk:Conscrypt" and "2.6.0" in found.fix
+
+
 def test_every_known_fix_cites_a_source() -> None:
     for fix in advice.load_fixes():
         assert fix.source.startswith("https://"), fix

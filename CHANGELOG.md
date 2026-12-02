@@ -4,10 +4,14 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
-## Unreleased
+## 0.5.3 - 2026-12-01
 
 ### Fixed
 
+- `16kb-pages`: a `GNU_RELRO` finding on Conscrypt's `libconscrypt_jni.so` now names Conscrypt as
+  the owner and the fix (upgrade to 2.6.0 or newer). Version 2.5.3 is 16 KB aligned but its
+  `GNU_RELRO` layout fails; 2.6.0 fixed it (google/conscrypt#1558). Before, only the alignment
+  finding got this advice.
 - iOS: Objective-C selector names are read only from a binary's `__TEXT,__objc_methname`
   section, not from every selector-like string in the file. NativeScript embeds metadata for the
   whole iOS SDK, so `usage-descriptions` and `privacy-manifest` reported APIs the app never calls
