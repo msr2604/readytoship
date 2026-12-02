@@ -5,6 +5,7 @@ from readytoship.android.checks.foreground_services import ForegroundServices
 from readytoship.android.checks.large_screen import LargeScreen
 from readytoship.android.checks.page_size import PageSize
 from readytoship.android.checks.play_permissions import PlayPermissions
+from readytoship.android.checks.release_build import ReleaseBuild
 from readytoship.android.checks.target_api import TargetApi
 
 CHECKS = (
@@ -14,6 +15,7 @@ CHECKS = (
     EdgeToEdge(),
     ForegroundServices(),
     PlayPermissions(),
+    ReleaseBuild(),
 )
 
 __all__ = [
@@ -23,5 +25,6 @@ __all__ = [
     "LargeScreen",
     "PageSize",
     "PlayPermissions",
+    "ReleaseBuild",
     "TargetApi",
 ]

@@ -11,6 +11,7 @@ from readytoship.android.model import (
     FormFactor,
     Manifest,
     Permission,
+    Provider,
     Service,
 )
 
@@ -126,6 +127,27 @@ def from_tree(root: axml.Element) -> Manifest:
         required_split_types=tuple(
             t.strip() for t in (_str(root, "requiredSplitTypes") or "").split(",") if t.strip()
         ),
+        debuggable=_bool(app, "debuggable"),
+        uses_cleartext_traffic=_bool(app, "usesCleartextTraffic"),
+        has_network_security_config=app is not None and "networkSecurityConfig" in app.attrs,
+        providers=tuple(_provider(el, package) for el in (app.find_all("provider") if app else [])),
+    )
+
+
+# FileProvider classes; apps may also subclass them under their own name.
+FILE_PROVIDERS = frozenset(
+    {"androidx.core.content.FileProvider", "android.support.v4.content.FileProvider"}
+)
+FILE_PROVIDER_PATHS = "android.support.FILE_PROVIDER_PATHS"
+
+
+def _provider(el: axml.Element, package: str) -> Provider:
+    name = _full(_str(el, "name") or "?", package)
+    return Provider(
+        name=name,
+        exported=_bool(el, "exported"),
+        is_file_provider=name in FILE_PROVIDERS
+        or any(_str(m, "name") == FILE_PROVIDER_PATHS for m in el.find_all("meta-data")),
     )
 
 

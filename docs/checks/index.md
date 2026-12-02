@@ -13,6 +13,7 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`edge-to-edge`](edge-to-edge.md) | Android | Screens handle being drawn edge to edge | 0.2.0 |
 | [`foreground-services`](foreground-services.md) | Android | Foreground services have the permissions their types need | 0.3.0 |
 | [`play-permissions`](play-permissions.md) | Android | Restricted permissions have a Play Console declaration | 0.3.0 |
+| [`release-build`](release-build.md) | Android | Release build is not debuggable and keeps safe defaults | 0.6.0 |
 | [`xcode-sdk`](xcode-sdk.md) | iOS | Built with the Xcode, SDK and minimum iOS that uploads need | 0.2.0 |
 | [`upload-settings`](upload-settings.md) | iOS | Info.plist has the keys App Store Connect asks about | 0.2.0 |
 | [`usage-descriptions`](usage-descriptions.md) | iOS | Protected resources the code uses have purpose strings | 0.2.0 |
@@ -21,6 +22,7 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`sdk-manifests`](sdk-manifests.md) | iOS | Listed third-party SDKs ship privacy manifests | 0.2.0 |
 | [`liquid-glass`](liquid-glass.md) | iOS | Works without UIDesignRequiresCompatibility | 0.2.0 |
 | [`ipad-multitasking`](ipad-multitasking.md) | iOS | Works when iPhone and iPad windows are resized | 0.2.0 |
+| [`uiwebview`](uiwebview.md) | iOS | No code uses UIWebView | 0.6.0 |
 
 ## What each check reads
 
@@ -32,6 +34,7 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`edge-to-edge`](edge-to-edge.md) | Manifest, Resources |
 | [`foreground-services`](foreground-services.md) | Manifest |
 | [`play-permissions`](play-permissions.md) | Manifest |
+| [`release-build`](release-build.md) | Manifest, Resources |
 | [`xcode-sdk`](xcode-sdk.md) | Info.plist |
 | [`upload-settings`](upload-settings.md) | Info.plist |
 | [`usage-descriptions`](usage-descriptions.md) | Binaries, Info.plist |
@@ -40,6 +43,7 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`sdk-manifests`](sdk-manifests.md) | Frameworks and SDK bundles, Privacy manifests |
 | [`liquid-glass`](liquid-glass.md) | Info.plist |
 | [`ipad-multitasking`](ipad-multitasking.md) | Info.plist |
+| [`uiwebview`](uiwebview.md) | Executables |
 
 Levels are explained in [Reading the report](../getting-started.md#2-read-the-report).
 Every date is on the [deadlines](../deadlines.md) page.

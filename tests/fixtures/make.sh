@@ -22,3 +22,12 @@ unzip -p "$tmp/themed.apk" resources.arsc > themed.arsc
 "$aapt2" link --proto-format -I "$jar" --manifest themed.xml "$tmp/res.zip" -o "$tmp/themed-proto.zip"
 unzip -p "$tmp/themed-proto.zip" AndroidManifest.xml > themed-manifest.pb
 unzip -p "$tmp/themed-proto.zip" resources.pb > themed-resources.pb
+"$aapt2" compile --dir res-release -o "$tmp/release-res.zip"
+"$aapt2" link -I "$jar" --manifest release.xml "$tmp/release-res.zip" -o "$tmp/release.apk"
+unzip -p "$tmp/release.apk" AndroidManifest.xml > release.axml
+for x in network_security_config file_paths safe_paths; do
+  unzip -p "$tmp/release.apk" "res/xml/$x.xml" > "release-$x.axml"
+done
+"$aapt2" link --proto-format -I "$jar" --manifest release.xml "$tmp/release-res.zip" -o "$tmp/release-proto.zip"
+unzip -p "$tmp/release-proto.zip" AndroidManifest.xml > release-manifest.pb
+unzip -p "$tmp/release-proto.zip" res/xml/network_security_config.xml > release-network_security_config.pb

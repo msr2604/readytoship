@@ -50,6 +50,10 @@ ANDROID_ATTR_IDS = {
     0x01010599: "foregroundServiceType",
     0x01010591: "isSplitRequired",
     0x0101064E: "requiredSplitTypes",
+    0x0101000F: "debuggable",
+    0x01010010: "exported",
+    0x010104EC: "usesCleartextTraffic",
+    0x01010527: "networkSecurityConfig",
 }
 
 # android:windowOptOutEdgeToEdgeEnforcement, a theme attribute (read from resources.arsc).

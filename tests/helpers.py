@@ -47,9 +47,16 @@ class Lib:
     aligned: bool = True  # only matters when stored
 
 
-def apk(path: Path, manifest_bytes: bytes, libs: tuple[Lib, ...] = ()) -> Path:
+def apk(
+    path: Path,
+    manifest_bytes: bytes,
+    libs: tuple[Lib, ...] = (),
+    files: dict[str, bytes] | None = None,
+) -> Path:
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("AndroidManifest.xml", manifest_bytes, zipfile.ZIP_DEFLATED)
+        for name, data in (files or {}).items():
+            zf.writestr(name, data, zipfile.ZIP_DEFLATED)
         for lib in libs:
             info = zipfile.ZipInfo(lib.path)
             info.compress_type = zipfile.ZIP_STORED if lib.stored else zipfile.ZIP_DEFLATED
@@ -102,9 +109,12 @@ def aab(
     libs: dict[str, bytes] | None = None,
     config: bytes | None = None,
     resources_pb: bytes | None = None,
+    files: dict[str, bytes] | None = None,
 ) -> Path:
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("base/manifest/AndroidManifest.xml", manifest_pb)
+        for name, data in (files or {}).items():
+            zf.writestr(name, data)
         for name, data in (libs or {}).items():
             zf.writestr(f"base/lib/{name}", data)
         if config is not None:

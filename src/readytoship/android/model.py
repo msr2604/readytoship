@@ -61,6 +61,34 @@ class Service:
 
 
 @dataclass(frozen=True)
+class Provider:
+    name: str
+    exported: bool | None  # android:exported; None when not set
+    is_file_provider: bool  # androidx (or support-library) FileProvider, or a subclass named so
+
+
+@dataclass(frozen=True)
+class NetworkConfig:
+    """A compiled network security config: res/xml/*.xml with a <network-security-config> root."""
+
+    path: str
+    cleartext: tuple[
+        str, ...
+    ] = ()  # where cleartextTrafficPermitted="true": "base-config", "domain-config (example.com)"
+    user_certs: tuple[
+        str, ...
+    ] = ()  # where <certificates src="user"> is trusted outside <debug-overrides>
+
+
+@dataclass(frozen=True)
+class SharedPaths:
+    """A FileProvider paths file (res/xml/*.xml whose root is <paths>)."""
+
+    path: str
+    broad: tuple[str, ...] = ()  # entries that share the device root or a whole storage area
+
+
+@dataclass(frozen=True)
 class Activity:
     name: str
     is_launcher: bool
@@ -108,6 +136,10 @@ class Manifest:
     # types bundletool records in android:requiredSplitTypes ("base__abi", "base__density").
     is_split_required: bool = False
     required_split_types: tuple[str, ...] = ()
+    debuggable: bool | None = None  # <application android:debuggable>
+    uses_cleartext_traffic: bool | None = None  # <application android:usesCleartextTraffic>
+    has_network_security_config: bool = False  # <application android:networkSecurityConfig>
+    providers: tuple[Provider, ...] = ()
 
     def requests(self, permission: str) -> bool:
         """The app requests this permission on current Android versions. One capped with
@@ -211,6 +243,8 @@ class AndroidApp:
     # Styles that set it through a resource reference readytoship couldn't resolve.
     edge_to_edge_maybe: Mapping[int, str] = field(default_factory=dict)
     split_names: tuple[str, ...] = ()  # android:split of each split APK given ("config.x86_64")
+    network_configs: tuple[NetworkConfig, ...] = ()
+    shared_paths: tuple[SharedPaths, ...] = ()
 
     @property
     def identity(self) -> Identity:
