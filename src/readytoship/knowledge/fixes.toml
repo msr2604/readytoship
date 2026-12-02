@@ -60,6 +60,14 @@ source = "https://github.com/google/conscrypt/releases/tag/2.6.0"
 
 [[fix]]
 check = "16kb-pages"
+evidence = "GNU_RELRO"
+subject_glob = "*/libconscrypt_jni.so"
+owner = "sdk:Conscrypt"
+text = "Upgrade conscrypt-android to 2.6.0 or newer. Version 2.5.3 is 16 KB aligned but its GNU_RELRO segment shares a page with writable data; 2.6.0 fixed the layout."
+source = "https://github.com/google/conscrypt/issues/1558"
+
+[[fix]]
+check = "16kb-pages"
 evidence = "LOAD segment"
 subject_glob = "*/libjnidispatch.so"
 owner = "sdk:JNA"
