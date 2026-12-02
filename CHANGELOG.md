@@ -6,6 +6,10 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-01
+
+0.5.3 was prepared but never published; its changes ship in this release.
+
 ### Added
 
 - `release-build` (Android): a debuggable release build is a blocker (app stores don't accept
@@ -14,8 +18,8 @@ All notable changes to readytoship are listed here. The format follows
   area.
 - `uiwebview` (iOS): names the app or framework that still links UIWebView, which the App Store
   no longer accepts in new apps.
-
-## 0.5.3 - 2026-12-01
+- `usage-descriptions`: apps that ship NativeScript get a note that permissions requested from
+  JavaScript can't be seen in the binary and should be checked by hand.
 
 ### Fixed
 
@@ -28,11 +32,6 @@ All notable changes to readytoship are listed here. The format follows
   whole iOS SDK, so `usage-descriptions` and `privacy-manifest` reported APIs the app never calls
   (for example a tracking blocker and a Face ID note in oss-weather; found by the precision
   study). Binaries that can't be parsed are still searched as before.
-
-### Added
-
-- `usage-descriptions`: apps that ship NativeScript get a note that permissions requested from
-  JavaScript can't be seen in the binary and should be checked by hand.
 
 ### Changed
 
