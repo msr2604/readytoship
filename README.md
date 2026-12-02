@@ -65,7 +65,7 @@ build shows ([review checklist](docs/checklist.md)).
 ## ⚙️ In CI
 
 ```yaml
-- uses: msr2604/readytoship@v0.5.3
+- uses: msr2604/readytoship@v0.6.0
   with:
     app: app-release.aab
 ```
