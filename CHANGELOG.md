@@ -6,6 +6,8 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.6.1 - 2026-12-01
+
 ### Fixed
 
 - Android binary XML: an element's attributes must lie inside its own chunk, and elements may
