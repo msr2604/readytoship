@@ -18,12 +18,13 @@ _SELECTOR = re.compile(rb"(?<=\0)[A-Za-z_][A-Za-z0-9_:]{0,255}(?=\0)")
 class Binary:
     path: str  # relative to the .app
     symbols: frozenset[str]  # imported (undefined external) symbols
-    names: frozenset[bytes] = frozenset()  # NUL-delimited identifiers: Objective-C selectors
+    names: frozenset[bytes] = frozenset()  # Objective-C selectors (__objc_methname)
     error: str = ""  # why the binary couldn't be parsed; its symbols are then unknown
 
     @staticmethod
     def names_in(data: bytes) -> frozenset[bytes]:
-        """The selector-like strings in a binary; kept instead of the binary itself."""
+        """Every selector-like string in a binary. Used only when the binary can't be parsed;
+        otherwise names come from its __objc_methname section (macho.selector_names)."""
         return frozenset(_SELECTOR.findall(data))
 
     def has_selector(self, name: str) -> bool:

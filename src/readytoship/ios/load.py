@@ -174,7 +174,11 @@ def _build(path: Path, source: _Source) -> IosApp:
             data = _read(source, n)
             try:
                 binaries.append(
-                    Binary(n, frozenset(macho.imported_symbols(data)), Binary.names_in(data))
+                    Binary(
+                        n,
+                        frozenset(macho.imported_symbols(data)),
+                        frozenset(macho.selector_names(data)),
+                    )
                 )
             except macho.MachOError as e:
                 binaries.append(Binary(n, frozenset(), Binary.names_in(data), error=str(e)))

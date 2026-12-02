@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 from typing import Any
 
 from readytoship.core import (
@@ -227,6 +228,7 @@ class UsageDescriptions:
                     )
                 )
         findings += _unreadable(self.info.id, app, rule.source)
+        findings += _javascript_runtimes(self.info.id, app, rule.source)
         if findings:
             return findings
         return [
@@ -379,6 +381,28 @@ def _evidence(
 
 def _purpose(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+# Frameworks that let app code in JavaScript call any iOS API at run time. Their binaries carry
+# metadata for the whole SDK, not the calls the app makes, so purpose strings can't be judged.
+_JS_RUNTIMES = ("NativeScript.framework",)
+
+
+def _javascript_runtimes(check: str, app: IosApp, source: str) -> list[Finding]:
+    return [
+        Finding(
+            check,
+            Level.NOTE,
+            subject=f"{b.path}:javascript",
+            title=f"{b.name} lets JavaScript call iOS APIs; those calls weren't checked.",
+            detail="The app's JavaScript can request protected resources (camera, location, "
+            "calendars, tracking and others) that its binaries don't show. Check that every "
+            "permission the JavaScript requests has its purpose string in Info.plist.",
+            source=source,
+        )
+        for b in app.bundles
+        if b.kind == "framework" and PurePosixPath(b.path).name in _JS_RUNTIMES
+    ]
 
 
 def _unreadable(check: str, app: IosApp, source: str) -> list[Finding]:
