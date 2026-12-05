@@ -6,6 +6,8 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.6.2 - 2026-12-04
+
 ### Added
 
 - `xcode-sdk`: Apple's next upload rule, from April 2027: the iOS, tvOS, visionOS and watchOS
