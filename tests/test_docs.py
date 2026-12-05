@@ -75,14 +75,19 @@ def _conforms(value: Any, node: dict[str, Any], schema: dict[str, Any]) -> None:
         assert value in node["enum"]
 
 
-def test_docs_use_the_current_action_version() -> None:
+def test_docs_use_the_current_version() -> None:
     """The action installs the readytoship version it is referenced at, so examples must name a
-    release that has the action: the current one."""
-    import re
-
+    release that has the action: the current one. The pages in docs/ also name the tool's
+    version in prose ("installs readytoship 1.2.3") and in the JSON example."""
     from readytoship import __version__
 
-    pages = [ROOT / "README.md", *(ROOT / "docs").glob("*.md")]
-    for page in [*pages, ROOT / ".github" / "workflows" / "action-test.yml"]:
-        for ref in re.findall(r"msr2604/readytoship@v([0-9.]+)", page.read_text(encoding="utf-8")):
-            assert ref == __version__, f"{page.name} uses the action at v{ref}"
+    action = r"msr2604/readytoship@v(\d+\.\d+\.\d+)"
+    tool = r'readytoship(?: |", "version": ")(\d+\.\d+\.\d+)'
+    docs = sorted((ROOT / "docs").glob("*.md"))
+    # README.md names older versions on purpose, where it says which ones a study measured.
+    for page in [*docs, ROOT / "README.md", ROOT / ".github" / "workflows" / "action-test.yml"]:
+        text = page.read_text(encoding="utf-8")
+        found = re.findall(action, text) + (re.findall(tool, text) if page in docs else [])
+        assert all(v == __version__ for v in found), f"{page.name} names version {found}"
+        if page.name in ("ci.md", "output-formats.md"):
+            assert re.findall(tool, text), f"{page.name}: the version is no longer found"

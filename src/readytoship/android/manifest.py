@@ -103,6 +103,14 @@ def from_tree(root: axml.Element) -> Manifest:
         _activity(el, package, _bool(app, "resizeableActivity"), alias_launchers)
         for el in (app.find_all("activity") if app else [])
     )
+    form_factor = _form_factor(root)
+    by_reference = _by_reference(
+        app, "debuggable", "usesCleartextTraffic", "testOnly", "resizeableActivity"
+    )
+    if app is not None and _opt_out_by_reference(app):
+        by_reference += (RESIZE_OPT_OUT,)
+    if form_factor is None:
+        by_reference += ("required",)
     return Manifest(
         package=package,
         version_name=_str(root, "versionName") or "",
@@ -111,7 +119,7 @@ def from_tree(root: axml.Element) -> Manifest:
         target_sdk=target_sdk,
         target_sdk_is_reference=target_is_reference,
         is_game=category is not None and category.as_int() == axml.APP_CATEGORY_GAME,
-        form_factor=_form_factor(root),
+        form_factor=form_factor or FormFactor.PHONE,
         app_opts_out_of_resize=bool(app and _has_opt_out(app)),
         app_theme=app_theme,
         activities=activities,
@@ -131,6 +139,9 @@ def from_tree(root: axml.Element) -> Manifest:
         uses_cleartext_traffic=_bool(app, "usesCleartextTraffic"),
         has_network_security_config=app is not None and "networkSecurityConfig" in app.attrs,
         providers=tuple(_provider(el, package) for el in (app.find_all("provider") if app else [])),
+        test_only=_bool(app, "testOnly"),
+        max_sdk=_int(uses_sdk, "maxSdkVersion"),
+        by_reference=by_reference,
     )
 
 
@@ -167,15 +178,25 @@ def _service(el: axml.Element, package: str) -> Service:
         ),
         permission=_str(el, "permission"),
         types_by_reference=value is not None and value.is_reference,
+        unknown_types=(flags or 0) & 0xFFFFFFFF & ~sum(FOREGROUND_SERVICE_TYPES),
     )
 
 
-def _form_factor(root: axml.Element) -> FormFactor:
+def _form_factor(root: axml.Element) -> FormFactor | None:
+    """The form factor a <uses-feature> declares, FormFactor.PHONE when none does. A feature
+    whose android:required is set through an unresolved reference doesn't count, and without
+    another one the result is None: the caller judges the app as a phone app, whose rules are
+    the strictest, rather than give it a watch's or a TV's on a value it couldn't read."""
+    unknown = False
     for feature in root.find_all("uses-feature"):
         name = _str(feature, "name")
-        if name in FORM_FACTOR_FEATURES and _bool(feature, "required") is not False:
+        if name not in FORM_FACTOR_FEATURES:
+            continue
+        if _by_reference(feature, "required"):
+            unknown = True
+        elif _bool(feature, "required") is not False:
             return FORM_FACTOR_FEATURES[name]
-    return FormFactor.PHONE
+    return None if unknown else FormFactor.PHONE
 
 
 def _full(name: str, package: str) -> str:
@@ -204,6 +225,8 @@ def _activity(
         max_aspect=_float(el, "maxAspectRatio"),
         opts_out_of_resize=_has_opt_out(el),
         theme=_ref(el, "theme"),
+        by_reference=_by_reference(el, "resizeableActivity", "minAspectRatio", "maxAspectRatio")
+        + ((RESIZE_OPT_OUT,) if _opt_out_by_reference(el) else ()),
     )
 
 
@@ -221,6 +244,20 @@ def _has_opt_out(el: axml.Element) -> bool:
         _str(p, "name") == RESIZE_OPT_OUT and _bool(p, "value") is True
         for p in el.find_all("property")
     )
+
+
+def _opt_out_by_reference(el: axml.Element) -> bool:
+    return any(
+        _str(p, "name") == RESIZE_OPT_OUT and _by_reference(p, "value")
+        for p in el.find_all("property")
+    )
+
+
+def _by_reference(el: axml.Element | None, *names: str) -> tuple[str, ...]:
+    """Which of these attributes are set through a resource reference. The loader replaces
+    the references it can resolve (to a bool resource), so these are the ones it couldn't,
+    and their values aren't known."""
+    return tuple(n for n in names if (v := _value(el, n)) is not None and v.is_reference)
 
 
 def _value(el: axml.Element | None, name: str) -> axml.Value | None:

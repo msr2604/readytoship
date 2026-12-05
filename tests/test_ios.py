@@ -100,27 +100,39 @@ def test_load_errors(tmp_path: Path) -> None:
 # --- xcode-sdk, liquid-glass, ipad-multitasking ----------------------------------------
 
 
+# A build that also meets the rule Apple announced for April 2027 (review 5: the default
+# build, on the iOS 26 SDK, is due).
+NEXT = {"DTXcode": "2700", "DTSDKName": "iphoneos27.0"}
+
+
 def test_build_toolchain(tmp_path: Path, ctx: Ctx) -> None:
     check = XcodeSdk()
-    assert _levels(check.run(_app(tmp_path / "a", {}), ctx())) == [Level.OK]
+    assert _levels(check.run(_app(tmp_path / "a", {}, **NEXT), ctx())) == [Level.OK]
     old = check.run(_app(tmp_path / "b", {}, DTXcode="1640", DTSDKName="iphoneos18.4"), ctx())
     assert {f.subject: f.level for f in old} == {"xcode": Level.BLOCKER, "sdk": Level.BLOCKER}
-    low = check.run(_app(tmp_path / "c", {}, MinimumOSVersion="12.0"), ctx())
+    low = check.run(_app(tmp_path / "c", {}, MinimumOSVersion="12.0", **NEXT), ctx())
     assert _levels(low) == [Level.BLOCKER]
-    sim = check.run(_app(tmp_path / "d", {}, DTSDKName="iphonesimulator26.0"), ctx())
+    sim = check.run(
+        _app(tmp_path / "d", {}, DTXcode="2700", DTSDKName="iphonesimulator27.0"), ctx()
+    )
     assert _levels(sim) == [Level.NOTE]
 
 
 def test_each_upload_rule_has_its_own_start_date(tmp_path: Path, ctx: Ctx) -> None:
     check = XcodeSdk()
     between = ctx(date(2026, 6, 1))  # after the Xcode 26 rule, before the iOS 13 minimum
-    low = check.run(_app(tmp_path / "a", {}, MinimumOSVersion="12.0"), between)
+    low = check.run(_app(tmp_path / "a", {}, MinimumOSVersion="12.0", **NEXT), between)
     assert _levels(low) == [Level.DUE]
     # Each problem keeps its own level, so a refusal today isn't mixed with a future one.
     old = check.run(_app(tmp_path / "b", {}, DTXcode="1640", MinimumOSVersion="12.0"), between)
-    assert {f.subject: f.level for f in old} == {"xcode": Level.BLOCKER, "minimum-os": Level.DUE}
+    assert {f.subject: f.level for f in old} == {
+        "xcode": Level.BLOCKER,
+        "minimum-os": Level.DUE,
+        "next-sdk": Level.DUE,  # review 5: the iOS 26 SDK meets today's rule, not April 2027's
+    }
     watch = check.run(
-        _app(tmp_path / "c", {}, DTSDKName="watchos26.0", MinimumOSVersion="9.0"), ctx()
+        _app(tmp_path / "c", {}, DTXcode="2700", DTSDKName="watchos27.0", MinimumOSVersion="9.0"),
+        ctx(),
     )
     assert _levels(watch) == [Level.OK]
     old_watch = check.run(_app(tmp_path / "d", {}, DTSDKName="watchos11.0"), ctx())
@@ -160,7 +172,7 @@ def test_upload_settings(tmp_path: Path, ctx: Ctx) -> None:
     )
     found = {f.subject: f.level for f in check.run(bare, ctx())}
     assert found == {
-        "launch-screen": Level.BREAKS,
+        "launch-screen": Level.DUE,  # review 5: uploads need the iOS 27 SDK from April 2027
         "export-compliance": Level.NOTE,
         "ats-arbitrary-loads": Level.NOTE,
     }

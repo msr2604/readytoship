@@ -3,7 +3,17 @@ limits for apps that target API 36+, with an opt-out that ends at API 37 (games 
 
 from __future__ import annotations
 
-from readytoship.android.model import REFERENCE, Activity, AndroidApp, FormFactor
+import calendar
+from collections.abc import Sequence
+from datetime import date
+
+from readytoship.android.model import (
+    REFERENCE,
+    RESIZE_OPT_OUT,
+    Activity,
+    AndroidApp,
+    FormFactor,
+)
 from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 
 OPT_OUT = "PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
@@ -20,6 +30,10 @@ NOT_LARGE = {
     FormFactor.WEAR: "Wear OS watches",
     FormFactor.TV: "Android TV (a TV's smallest width is under 600dp)",
 }
+KEPT = (
+    " A limit that still applies usually shows as one of them on a foldable; the manifest "
+    "can't confirm it."
+)
 GAME_CATEGORY_NOTE = (
     "If the app is in a game category in Play Console, Google Play sets "
     'android:appCategory="game" in the APKs it builds from this bundle and games are exempt.'
@@ -31,24 +45,32 @@ DOC = CheckDoc(
     what="Lists the activities that lock their orientation (`screenOrientation`), refuse to "
     'resize (`resizeableActivity="false"`) or limit their aspect ratio, and says whether '
     "each limit still applies at the app's target API.",
-    why="On displays at least 600dp wide (tablets, unfolded foldables, desktop windows), Android "
+    why="On displays with a smallest width of 600dp or more (tablets, unfolded foldables, "
+    "desktop windows), Android "
     "ignores these limits for apps that target API {android.large_screen.applies_from_target}. "
     "The `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` property is an opt-out until the app "
     "targets API {android.large_screen.opt_out_removed_at_target}, though Google's pages "
     "disagree on whether it keeps orientation locks. A screen built for one orientation can "
     "then be stretched, cut off or lose its state. Games are exempt.\n\n"
-    "From {android.large_screen.play_adaptive_from}, Google Play also requires new apps and "
-    "updates to meet its adaptive quality bar on foldables (no letterboxing), and games from "
-    "{android.large_screen.play_games_from}.",
+    "Google Play also requires new apps and updates to meet its adaptive quality bar on "
+    "foldables (no letterboxing or compatibility modes) from "
+    "{android.large_screen.play_adaptive_since}, and games to meet theirs from "
+    "{android.large_screen.play_games_since} (Google gives only the month; the day is "
+    "assumed). A limit that still applies on large screens, in an app below API "
+    "{android.large_screen.applies_from_target} or one that uses the opt-out, is **due** for "
+    "that reason, before the date and after it. It is never a blocker: the manifest shows the "
+    "limit, not whether the screen is letterboxed.",
     fix="Make each listed screen work in landscape and in resized windows and keep its state "
     "across configuration changes, then remove the limit. Test on a tablet or foldable "
     "emulator.",
-    example="""[BREAKS] large-screens: Screens work when large screens ignore orientation and size limits
-  - (breaks) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
+    example="""[DUE] large-screens: Screens work when large screens ignore orientation and size limits
+  - (due) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
       The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working
       when it targets API 37. Google's pages disagree on whether it keeps orientation locks before
-      then. Google Play also requires apps to fill foldable displays without letterboxing from April
-      2027.""",
+      then. From April 2027 (Google gave the month, not the day), Google Play requires new apps
+      and updates to fill foldable displays without letterboxing or compatibility modes. A limit
+      that still applies usually shows as one of them on a foldable; the manifest can't confirm
+      it.""",
     limitations=(
         "Only limits declared in the manifest are seen. Calls to `setRequestedOrientation()` in "
         "code are not.",
@@ -60,6 +82,9 @@ DOC = CheckDoc(
         "attribute the findings say so.",
         "The check reports limits. Whether a layout copes without them can only be seen on a "
         "device.",
+        "A limit set through a resource reference (`@bool/...`) is read from the app's "
+        "resource table when it has one value for every configuration; otherwise a note says "
+        "the value couldn't be read.",
     ),
 )
 
@@ -77,8 +102,10 @@ class LargeScreen:
         rule = ctx.rule("android.large_screen")
         applies: int = rule["applies_from_target"]
         no_opt_out: int = rule["opt_out_removed_at_target"]
-        play = (f"Google Play also requires apps to fill foldable displays without letterboxing "
-                f"from {rule['play_adaptive_from']}.")  # fmt: skip
+        play = (
+            f"{_when(rule['play_adaptive_since'], ctx.today)}, Google Play requires new apps and "
+            "updates to fill foldable displays without letterboxing or compatibility modes."
+        )
         m = app.manifest
         target = m.target_or_assumed(applies)  # unknown: judge as if the rule applies
 
@@ -100,14 +127,22 @@ class LargeScreen:
                     Level.NOTE,
                     subject="app",
                     title="Marked as a game, so Android keeps its large-screen limits.",
-                    detail='Games (android:appCategory="game") are exempt from the Android change, '
-                    "but Google Play requires games to meet its foldable quality standard from "
-                    f"{rule['play_games_from']}.",
-                    source=rule["play_source"],
+                    detail='Games (android:appCategory="game") are exempt from the Android change. '
+                    f"{_when(rule['play_games_since'], ctx.today)}, Google Play requires games "
+                    "to meet its quality standard for foldables.",
+                    source=rule["play_games_source"],
                 )
             ]
         findings = [self._by_reference(a, rule.source) for a in m.activities
                     if a.orientation == REFERENCE]  # fmt: skip
+        findings += [
+            self._unread(a.name, _short(a.name), a.by_reference, rule.source)
+            for a in m.activities
+            if a.by_reference
+        ]
+        app_wide = [n for n in m.by_reference if n in ("resizeableActivity", RESIZE_OPT_OUT)]
+        if app_wide:
+            findings.append(self._unread("app", "<application>", app_wide, rule.source))
         limited = [a for a in m.activities if a.restrictions]
         if not limited:
             return findings or [
@@ -123,6 +158,9 @@ class LargeScreen:
         for activity in limited:
             own = m.is_own_code(activity.name)
             opted = activity.opts_out_of_resize or m.app_opts_out_of_resize
+            # The limit still applies on large screens, which is what Google Play's rule is
+            # about; once Android ignores it, the screen fills the display and may break.
+            kept = target < applies or (opted and target < no_opt_out)
             if target < applies:
                 when = f"Tablets and foldables ignore this once the app targets API {applies}."
             elif target < no_opt_out and opted:
@@ -145,17 +183,17 @@ class LargeScreen:
             findings.append(
                 Finding(
                     self.info.id,
-                    Level.BREAKS if own else Level.NOTE,
+                    (Level.DUE if kept else Level.BREAKS) if own else Level.NOTE,
                     subject=activity.name,
                     title=f"{_short(activity.name)}{' (launcher)' if activity.is_launcher else ''} "
                     f"sets {', '.join(activity.restrictions)}.",
-                    detail=f"{when} {play}",
+                    detail=f"{when} {play}{KEPT if kept else ''}",
                     evidence=(
                         *(Evidence("manifest", r, activity.name) for r in activity.restrictions),
                         *((Evidence("manifest", OPT_OUT, activity.name),) if opted else ()),
                     ),
                     fix=FIX if own else LIBRARY_FIX,
-                    source=rule.source,
+                    source=rule["play_source"] if own and kept else rule.source,
                     tags=(
                         *(("launcher",) if activity.is_launcher else ()),
                         *(() if own else ("library",)),
@@ -176,6 +214,31 @@ class LargeScreen:
             fix="Check the value the reference resolves to on large screens.",
             source=source,
         )
+
+    def _unread(self, where: str, who: str, names: Sequence[str], source: str) -> Finding:
+        shown = ", ".join("the opt-out property" if n == RESIZE_OPT_OUT else n for n in names)
+        return Finding(
+            self.info.id,
+            Level.NOTE,
+            subject=f"{where}:reference",
+            title=f"{who} sets {shown} through a resource reference, which readytoship "
+            "couldn't resolve.",
+            detail="The value isn't read from the manifest, so a limit or an opt-out set this "
+            "way wasn't checked.",
+            evidence=tuple(Evidence("manifest", f"{n}=@...", where) for n in names),
+            fix="Check the value the reference resolves to, or set it in the manifest.",
+            source=source,
+        )
+
+
+def _when(day: date, today: date) -> str:
+    """How a sentence about a Google Play date starts: "From April 2027 (...)" until that
+    month is over, "Since April 2027" after it. Google gives the month; the day in the rule
+    data is assumed."""
+    month_end = day.replace(day=calendar.monthrange(day.year, day.month)[1])
+    if today > month_end:
+        return f"Since {day:%B %Y}"
+    return f"From {day:%B %Y} (Google gave the month, not the day)"
 
 
 def _short(name: str) -> str:

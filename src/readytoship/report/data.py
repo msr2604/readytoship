@@ -55,3 +55,12 @@ def to_dict(report: Report, frameworks: Sequence[str] = ()) -> dict[str, Any]:
 
 def render(report: Report, frameworks: Sequence[str] = ()) -> str:
     return json.dumps(to_dict(report, frameworks), indent=2) + "\n"
+
+
+def for_log(document: str) -> str:
+    """Serialized JSON (this report, or SARIF) that is safe to print in a CI log. GitHub
+    Actions reads "##[" anywhere in a log line as a workflow command, and text from the app can
+    hold it. So its second "#" is written as a \\u escape, which JSON parsers read back
+    unchanged. ("::" needs no care here: it is a command only at the start of a line, and a
+    JSON string never starts one.)"""
+    return document.replace("##[", "#\\u0023[")

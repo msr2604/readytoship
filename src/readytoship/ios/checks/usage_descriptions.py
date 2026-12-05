@@ -1,6 +1,6 @@
 """Code that accesses a protected resource needs a purpose string in Info.plist: without one
-the app crashes on access, and App Review rejects the app (App Store Connect flags it as
-ITMS-90683).
+access fails and may crash the app, and App Review rejects the app (App Store Connect flags it
+as ITMS-90683).
 
 Apple's key pages name the resource ("APIs that access the device's camera"), not symbols, so
 the classes and selectors below are readytoship's mapping. A class reference is treated as
@@ -31,10 +31,13 @@ from readytoship.ios.model import CodeBundle, IosApp, setting, settings
 
 DOC = CheckDoc(
     reads=("Binaries", "Info.plist"),
-    what="Looks for code that uses protected resources (camera, microphone, photos, location, "
-    "contacts, calendars, Bluetooth, Face ID, motion, speech, tracking, health) and checks "
-    "that Info.plist has the matching `NS…UsageDescription` purpose string.",
-    why="Without a purpose string, accessing the resource crashes the app (for calendars, iOS "
+    what="Looks for code that uses one of these protected resources: camera, microphone, "
+    "photos, location, contacts, calendars, reminders, Bluetooth, Face ID, motion, speech, "
+    "tracking, health, the media library, NFC and HomeKit. For each one the code uses, it "
+    "checks that Info.plist has the matching purpose string (`NS…UsageDescription`, "
+    "`NFCReaderUsageDescription`).",
+    why="Without a purpose string, attempts to access the resource fail and might crash the app "
+    "(for calendars, iOS "
     "17 and later deny the request instead), and App Review rejects apps whose code accesses "
     "these resources without one; App Store Connect also "
     "flags it on upload (ITMS-90683). Code in SDKs counts, even for features the app never "
@@ -44,11 +47,18 @@ DOC = CheckDoc(
     example="""[BLOCKER] usage-descriptions: Protected resources the code uses have purpose strings
   - (blocker) Code uses the camera (Runner: AVCapturePhotoOutput) but Info.plist has no NSCameraUsageDescription.""",
     limitations=(
+        "Only the resources listed above are checked. Other purpose strings (the local network, "
+        "Siri and others) are not, so a pass doesn't mean every purpose string is there.",
         "Use is found from imported classes and symbols. A selector name on its own is weaker "
         "evidence and is reported as a note.",
+        "The camera and the microphone are found from the capture classes that only make sense "
+        "for one of them (outputs, the preview layer, the document camera, ARKit's session). "
+        "`AVCaptureSession` and `AVCaptureDevice` alone serve both, and the torch, so they don't "
+        "count.",
         "Calendars and tracking are judged by the selectors that request access "
         "(`requestFullAccessToEventsWithCompletion:`, `requestWriteOnlyAccessToEventsWithCompletion:`, "
-        "`requestAccessToEntityType:completion:`, `requestTrackingAuthorizationWithCompletionHandler:`). "
+        "`requestAccessToEntityType:completion:`, `requestTrackingAuthorizationWithCompletionHandler:`, "
+        "`requestTrackingAuthorizationPreferringExpandedInterface:additionalInformationAction:completionHandler:`). "
         "`EKEventStore` or `ATTrackingManager` alone is only a note: presenting EventKitUI's editor "
         "needs no calendar access on iOS 17 and later, and reading the tracking status needs no "
         "purpose string.",
@@ -64,7 +74,9 @@ DOC = CheckDoc(
 )
 
 
-CRASHES = "access crashes the app"
+# Apple, "Requesting access to protected resources": without a valid purpose string "attempts
+# to access the resource fail, and might cause your app to crash".
+FAILS = "attempts to access the resource fail and might crash the app"
 
 
 @dataclass(frozen=True)
@@ -82,7 +94,7 @@ class Resource:
     shared: tuple[str, ...] = ()
     shared_with: tuple[str, ...] = ()
     legacy: tuple[str, ...] = ()  # older keys iOS no longer honours: requests are denied
-    effect: str = CRASHES  # what happens without the key
+    effect: str = FAILS  # what happens without the key
 
 
 def _c(*names: str) -> tuple[str, ...]:
@@ -90,16 +102,30 @@ def _c(*names: str) -> tuple[str, ...]:
 
 
 RESOURCES = (
+    # Classes that only make sense with the camera: a QR scanner needs no more than a metadata
+    # output and a preview layer. AVCaptureSession and AVCaptureDevice are left out: they also
+    # record audio and switch the torch, which need no camera purpose string.
     Resource(
         ("NSCameraUsageDescription",),
         "the camera",
-        _c("AVCapturePhotoOutput", "AVCaptureVideoDataOutput", "AVCaptureMovieFileOutput"),
+        _c(
+            "AVCapturePhotoOutput",
+            "AVCaptureVideoDataOutput",
+            "AVCaptureMovieFileOutput",
+            "AVCaptureMetadataOutput",
+            "AVCaptureDepthDataOutput",
+            "AVCaptureStillImageOutput",
+            "AVCaptureVideoPreviewLayer",
+            "VNDocumentCameraViewController",
+            "ARSession",
+        ),
     ),
     Resource(
         ("NSMicrophoneUsageDescription",),
         "the microphone",
-        _c("AVAudioRecorder"),
-        ("requestRecordPermission:",),
+        _c("AVAudioRecorder", "AVCaptureAudioDataOutput"),
+        # AVAudioSession's request, and AVAudioApplication's since iOS 17.
+        ("requestRecordPermission:", "requestRecordPermissionWithCompletionHandler:"),
     ),
     # Reading photos (PHAsset) needs full access. PHPhotoLibrary alone is also how apps save
     # images, which needs only the add-only key (cross-check 2026-12-01: App Store apps such as
@@ -173,7 +199,12 @@ RESOURCES = (
     Resource(
         ("NSUserTrackingUsageDescription",),
         "tracking (AppTrackingTransparency)",
-        requests=("requestTrackingAuthorizationWithCompletionHandler:",),
+        requests=(
+            "requestTrackingAuthorizationWithCompletionHandler:",
+            # iOS 27.2: the request with an Additional Information button.
+            "requestTrackingAuthorizationPreferringExpandedInterface:"
+            "additionalInformationAction:completionHandler:",
+        ),
         weak_classes=_c("ATTrackingManager"),
     ),
     Resource(
@@ -181,6 +212,18 @@ RESOURCES = (
         "health data",
         _c("HKHealthStore"),
     ),
+    Resource(("NSAppleMusicUsageDescription",), "the media library", _c("MPMediaLibrary")),
+    Resource(
+        ("NFCReaderUsageDescription",),
+        "NFC",
+        _c(
+            "NFCNDEFReaderSession",
+            "NFCTagReaderSession",
+            "NFCVASReaderSession",
+            "NFCPaymentTagReaderSession",
+        ),
+    ),
+    Resource(("NSHomeKitUsageDescription",), "HomeKit data", _c("HMHomeManager")),
 )
 
 
@@ -236,7 +279,8 @@ class UsageDescriptions:
                 self.info.id,
                 Level.OK,
                 "app",
-                "Every protected resource the code uses has a purpose string.",
+                "Each protected resource readytoship checks for has a purpose string where the "
+                "code uses it.",
                 source=rule.source,
             )
         ]
@@ -259,9 +303,10 @@ class UsageDescriptions:
         if empty and not only_localized:
             level = Level.NOTE
             why = (
-                "The key is there but its text is empty. App Store Connect accepts this "
-                "(accepted App Store apps ship like it), but iOS shows the user no reason, and "
-                "App Review asks for a clear one."
+                "The key is there but its text is empty. Apple's rule is that a purpose string "
+                "\"isn't blank and doesn't consist solely of whitespace characters\". App Store "
+                "Connect accepts this (accepted App Store apps ship like it), but iOS shows the "
+                "user no reason, and App Review asks for a clear one."
             )
         elif only_localized:
             level = Level.NOTE
@@ -326,7 +371,11 @@ def _has_any(info: Mapping[str, Any], keys: Sequence[str]) -> bool:
 def _devices(app: IosApp) -> tuple[str, ...]:
     families = app.info.get("UIDeviceFamily", ())
     names = {1: "iphone", 2: "ipad"}
-    found = tuple(names[f] for f in families if f in names) if is_array(families) else ()
+    found = (
+        tuple(names[f] for f in families if isinstance(f, int) and f in names)
+        if is_array(families)
+        else ()
+    )
     return found or ("iphone",)
 
 
@@ -411,7 +460,7 @@ def _unreadable(check: str, app: IosApp, source: str) -> list[Finding]:
             check,
             Level.NOTE,
             subject=f"{b.path}:unreadable",
-            title=f"Couldn't read {b.path}; the APIs it uses weren't checked.",
+            title=f"Couldn't read {b.unread}; the APIs it uses weren't checked.",
             detail=f"The Mach-O file is malformed or of an unknown kind ({b.error}).",
             source=source,
         )

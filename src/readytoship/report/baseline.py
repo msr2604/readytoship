@@ -18,6 +18,7 @@ import hashlib
 import json
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import Any
 
 from readytoship.core import SUPPRESSED, Finding, Level, Report, UsageError
 
@@ -33,7 +34,7 @@ class Accepted(dict[str, Level]):
 
 
 def title_hash(f: Finding) -> str:
-    return hashlib.sha256(f.title.encode()).hexdigest()[:8]
+    return hashlib.sha256(f.title.encode(errors="surrogatepass")).hexdigest()[:8]
 
 
 def write(report: Report, path: Path) -> int:
@@ -61,8 +62,10 @@ def load(path: Path) -> tuple[str, Accepted]:
     """The app the baseline was written for ("<platform>:<app id>"), and the level (and title
     hash, when recorded) of each finding it accepts."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_repeats)
+    except RecursionError as e:
+        raise UsageError(f"cannot read baseline {path}: it is nested too deeply") from e
+    except (OSError, ValueError) as e:  # ValueError: not JSON, not UTF-8, or a repeated key
         raise UsageError(f"cannot read baseline {path}: {e}") from e
     if not isinstance(data, dict) or data.get("version") != VERSION:
         raise UsageError(f"{path} is not a readytoship baseline (version {VERSION})")
@@ -81,6 +84,17 @@ def load(path: Path) -> tuple[str, Accepted]:
         raise UsageError(f"{path}: {e}") from e
     hashes = {str(i): str(h) for i, h in titles.items() if str(i) in levels}
     return f"{platform}:{app}", Accepted(levels, hashes)
+
+
+def _no_repeats(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A JSON object as a dict, refusing a key that appears twice. JSON keeps the last one,
+    so a reviewer could read `"id": "note"` while a later `"id": "blocker"` is what applies."""
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"the key {key!r} appears twice")
+        out[key] = value
+    return out
 
 
 def suppressor(

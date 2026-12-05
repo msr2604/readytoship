@@ -16,14 +16,15 @@ DOC = CheckDoc(
     "and has said app updates that contain it will be refused once a new deadline is set.",
     fix="Move to WKWebView. When the use is in a framework, update the SDK it comes from; most "
     "removed UIWebView in 2020.",
-    example="""[BLOCKER] uiwebview: No code uses UIWebView
-  - (blocker) Frameworks/OldAds.framework links UIWebView.
-      New apps that contain UIWebView aren't accepted by the App Store.""",
+    example="""[DUE] uiwebview: No code uses UIWebView
+  - (due) Frameworks/OldAds.framework links UIWebView: refused for new apps, still accepted in updates until Apple sets a date.""",
     limitations=(
         "Use is found from the imported class symbol; code that looks the class up by name at "
         "run time (NSClassFromString) is not seen.",
-        "readytoship can't tell a new app from an update, so it reports what Apple says about "
-        "new apps.",
+        "UIWebView used only from a storyboard or nib is not seen.",
+        "readytoship can't tell a new app from an update, so the finding is due, not a "
+        "blocker: a new app is refused today, an update is not, and Apple has set no date for "
+        "updates.",
     ),
     since="0.6.0",
 )
@@ -48,11 +49,13 @@ class UIWebViewUse:
             findings.append(
                 Finding(
                     self.info.id,
-                    Level.BLOCKER,
+                    Level.DUE,
                     subject=bundle.label,
-                    title=f"{bundle.label} links UIWebView.",
-                    detail="New apps that contain UIWebView aren't accepted by the App Store; "
-                    "Apple extended the deadline for app updates without a new date.",
+                    title=f"{bundle.label} links UIWebView: refused for new apps, still "
+                    "accepted in updates until Apple sets a date.",
+                    detail="The App Store no longer accepts new apps that contain UIWebView. "
+                    "For app updates Apple extended its deadline beyond 2020 and has not "
+                    "announced a new one. readytoship can't tell a new app from an update.",
                     evidence=tuple(Evidence("symbol", SYMBOL, b.path) for b in users),
                     fix="Move to WKWebView, or update the SDK that brings in this code."
                     if bundle.kind == "framework"

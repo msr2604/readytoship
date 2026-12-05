@@ -22,9 +22,8 @@ UIWebView was deprecated in iOS 12. Apple stopped accepting new apps that contai
 ## Example
 
 ```text
-[BLOCKER] uiwebview: No code uses UIWebView
-  - (blocker) Frameworks/OldAds.framework links UIWebView.
-      New apps that contain UIWebView aren't accepted by the App Store.
+[DUE] uiwebview: No code uses UIWebView
+  - (due) Frameworks/OldAds.framework links UIWebView: refused for new apps, still accepted in updates until Apple sets a date.
 ```
 
 ## How to fix
@@ -34,7 +33,8 @@ Move to WKWebView. When the use is in a framework, update the SDK it comes from;
 ## Limitations
 
 - Use is found from the imported class symbol; code that looks the class up by name at run time (NSClassFromString) is not seen.
-- readytoship can't tell a new app from an update, so it reports what Apple says about new apps.
+- UIWebView used only from a storyboard or nib is not seen.
+- readytoship can't tell a new app from an update, so the finding is due, not a blocker: a new app is refused today, an update is not, and Apple has set no date for updates.
 
 ## References
 

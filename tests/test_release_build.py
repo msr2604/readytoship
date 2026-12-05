@@ -118,7 +118,7 @@ def test_uiwebview_in_a_framework_is_named(tmp_path: Path, ctx: Ctx) -> None:
         "Frameworks/OldAds.framework/OldAds": macho(["_OBJC_CLASS_$_UIWebView"]),
     }
     findings = UIWebViewUse().run(_ios(tmp_path, files), ctx())
-    assert _levels(findings) == [Level.BLOCKER]
+    assert _levels(findings) == [Level.DUE]  # refused for new apps only (review 5)
     assert "OldAds" in findings[0].subject
     assert "update the SDK" in (findings[0].fix or "")
 

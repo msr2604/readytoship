@@ -13,11 +13,11 @@ Release build is not debuggable and keeps safe defaults.
 
 ## What it does
 
-Reads `android:debuggable`, `android:usesCleartextTraffic` and `android:networkSecurityConfig` in the manifest, the compiled network security config, and FileProvider path files.
+Reads `android:debuggable`, `android:testOnly`, `android:usesCleartextTraffic` and `android:networkSecurityConfig` in the manifest, the compiled network security config, and FileProvider path files.
 
 ## Why it matters
 
-App stores don't accept apps marked debuggable. Since API 28 cleartext (http) traffic is off by default and, since API 24, apps trust only the system's certificate authorities; turning either back on for the whole app weakens every connection. Android's security guidance also warns against FileProvider paths that share the device root or a whole storage area.
+App stores don't accept apps marked debuggable, and a build marked `testOnly` (which Android Studio's Run button makes) installs only through adb and can't be published to Google Play. Since API 28 cleartext (http) traffic is off by default and, since API 24, apps trust only the system's certificate authorities; turning either back on for the whole app weakens every connection. Android's security guidance also warns against FileProvider paths that share the device root or a whole storage area.
 
 ## Example
 
@@ -29,19 +29,21 @@ App stores don't accept apps marked debuggable. Since API 28 cleartext (http) tr
 
 ## How to fix
 
-Build the release with `debuggable false`. Allow cleartext only for the domains that need it, in a `<domain-config>`. Trust user-added certificates only inside `<debug-overrides>`. Share named subdirectories from a FileProvider instead of `.` or `<root-path>`.
+Build the release with `debuggable false`, with Gradle or Build > Generate Signed App Bundle or APK rather than the Run button. Allow cleartext only for the domains that need it, in a `<domain-config>`. Trust user-added certificates only inside `<debug-overrides>`. Share named subdirectories from a FileProvider instead of `.` or `<root-path>`.
 
 ## Limitations
 
 - Network security configs and FileProvider paths are found by their root element under res/, not through the resource table, so a config the manifest doesn't use is still reported.
 - Domain names in a `<domain-config>` are not read.
 - Cleartext and certificate settings made in code (for example a custom TrustManager or an HTTP client that ignores the network security config) are not seen.
+- An attribute set through a resource reference (`@bool/...`) is read from the app's resource table when it has one value for every configuration; otherwise a note says the value couldn't be read.
 
 ## References
 
-- <https://developer.android.com/privacy-and-security/security-config> (checked 2026-12-02)
-- <https://developer.android.com/privacy-and-security/risks/cleartext-communications> (checked 2026-12-02)
-- <https://developer.android.com/privacy-and-security/risks/file-providers> (checked 2026-12-02)
-- <https://developer.android.com/privacy-and-security/risks/android-debuggable> (checked 2026-12-02)
+- <https://developer.android.com/privacy-and-security/security-config> (checked 2026-12-03)
+- <https://developer.android.com/privacy-and-security/risks/cleartext-communications> (checked 2026-12-03)
+- <https://developer.android.com/privacy-and-security/risks/file-providers> (checked 2026-12-03)
+- <https://developer.android.com/privacy-and-security/risks/android-debuggable> (checked 2026-12-03)
+- <https://developer.android.com/guide/topics/manifest/application-element> (checked 2026-12-03)
 
 Also: `readytoship explain release-build`.

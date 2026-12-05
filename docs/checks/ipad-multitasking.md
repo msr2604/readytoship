@@ -33,6 +33,7 @@ Support any window size and every orientation, test resizing, then remove the ke
 ## Limitations
 
 - An app that runs on iPhone only is reported too: TN3192 says the change applies on both iOS and iPadOS.
+- Checked only for iPhone and iPad builds (an `iphoneos` or `iphonesimulator` SDK, or an unknown one), not for tvOS, visionOS or watchOS.
 
 ## References
 

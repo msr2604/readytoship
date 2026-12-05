@@ -577,7 +577,8 @@ def test_other_form_factors_have_the_extension(ctx: Ctx) -> None:
                        features=["android.hardware.type.watch"])
     )  # fmt: skip
     assert _levels(TargetApi().run(_app(m), ctx(date(2026, 9, 15)))) == [Level.DUE]
-    assert _levels(TargetApi().run(_app(m), ctx(date(2026, 11, 1)))) == [Level.BLOCKER]
+    assert _levels(TargetApi().run(_app(m), ctx(date(2026, 11, 1)))) == [Level.DUE]
+    assert _levels(TargetApi().run(_app(m), ctx(date(2026, 11, 2)))) == [Level.BLOCKER]
 
 
 def test_next_target_level_is_due_before_its_deadline(ctx: Ctx) -> None:

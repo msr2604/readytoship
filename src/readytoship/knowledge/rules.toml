@@ -4,7 +4,7 @@
 [android.target_api]
 # Google Play target API level for new apps and app updates, per form factor.
 source = "https://support.google.com/googleplay/android-developer/answer/11926878"
-checked = 2026-11-30
+checked = 2026-12-03
 
 [android.target_api.phone]
 level = 36
@@ -27,7 +27,8 @@ extension_until = 2026-11-01   # the page offers extensions to this date
 [android.target_api.tv]
 level = 34
 deadline = 2025-08-31
-extension_until = 2026-11-01   # the page offers extensions to this date
+# No extension_until: the page's extension (to 2026-11-01) is for the levels that started in
+# 2026 and for keeping existing apps available, not for this one.
 
 [android.target_api.xr]
 level = 34
@@ -43,6 +44,15 @@ deadline = 2027-02-01          # updates without 16 KB support can't be released
 source = "https://developer.android.com/guide/practices/page-sizes"
 checked = 2026-11-30
 
+[android.native_64bit]
+# "For each native 32-bit architecture you support you must include the corresponding 64-bit
+# architecture." Not for APKs or bundles "not distributed to devices running Android 9 Pie or
+# later" (<uses-sdk android:maxSdkVersion="27">); multiple APKs are judged per release.
+pairs = { "armeabi-v7a" = "arm64-v8a", "x86" = "x86_64" }
+exempt_max_sdk = 27
+source = "https://developer.android.com/google/play/requirements/64-bit"
+checked = 2026-12-03
+
 [android.edge_to_edge]
 # Apps targeting API 35+ are drawn edge to edge. The theme attribute
 # android:windowOptOutEdgeToEdgeEnforcement opts out; for apps that target API 36 it is
@@ -57,13 +67,15 @@ checked = 2026-11-30
 # App stores don't accept apps marked debuggable (stated on the network security config page,
 # "Configure CAs for debugging"). Cleartext is off by default from API 28 and apps trust only
 # system CAs from API 24 (same page); Android's risk pages advise against app-wide cleartext
-# and broad FileProvider paths.
+# and broad FileProvider paths. android:testOnly: "This kind of APK only installs through
+# adb. You can't publish it to Google Play."
 source = "https://developer.android.com/privacy-and-security/security-config"
 network_config_source = "https://developer.android.com/privacy-and-security/security-config"
 cleartext_source = "https://developer.android.com/privacy-and-security/risks/cleartext-communications"
 file_provider_source = "https://developer.android.com/privacy-and-security/risks/file-providers"
 debuggable_source = "https://developer.android.com/privacy-and-security/risks/android-debuggable"
-checked = 2026-12-02
+test_only_source = "https://developer.android.com/guide/topics/manifest/application-element"
+checked = 2026-12-03
 
 [android.large_screen]
 # On screens of sw600dp or more, Android 16 ignores orientation, resizability and
@@ -72,11 +84,12 @@ applies_from_target = 36
 opt_out_removed_at_target = 37
 source = "https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability"
 # Google Play: apps must meet adaptive-quality Tier 3 on foldables (no letterboxing or
-# compatibility modes) to publish or update; games from later. Month precision only.
-play_adaptive_from = "April 2027"
-play_games_from = "August 2027"
+# compatibility modes) to publish or update; games meet their own Tier 3 from later.
+play_adaptive_since = 2027-04-30   # "April 2027": Google gives the month; the day is assumed
+play_games_since = 2027-08-31      # "August 2027", likewise
 play_source = "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards"
-checked = 2026-11-30
+play_games_source = "https://developer.android.com/blog/posts/elevating-game-quality-foldables-large-screens-google-play"
+checked = 2026-12-03
 
 [android.foreground_services]
 # Apps that target API 34+ must give each foreground service a type and request the matching
@@ -120,8 +133,9 @@ phoneCall = ["android.permission.MANAGE_OWN_CALLS"]
 [android.play_permissions]
 # Permissions Google Play restricts to some kinds of app, or allows only with a Play Console
 # declaration. readytoship can't see whether the declaration was made, so these are notes.
+# A rule the page announces for a later date ("Effective January 27, 2027") says so in `need`.
 source = "https://support.google.com/googleplay/android-developer/answer/9888170"
-checked = 2026-11-30
+checked = 2026-12-03
 
 [[android.play_permissions.restricted]]
 id = "exact-alarm"
@@ -164,6 +178,42 @@ fix = "Remove ACCESS_BACKGROUND_LOCATION if the feature works with location whil
 source = "https://support.google.com/googleplay/android-developer/answer/9799150"
 
 [[android.play_permissions.restricted]]
+# "Effective January 27, 2027". The declaration has no target level; the location button does.
+id = "precise-location"
+permissions = ["android.permission.ACCESS_FINE_LOCATION"]
+from_target = 0
+need = "From 2027-01-27, Google Play requires a Play Console declaration to use ACCESS_FINE_LOCATION, saying why coarse location or the Android location button isn't enough. Apps that target API 37 or higher must use the location button for one-time or infrequent location requests."
+fix = "Where the feature works with ACCESS_COARSE_LOCATION or the Android location button, use that and remove ACCESS_FINE_LOCATION. Otherwise complete the declaration in Play Console."
+source = "https://support.google.com/googleplay/android-developer/answer/9888170"
+
+[[android.play_permissions.restricted]]
+# "Effective January 27, 2027"; the preview of the updated article names the permission and level.
+id = "contacts"
+permissions = ["android.permission.READ_CONTACTS"]
+from_target = 37
+need = "From 2027-01-27, Google Play allows READ_CONTACTS in apps that target API 37 or higher only when the Android Contact Picker can't provide the app's core feature, with a Play Console declaration."
+fix = "Use the Android Contact Picker and remove READ_CONTACTS, or complete the declaration in Play Console."
+source = "https://support.google.com/googleplay/android-developer/answer/16909972"
+
+[[android.play_permissions.restricted]]
+# "Effective August 25, 2027"; the preview names the permission and the intents.
+id = "manage-contacts"
+permissions = ["android.permission.MANAGE_CONTACTS"]
+from_target = 0
+need = "From 2027-08-25, Google Play allows MANAGE_CONTACTS only when the platform's contact intents (ACTION_INSERT, ACTION_EDIT) can't provide the app's core feature; apps that target API 38 or higher must submit a Play Console declaration to use it."
+fix = "Add and edit contacts through the platform intents and remove MANAGE_CONTACTS, or complete the declaration in Play Console."
+source = "https://support.google.com/googleplay/android-developer/answer/16909972"
+
+[[android.play_permissions.restricted]]
+# "Effective August 25, 2027"; the preview names the permission.
+id = "local-network"
+permissions = ["android.permission.ACCESS_LOCAL_NETWORK"]
+from_target = 37
+need = "From 2027-08-25, Google Play allows ACCESS_LOCAL_NETWORK in apps that target API 37 or higher only when device pickers (such as NsdManager) can't provide the app's core feature, with a Play Console declaration."
+fix = "Find devices with a device picker and remove ACCESS_LOCAL_NETWORK, or complete the declaration in Play Console."
+source = "https://support.google.com/googleplay/android-developer/answer/16909972"
+
+[[android.play_permissions.restricted]]
 id = "install-packages"
 permissions = ["android.permission.REQUEST_INSTALL_PACKAGES"]
 from_target = 0
@@ -194,11 +244,16 @@ fix = "Check NotificationManager.canUseFullScreenIntent() before posting a full-
 source = "https://support.google.com/googleplay/android-developer/answer/13392821"
 
 [[android.play_permissions.restricted]]
+# The policy page reviews "all requests for body sensor permissions (both legacy and new
+# granular permissions)" too: BODY_SENSORS and BODY_SENSORS_BACKGROUND.
 id = "health"
-permissions = ["android.permission.health.*"]
+permissions = [
+  "android.permission.health.*", "android.permission.BODY_SENSORS",
+  "android.permission.BODY_SENSORS_BACKGROUND",
+]
 from_target = 0
-need = "Google Play allows Health Connect permissions only for apps with health and fitness features, and reviews each request through a Play Console declaration."
-fix = "Request in Play Console exactly the Health Connect permissions the manifest declares, with a justification for each."
+need = "Google Play allows Health Connect and body sensor permissions only for apps with health and fitness features, and reviews each request through a Play Console declaration."
+fix = "Request in Play Console exactly the health permissions the manifest declares, with a justification for each. Apps that target API 36 or higher use the android.permission.health.* permissions in place of BODY_SENSORS."
 source = "https://support.google.com/googleplay/android-developer/answer/12991134"
 
 [[android.play_permissions.restricted]]
@@ -224,8 +279,16 @@ min_sdk = 26
 sdk_since = 2026-04-28
 min_os = "13.0"
 min_os_since = 2026-09-09
-source = "https://developer.apple.com/news/upcoming-requirements/"
-checked = 2026-11-30
+source = "https://developer.apple.com/support/upcoming-requirements/"
+# The next step, from Apple's submitting page: "Starting April 2027 ... iOS and iPadOS apps
+# must be built with the iOS & iPadOS 27 SDK or later, and target iOS 15 or later", and the
+# tvOS, visionOS and watchOS 27 SDKs likewise. Apple gives the month, so the day is assumed,
+# and names no Xcode version.
+next_min_sdk = 27
+next_min_os = "15.0"
+next_deadline = 2027-04-01
+next_source = "https://developer.apple.com/app-store/submitting/"
+checked = 2026-12-03
 
 [ios.uiwebview]
 # Apple news, 8 Oct 2020: new apps containing UIWebView are no longer accepted; the deadline
@@ -234,10 +297,11 @@ source = "https://developer.apple.com/news/?id=edwud51q"
 checked = 2026-12-02
 
 [ios.liquid_glass]
-# UIDesignRequiresCompatibility keeps the pre-iOS 26 look. Ignored when built for iOS 27+.
+# UIDesignRequiresCompatibility keeps the pre-iOS 26 look. Ignored when built for iOS, iPadOS,
+# Mac Catalyst, macOS or tvOS 27 and later; the key doesn't exist on watchOS or visionOS.
 ignored_from_sdk = 27
 source = "https://developer.apple.com/documentation/bundleresources/information-property-list/uidesignrequirescompatibility"
-checked = 2026-11-30
+checked = 2026-12-03
 
 [ios.full_screen]
 # UIRequiresFullScreen (opting out of iPad multitasking and resizing) is deprecated in iOS 26
@@ -287,6 +351,26 @@ sdks = [
   "SVProgressHUD", "SwiftyGif", "SwiftyJSON", "Toast", "UnityFramework", "url_launcher",
   "url_launcher_ios", "video_player_avfoundation", "wakelock", "webview_flutter_wkwebview",
 ]
+
+[ios.privacy.sdk_aliases]
+# Apple: "Any version of a listed SDK, as well as any SDKs that repackage those on the list,
+# are included in the requirement." Each line is the name a listed SDK ships under today, then
+# its name on Apple's list, with the project's own page that states the rename.
+# React Native 0.82 changelog: "Change leftover references to hermes.framework to
+# hermesvm.framework" (github.com/facebook/react-native/blob/main/CHANGELOG.md).
+hermesvm = "hermes"
+# Charts 5.0.0 release notes: "Charts is now called DGCharts"
+# (github.com/ChartsOrg/Charts/releases/tag/5.0.0).
+DGCharts = "Charts"
+# The abseil pod builds a module named absl: s.module_name = 'absl'
+# (github.com/abseil/abseil-cpp/blob/master/absl/abseil.podspec.gen.py).
+absl = "Abseil"
+# path_provider 2.0.12 changelog: "Switches to the new path_provider_foundation implementation
+# package for iOS and macOS" (github.com/flutter/packages, packages/path_provider).
+path_provider_foundation = "path_provider_ios"
+# sqflite 2.4.0 changelog: "Make sqflite a federated plugin including sqflite_android and
+# sqflite_darwin (iOS/macOS) plugins" (github.com/tekartik/sqflite/blob/master/sqflite/CHANGELOG.md).
+sqflite_darwin = "sqflite"
 
 [ios.privacy.reasons]
 # Approved reason codes per category (NSPrivacyAccessedAPIType, Apple's possible values).

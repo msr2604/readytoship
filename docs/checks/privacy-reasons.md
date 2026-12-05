@@ -13,7 +13,7 @@ Privacy manifests are valid and use approved reasons.
 
 ## What it does
 
-Validates every privacy manifest in the app: that it is a readable property list, that its keys have the right types, that its categories exist, and that every reason code is one Apple approves for its category.
+Validates every privacy manifest in the app: that it is a readable property list, that its top-level keys are Apple's four and have the right types, that its categories exist, and that every reason code is one Apple approves for its category.
 
 ## Why it matters
 
@@ -33,6 +33,7 @@ Correct the file using Apple's reason codes, then check it with `plutil -lint`.
 ## Limitations
 
 - Some rules in Apple's TN3181 are broken by accepted App Store apps, such as an empty `NSPrivacyAccessedAPITypes` array and some tracking-domain combinations. Those are reported as notes.
+- The entries of `NSPrivacyCollectedDataTypes` are only checked to be dictionaries; the keys and values inside them are not validated.
 
 ## References
 

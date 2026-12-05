@@ -13,7 +13,7 @@ class Level(IntEnum):
     OK = 0  # informational: the rule is met
     NOTE = 1  # good to know; nothing is refused or broken
     BREAKS = 2  # the app will behave differently; test it
-    DUE = 3  # the store will refuse it after a known date
+    DUE = 3  # the store will refuse it later: after a known date, or one it has yet to set
     BLOCKER = 4  # the store refuses it now
 
     @property
@@ -64,7 +64,10 @@ class Finding:
 
     @property
     def id(self) -> str:
-        digest = hashlib.sha256(f"{self.check}\0{self.subject}".encode()).hexdigest()
+        # A name read from the app can hold surrogates (bytes of a file name that are not
+        # UTF-8); "surrogatepass" encodes those too, and every other name as before.
+        text = f"{self.check}\0{self.subject}"
+        digest = hashlib.sha256(text.encode(errors="surrogatepass")).hexdigest()
         return f"{self.check}:{digest[:10]}"
 
     def with_(self, **changes: object) -> Finding:

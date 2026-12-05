@@ -37,10 +37,11 @@ When Google has announced the next level, an app below it is **due** until the e
 ## Limitations
 
 - An app counts as an Android XR app when it requires `android.software.xr.api.spatial` or `android.software.xr.api.openxr`, as apps on the Android XR track do. A phone app that also runs on XR devices is held to the phone level.
+- A form factor's `<uses-feature>` whose `android:required` is set through a resource reference readytoship can't resolve doesn't count: the app is held to the phone level, and a note says so.
 
 ## References
 
-- <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-11-30)
-- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-12-03)
+- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-03)
 
 Also: `readytoship explain target-api`.

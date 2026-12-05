@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import calendar
 from collections.abc import Mapping
+from datetime import date
 from typing import Any
 
 from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
@@ -15,10 +17,6 @@ LAUNCH_SCREEN_KEYS = (
     "UILaunchScreen",
     "UILaunchScreens",
 )
-
-# TN3208's launch-screen requirement covers iPhone and iPad apps, not tvOS, visionOS or
-# watchOS builds.
-_IOS = {"iphoneos", "iphonesimulator"}
 
 _ATS_OVERRIDES = (
     "NSAllowsArbitraryLoadsForMedia",
@@ -34,7 +32,10 @@ DOC = CheckDoc(
     "exception (`NSAllowsArbitraryLoads`).",
     why="iPhone and iPad apps built with the iOS {ios.upload.launch_screen_required_from_sdk} "
     "SDK need a launch screen to be submitted; Apple states this in TN3208, and App Store Connect rejects such "
-    "uploads with ITMS-90870. Without the export compliance key, App Store Connect asks its "
+    "uploads with ITMS-90870. Uploads need the iOS {ios.sdk.next_min_sdk} SDK from "
+    "{ios.sdk.next_deadline} (Apple gives the month; the day is assumed), so a missing launch "
+    "screen in a build with an older SDK is **due** until the end of that month. Without the "
+    "export compliance key, App Store Connect asks its "
     "export questions on every upload. A blanket ATS exception has to be justified in App "
     "Review.",
     fix="Add a launch storyboard or a `UILaunchScreen` dictionary, set "
@@ -56,7 +57,7 @@ class UploadSettings:
         id="upload-settings",
         platform=Platform.IOS,
         title="Info.plist has the keys App Store Connect asks about",
-        rules=("ios.upload",),
+        rules=("ios.upload", "ios.sdk"),
         doc=DOC,
     )
 
@@ -66,22 +67,36 @@ class UploadSettings:
         findings = []
 
         required_from: int = rule["launch_screen_required_from_sdk"]
-        platform, sdk = app.sdk
-        is_ios = platform in _IOS or sdk is None
-        if is_ios and not any(app.has_setting(key) for key in LAUNCH_SCREEN_KEYS):
-            built_late = sdk is not None and sdk >= required_from
+        _, sdk = app.sdk
+        # TN3208's launch-screen requirement covers iPhone and iPad apps, not tvOS, visionOS
+        # or watchOS builds.
+        if app.is_ios_build and not any(app.has_setting(key) for key in LAUNCH_SCREEN_KEYS):
+            level, when = Level.BREAKS, "; needed once you build with that SDK."
+            sdk_rule = ctx.rule("ios.sdk")
+            deadline: date | None = sdk_rule.get("next_deadline")
+            if sdk is not None and sdk >= required_from:
+                level, when = Level.BLOCKER, " and this build uses that SDK."
+            elif deadline and sdk_rule.get("next_min_sdk", 0) >= required_from:
+                # Every upload has to use that SDK from the announced month. Apple gives the
+                # month; the day in the rule data is assumed, so the rule counts as in force
+                # only once that month is over.
+                last = calendar.monthrange(deadline.year, deadline.month)[1]
+                if ctx.today > deadline.replace(day=last):
+                    level, when = Level.BLOCKER, f", which uploads need since {deadline:%B %Y}."
+                else:
+                    level = Level.DUE
+                    when = (
+                        f", which uploads need from {deadline:%B %Y}. Apple gave the month, "
+                        "not the day."
+                    )
             findings.append(
                 Finding(
                     self.info.id,
-                    Level.BLOCKER if built_late else Level.BREAKS,
+                    level,
                     subject="launch-screen",
                     title="No launch screen (UILaunchStoryboardName, UILaunchScreen or their plural forms).",
-                    detail=f"Required for App Store submission from iOS {required_from}"
-                    + (
-                        " and this build uses that SDK."
-                        if built_late
-                        else "; needed once you build with that SDK."
-                    ),
+                    detail=f"Required for App Store submission from the iOS {required_from} SDK"
+                    + when,
                     evidence=(
                         Evidence(
                             "plist", "no UILaunchStoryboardName / UILaunchScreen", "Info.plist"

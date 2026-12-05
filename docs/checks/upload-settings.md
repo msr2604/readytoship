@@ -9,7 +9,7 @@ Info.plist has the keys App Store Connect asks about.
 | Platform | iOS |
 | Reads | Info.plist |
 | Since | 0.2.0 |
-| Rule data | `[ios.upload]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
+| Rule data | `[ios.upload]`, `[ios.sdk]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -17,7 +17,7 @@ Checks three Info.plist settings that affect submission: a launch screen, the ex
 
 ## Why it matters
 
-iPhone and iPad apps built with the iOS 27 SDK need a launch screen to be submitted; Apple states this in TN3208, and App Store Connect rejects such uploads with ITMS-90870. Without the export compliance key, App Store Connect asks its export questions on every upload. A blanket ATS exception has to be justified in App Review.
+iPhone and iPad apps built with the iOS 27 SDK need a launch screen to be submitted; Apple states this in TN3208, and App Store Connect rejects such uploads with ITMS-90870. Uploads need the iOS 27 SDK from 2027-04-01 (Apple gives the month; the day is assumed), so a missing launch screen in a build with an older SDK is **due** until the end of that month. Without the export compliance key, App Store Connect asks its export questions on every upload. A blanket ATS exception has to be justified in App Review.
 
 ## Example
 
@@ -40,5 +40,7 @@ Add a launch storyboard or a `UILaunchScreen` dictionary, set `ITSAppUsesNonExem
 - <https://developer.apple.com/documentation/technotes/tn3208-preparing-your-apps-launch-screen-to-meet-app-store-requirements> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowsarbitraryloads> (checked 2026-11-30)
+- <https://developer.apple.com/support/upcoming-requirements/> (checked 2026-12-03)
+- <https://developer.apple.com/app-store/submitting/> (checked 2026-12-03)
 
 Also: `readytoship explain upload-settings`.

@@ -1,7 +1,7 @@
-"""Release builds must not be debuggable (app stores refuse them), and the network and file
-sharing settings in the manifest and its XML configs should not weaken the platform's
-defaults: cleartext traffic everywhere, trust in user-added certificates, and FileProvider
-paths that share the device root or a whole storage area."""
+"""Release builds must not be debuggable or test-only (app stores refuse them), and the
+network and file sharing settings in the manifest and its XML configs should not weaken the
+platform's defaults: cleartext traffic everywhere, trust in user-added certificates, and
+FileProvider paths that share the device root or a whole storage area."""
 
 from __future__ import annotations
 
@@ -10,15 +10,18 @@ from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Le
 
 DOC = CheckDoc(
     reads=("Manifest", "Resources"),
-    what="Reads `android:debuggable`, `android:usesCleartextTraffic` and "
+    what="Reads `android:debuggable`, `android:testOnly`, `android:usesCleartextTraffic` and "
     "`android:networkSecurityConfig` in the manifest, the compiled network security config, "
     "and FileProvider path files.",
-    why="App stores don't accept apps marked debuggable. Since API 28 cleartext (http) traffic "
+    why="App stores don't accept apps marked debuggable, and a build marked `testOnly` (which "
+    "Android Studio's Run button makes) installs only through adb and can't be published to "
+    "Google Play. Since API 28 cleartext (http) traffic "
     "is off by default and, since API 24, apps trust only the system's certificate "
     "authorities; turning either back on for the whole app weakens every connection. Android's "
     "security guidance also warns against FileProvider paths that share the device root or a "
     "whole storage area.",
-    fix="Build the release with `debuggable false`. Allow cleartext only for the domains that "
+    fix="Build the release with `debuggable false`, with Gradle or Build > Generate Signed "
+    "App Bundle or APK rather than the Run button. Allow cleartext only for the domains that "
     "need it, in a `<domain-config>`. Trust user-added certificates only inside "
     "`<debug-overrides>`. Share named subdirectories from a FileProvider instead of `.` or "
     "`<root-path>`.",
@@ -32,6 +35,9 @@ DOC = CheckDoc(
         "Domain names in a `<domain-config>` are not read.",
         "Cleartext and certificate settings made in code (for example a custom TrustManager or "
         "an HTTP client that ignores the network security config) are not seen.",
+        "An attribute set through a resource reference (`@bool/...`) is read from the app's "
+        "resource table when it has one value for every configuration; otherwise a note says "
+        "the value couldn't be read.",
     ),
     since="0.6.0",
 )
@@ -63,6 +69,42 @@ class ReleaseBuild:
                     evidence=(Evidence("manifest", "debuggable=true", "AndroidManifest.xml"),),
                     fix="Build the release variant (debuggable false), or remove "
                     "android:debuggable from the manifest.",
+                    source=rule.source,
+                )
+            )
+
+        if m.test_only is True:
+            findings.append(
+                Finding(
+                    self.info.id,
+                    Level.BLOCKER,
+                    subject="test-only",
+                    title='The manifest sets android:testOnly="true".',
+                    detail="A test-only build installs only through adb (adb install -t) and "
+                    "can't be published to Google Play. Android Studio adds the attribute "
+                    "when it builds for the Run button.",
+                    evidence=(Evidence("manifest", "testOnly=true", "AndroidManifest.xml"),),
+                    fix="Build with Gradle (assembleRelease or bundleRelease) or Build > "
+                    "Generate Signed App Bundle or APK, not the Run button.",
+                    source=rule["test_only_source"],
+                )
+            )
+
+        for name in ("debuggable", "testOnly", "usesCleartextTraffic"):
+            # With a network security config, Android 7+ ignores usesCleartextTraffic.
+            ignored = name == "usesCleartextTraffic" and m.has_network_security_config
+            if name not in m.by_reference or ignored:
+                continue
+            findings.append(
+                Finding(
+                    self.info.id,
+                    Level.NOTE,
+                    subject=f"{name}:reference",
+                    title=f"android:{name} is set through a resource reference, which "
+                    "readytoship couldn't resolve.",
+                    detail="Check that it resolves to false in the build you release.",
+                    evidence=(Evidence("manifest", f"{name}=@...", "AndroidManifest.xml"),),
+                    fix=f"Set android:{name} to true or false in the manifest or the build file.",
                     source=rule.source,
                 )
             )
@@ -154,8 +196,8 @@ class ReleaseBuild:
                 self.info.id,
                 Level.OK,
                 subject="app",
-                title="Not debuggable; no app-wide cleartext, user-certificate trust or broad "
-                "FileProvider paths.",
+                title="Not debuggable or test-only; no app-wide cleartext, user-certificate "
+                "trust or broad FileProvider paths.",
                 source=rule.source,
             )
         ]

@@ -32,6 +32,9 @@ DOC = CheckDoc(
         "An app counts as an Android XR app when it requires `android.software.xr.api.spatial` "
         "or `android.software.xr.api.openxr`, as apps on the Android XR track do. A phone app "
         "that also runs on XR devices is held to the phone level.",
+        "A form factor's `<uses-feature>` whose `android:required` is set through a resource "
+        "reference readytoship can't resolve doesn't count: the app is held to the phone "
+        "level, and a note says so.",
     ),
 )
 
@@ -46,6 +49,24 @@ class TargetApi:
     )
 
     def run(self, app: AndroidApp, ctx: Context) -> list[Finding]:
+        findings = self._level(app, ctx)
+        if "required" in app.manifest.by_reference:
+            findings.append(
+                Finding(
+                    self.info.id,
+                    Level.NOTE,
+                    subject="form-factor",
+                    title="A form factor's <uses-feature> sets android:required through a "
+                    "resource reference, which readytoship couldn't resolve.",
+                    detail="The app is judged as a phone app, whose level is the highest. If "
+                    "the feature is required, the level of that form factor applies instead.",
+                    fix="Set android:required to true or false in the manifest.",
+                    source=ctx.rule("android.target_api").source,
+                )
+            )
+        return findings
+
+    def _level(self, app: AndroidApp, ctx: Context) -> list[Finding]:
         rule = ctx.rule("android.target_api")
         form = app.manifest.form_factor
         levels = rule[form.value]
@@ -103,7 +124,8 @@ class TargetApi:
         if target < required:
             title = f"Targets API {target}; Google Play needs API {required}{who}."
             fix = f"Set targetSdk = {required} and test the behaviour changes of each level."
-            if ctx.today >= (extension or deadline):
+            # The rule starts on its deadline; an extension runs to its last day, inclusive.
+            if (ctx.today > extension) if extension else (ctx.today >= deadline):
                 ended = f" (extensions ended {extension})" if extension else ""
                 return [
                     finding(

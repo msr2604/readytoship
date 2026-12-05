@@ -1,7 +1,8 @@
 # Installation
 
-readytoship needs Python 3.12 or later and has no other dependencies. It runs on macOS, Linux
-and Windows.
+readytoship needs Python 3.12 or later and has no other dependencies. It is tested on Linux
+and Windows with Python 3.12 to 3.14 on every change, and on macOS with Python 3.13 only, in a
+job that runs after merging and doesn't block it.
 
 ## pipx
 

@@ -13,7 +13,7 @@ Works without UIDesignRequiresCompatibility.
 
 ## What it does
 
-Checks whether the app's Info.plist, or that of an App Clip or Watch app inside it, sets `UIDesignRequiresCompatibility`, which keeps the design from before Liquid Glass (iOS 26), and which SDK the app was built with.
+Checks whether the app's Info.plist, or that of an App Clip inside it, sets `UIDesignRequiresCompatibility`, which keeps the design from before Liquid Glass (iOS 26), and which SDK the app was built with.
 
 ## Why it matters
 
@@ -30,8 +30,12 @@ Apple ignores the key in apps built with the iOS 27 SDK or later, so those build
 
 Update custom bars, tab bars, sheets and colours for the new design, test them, then remove UIDesignRequiresCompatibility from each Info.plist that sets it.
 
+## Limitations
+
+- Checked for the platforms Apple documents the key for: iPhone, iPad, Mac and Apple TV builds, or a build that doesn't name its SDK. visionOS and watchOS builds, and Watch apps inside an iPhone app, are not checked.
+
 ## References
 
-- <https://developer.apple.com/documentation/bundleresources/information-property-list/uidesignrequirescompatibility> (checked 2026-11-30)
+- <https://developer.apple.com/documentation/bundleresources/information-property-list/uidesignrequirescompatibility> (checked 2026-12-03)
 
 Also: `readytoship explain liquid-glass`.

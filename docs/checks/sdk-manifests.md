@@ -13,7 +13,7 @@ Listed third-party SDKs ship privacy manifests.
 
 ## What it does
 
-Recognises the SDKs on Apple's list of commonly used third-party SDKs, as embedded frameworks or as resource bundles named after them, and checks that each copy (in the app, an extension, an App Clip or a Watch app) ships a privacy manifest.
+Recognises the SDKs on Apple's list of commonly used third-party SDKs, as embedded frameworks or as resource bundles named after them, and checks that each copy (in the app, an extension, an App Clip or a Watch app) ships a privacy manifest. A listed SDK that now ships under another name (hermes as hermesvm, Charts as DGCharts) is recognised by the new name.
 
 ## Why it matters
 
@@ -34,6 +34,7 @@ Update the SDK to a version that includes `PrivacyInfo.xcprivacy`.
 ## Limitations
 
 - A static SDK is recognised only if it ships a resource bundle named after it. An SDK merged into another framework is not recognised.
+- Apple's rule also covers SDKs that repackage a listed one. Only the renames in readytoship's rule data are recognised, not other repackaged copies.
 - Whether the app is new or the update adds the SDK can't be told from the build, so a missing manifest is a note, not a blocker.
 - SDK signatures are not checked.
 

@@ -67,15 +67,20 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # The fingerprints were compared with main's, so the report lists every change since
-          # main. If last week's branch is still open, add to it rather than replace it: a
-          # maintainer may have pushed rule updates there.
+          # main. If last week's pull request is still open, add to its branch rather than
+          # replace it: a maintainer may have pushed rule updates there. Otherwise start the
+          # branch again from main: a merged pull request leaves its branch behind, and
+          # committing onto that would bring its old commits back.
           cp .github/rule-sources.json "$RUNNER_TEMP/rule-sources.json"
-          if git fetch --quiet origin "$BRANCH" 2>/dev/null; then
+          open=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          force=
+          if [ -n "$open" ] && git fetch --quiet origin "$BRANCH" 2>/dev/null; then
             git stash --include-untracked --quiet
             git switch --quiet "$BRANCH"
             cp "$RUNNER_TEMP/rule-sources.json" .github/rule-sources.json
           else
             git switch --quiet -c "$BRANCH"
+            force=--force  # replace a branch left behind
           fi
           git add .github/rule-sources.json
           # A week where a page only disappeared changes no fingerprint; commit anyway so the
@@ -86,10 +91,9 @@ jobs:
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" \
-            push --quiet origin "$BRANCH"
+            push --quiet $force origin "$BRANCH"
           gh label create rule-watch --color FBCA04 \
             --description "A page the rule data cites has changed" 2>/dev/null || true
-          open=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
           if [ -n "$open" ]; then
             gh pr edit "$open" --body-file "$report"
             gh pr comment "$open" --body "Updated with this week's changes."

@@ -101,6 +101,8 @@ readytoship checklist --store appstore --format markdown >> release-checklist.md
 | `4` | Internal error in readytoship. Please [report it](https://github.com/msr2604/readytoship/issues). |
 
 Codes `2`, `3` and `4` are failures, so a CI step that fails on any non-zero exit is correct.
+The code is the same when nothing reads the report to its end, as in
+`readytoship check app.aab | head`.
 
 ## Files and network
 

@@ -32,9 +32,14 @@ readytoship check base.apk split_config.arm64_v8a.apk
 ## 2. Read the report
 
 ```text
-org.openfoodfacts.scanner 4.24.0 (base.apk, split_config.arm64_v8a.apk)  — rules as of 2026-11-30
+org.openfoodfacts.scanner 4.24.0 (base.apk, split_config.arm64_v8a.apk)  — rules as of 2026-11-30 (UTC)
 Frameworks found: Flutter
-Result: breaks 1.
+Result: due 1, breaks 1, note 2.
+
+[DUE] target-api: Targets the API level Google Play requires
+  - (due) Targets API 36; Google Play requires API 37 from August 2027.
+      Meets today's API 36 rule. Google gave the month, not the day.
+      Fix: Set targetSdk = 37.
 
 [BREAKS] large-screens: Screens work when large screens ignore orientation and size limits
   - (breaks) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
@@ -45,7 +50,13 @@ Result: breaks 1.
       Fix: Make this screen work in landscape and in resized windows and keep its state across
       configuration changes, then remove the limit. Test on a tablet or foldable emulator.
 
-[OK] target-api: Targets API 36; meets Google Play's API 36 rule.
+[NOTE] release-build: Release build is not debuggable and keeps safe defaults
+  - (note) FileProvider paths share a whole directory tree: <cache-path path=".">.
+  - (note) FileProvider paths share a whole directory tree: <external-path path=".">, <cache-path path=".">, <files-path path=".">.
+      For both above: An app that receives a content URI from this FileProvider can be granted any
+      file under these directories.
+      Fix: Share named subdirectories (for example path="images/") and don't use <root-path>.
+
 [OK] 16kb-pages: All 11 64-bit native libraries support 16 KB pages.
 [OK] edge-to-edge: No theme opts out of edge-to-edge.
 [OK] foreground-services: No service declares a foreground service type.
@@ -64,7 +75,7 @@ Every finding has a level that says what happens if you upload the build as it i
 | Level | Meaning |
 |---|---|
 | **blocker** | The store refuses the app or update now. |
-| **due** | The store will refuse it from a known date. |
+| **due** | The store will refuse it later: from a known date, or one it has yet to set. |
 | **breaks** | It works today, but behaves differently under a new platform rule. Test it. |
 | **note** | readytoship can't tell from the build whether this is a problem, or it is a smaller one; review it once. For example, a permission that needs a Play Console declaration (readytoship can't see Play Console), or a blanket ATS exception. |
 | **ok** | The rule is met. |

@@ -40,6 +40,8 @@ DOC = CheckDoc(
     limitations=(
         "An app that runs on iPhone only is reported too: TN3192 says the change applies on "
         "both iOS and iPadOS.",
+        "Checked only for iPhone and iPad builds (an `iphoneos` or `iphonesimulator` SDK, or an "
+        "unknown one), not for tvOS, visionOS or watchOS.",
     ),
 )
 
@@ -56,6 +58,16 @@ class IpadMultitasking:
     def run(self, app: IosApp, ctx: Context) -> list[Finding]:
         rule = ctx.rule("ios.full_screen")
         ignored_from: int = rule["ignored_from_sdk"]
+        if not app.is_ios_build:  # TN3192 is about iOS and iPadOS
+            return [
+                Finding(
+                    self.info.id,
+                    Level.OK,
+                    "app",
+                    "Not an iPhone or iPad build, so UIRequiresFullScreen doesn't apply.",
+                    source=rule.source,
+                )
+            ]
         # TN3192: from the iOS 27 SDK the key stops opting the app out of resizing "on either
         # platform", so iPhone-only apps count too.
         families = app.info.get("UIDeviceFamily", ())
@@ -78,7 +90,7 @@ class IpadMultitasking:
                 )
             ]
         until = app.info.get("UIRequiresFullScreenIgnoredStartingWithVersion")
-        version = re.match(r"\d+", str(until)) if until is not None else None
+        version = re.match(r"[0-9]{1,4}", until) if isinstance(until, str) else None
         if version and int(version.group()) <= ignored_from:
             # TN3192: the app has made its scenes resizable and keeps the key only for older
             # versions of iOS and iPadOS.
