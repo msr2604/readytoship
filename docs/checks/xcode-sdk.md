@@ -17,7 +17,7 @@ Reads `DTXcode`, `DTSDKName` and `MinimumOSVersion` from the built app's Info.pl
 
 ## Why it matters
 
-Since 2026-04-28, App Store Connect accepts only uploads built with Xcode 26 and the iOS 26 SDK or later. Since 2026-09-09, it also requires a minimum iOS version of 13.0 or later.
+Since 2026-04-28, App Store Connect accepts only uploads built with Xcode 26 and the iOS 26 SDK or later. Since 2026-09-09, it also requires a minimum iOS version of 13.0 or later. Apple has announced the next step, from 2027-04-01 (Apple gives the month; the day is assumed): uploads then need version 27 or later of their platform's SDK (iOS, tvOS, visionOS or watchOS), and iPhone and iPad apps a minimum iOS version of 15.0 or later.
 
 ## Example
 
@@ -32,12 +32,15 @@ Since 2026-04-28, App Store Connect accepts only uploads built with Xcode 26 and
 
 Build with the required Xcode and SDK, and raise the deployment target if it is lower than the minimum.
 
+A build that meets today's rule but not the announced one is **due** until the end of the announced month and a **blocker** after it.
+
 ## Limitations
 
 - A simulator build is reported as a note, because it can't be uploaded.
 
 ## References
 
-- <https://developer.apple.com/news/upcoming-requirements/> (checked 2026-11-30)
+- <https://developer.apple.com/support/upcoming-requirements/> (checked 2026-12-03)
+- <https://developer.apple.com/app-store/submitting/> (checked 2026-12-03)
 
 Also: `readytoship explain xcode-sdk`.

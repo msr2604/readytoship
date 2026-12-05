@@ -8,6 +8,7 @@ import zipfile
 import zlib
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path, PurePosixPath
+from types import MappingProxyType
 from typing import Any, Protocol
 
 from readytoship.core import LoadError, freeze
@@ -19,6 +20,18 @@ MAX_FILE = 1 << 30  # 1 GiB: a larger single file is refused (zip bombs, corrupt
 MAX_CODE = 3 << 29  # 1.5 GiB: the most binary code read from one app, all bundles together
 MAX_DATA_FILE = 16 << 20  # 16 MiB: the largest property list or .strings file read
 MAX_DATA = 64 << 20  # 64 MiB: the most property-list and .strings bytes read from one app
+MAX_TEXT = 256  # characters kept of an Info.plist value that names or versions the app
+# Info.plist values the report shows or parses as versions. Apple documents each as a string.
+_TEXT_KEYS = (
+    "CFBundleIdentifier",
+    "CFBundleName",
+    "CFBundleExecutable",
+    "CFBundleShortVersionString",
+    "DTXcode",
+    "DTSDKName",
+    "MinimumOSVersion",
+    "UIRequiresFullScreenIgnoredStartingWithVersion",
+)
 _BUNDLE_SUFFIXES = (".framework", ".appex", ".app")  # each has its own code and manifest
 
 
@@ -84,8 +97,15 @@ def load(paths: Sequence[Path]) -> IosApp:
     path = paths[0]
     try:
         return _load(path)
-    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError) as e:
-        # NotImplementedError: unsupported compression.
+    except (
+        zipfile.BadZipFile,
+        zlib.error,
+        EOFError,
+        NotImplementedError,
+        UnicodeDecodeError,
+    ) as e:
+        # NotImplementedError: unsupported compression. UnicodeDecodeError: zipfile found an
+        # entry name that is marked as UTF-8 and isn't.
         raise LoadError(f"unreadable archive: {e}") from e
     except RuntimeError as e:
         # zipfile raises a bare RuntimeError for an encrypted entry. Any other RuntimeError
@@ -190,10 +210,11 @@ def _build(path: Path, source: _Source) -> IosApp:
         raise LoadError(f"{path} has no Info.plist")
     budget = _Budget(source)
     try:
-        info = _plist(budget.data("Info.plist"))
+        info = _info(budget.data("Info.plist"))
     except ValueError as e:
         raise LoadError(f"{path}: unreadable Info.plist ({e})") from e
     bundles = [_bundle(budget, layout, "", str(info.get("CFBundleName", path.stem)), "app")]
+    _require_executable(path, info, layout, bundles[0])
     for prefix in sorted(set(layout.owned) - {""}):
         bundles.append(_bundle(budget, layout, prefix, PurePosixPath(prefix).stem, _kind(prefix)))
     return IosApp((path,), info, tuple(bundles), layout.resource_bundles())
@@ -217,7 +238,7 @@ def _bundle(budget: _Budget, layout: _Layout, prefix: str, name: str, kind: str)
     own_info = None
     if kind in ("extension", "nested-app") and prefix + "Info.plist" in layout.names:
         try:
-            own_info = _plist(budget.data(prefix + "Info.plist"))
+            own_info = _info(budget.data(prefix + "Info.plist"))
         except LoadError:
             raise  # a size limit: refuse the app, as for every other file
         except ValueError:
@@ -242,11 +263,35 @@ def _bundle(budget: _Budget, layout: _Layout, prefix: str, name: str, kind: str)
 
 def _binary(name: str, data: bytes) -> Binary:
     try:
-        return Binary(
-            name, frozenset(macho.imported_symbols(data)), frozenset(macho.selector_names(data))
-        )
+        symbols, names, skipped = macho.read(data)
     except macho.MachOError as e:
         return Binary(name, frozenset(), Binary.names_in(data), error=str(e))
+    if not skipped:
+        return Binary(name, frozenset(symbols), frozenset(names))
+    # The selectors of the slices left out are unknown, so every selector-like string counts.
+    return Binary(
+        name,
+        frozenset(symbols),
+        frozenset(names) | Binary.names_in(data),
+        error="; ".join(skipped),
+        partial=True,
+    )
+
+
+def _require_executable(
+    path: Path, info: Mapping[str, Any], layout: _Layout, app: CodeBundle
+) -> None:
+    """Refuses an app whose main executable (CFBundleExecutable) can't be read at all. Every
+    check that looks at code would otherwise call an app fine that nobody read. Other binaries
+    that can't be read are left to the checks, which say so in a note."""
+    name = info.get("CFBundleExecutable")
+    if not isinstance(name, str) or "/" in name or name not in layout.names:
+        return
+    binary = next((b for b in app.binaries if b.path == name), None)
+    if binary is None:
+        raise LoadError(f"{path}: cannot read the app's executable {name} (not a Mach-O file)")
+    if binary.error and not binary.partial:
+        raise LoadError(f"{path}: cannot read the app's executable {name} ({binary.error})")
 
 
 def _bundle_folder(name: str) -> str:
@@ -366,10 +411,34 @@ def _strings_keys(data: bytes) -> frozenset[str]:
     return frozenset(k for k, v in _strings_entries(text) if v.strip())
 
 
+def _info(data: bytes) -> Mapping[str, Any]:
+    """An Info.plist whose naming and version values (_TEXT_KEYS) are strings no longer than
+    MAX_TEXT. Any other type is dropped, so it reads as missing: turned into text, an array
+    that repeats one long string would be thousands of times the size of the file it came
+    from."""
+    info = dict(_plist(data))
+    for key in _TEXT_KEYS:
+        value = info.pop(key, None)
+        if isinstance(value, str):
+            info[key] = value[:MAX_TEXT]
+    return MappingProxyType(info)
+
+
+class _FirstWins(dict[str, Any]):
+    """A dictionary that keeps the first value given for a key."""
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self.setdefault(key, value)
+
+
 def _plist(data: bytes) -> Mapping[str, Any]:
     """A property list's top-level dictionary, read-only. Anything wrong is a ValueError."""
     try:
-        value = plistlib.loads(data)
+        # A binary property list can repeat a key. Apple's CoreFoundation keeps the first value
+        # and plistlib the last, so tell plistlib to keep the first. For a repeated key in an
+        # XML property list both keep the last.
+        binary = data.startswith(b"bplist00")
+        value = plistlib.loads(data, dict_type=_FirstWins if binary else dict)
         if not isinstance(value, dict):
             raise ValueError("the top level is not a dictionary")
         return freeze(value)  # type: ignore[no-any-return]

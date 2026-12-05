@@ -54,7 +54,7 @@ that solves it.
 | Level | Meaning |
 |---|---|
 | 🛑 `blocker` | The store refuses it now |
-| ⏳ `due` | The store refuses it from a known date |
+| ⏳ `due` | The store refuses it later: from a known date, or one it has yet to set |
 | ⚠️ `breaks` | Behaves differently under a new rule; test it |
 | 📝 `note` | Can't be judged from the build alone, or minor; review it once |
 
@@ -88,9 +88,10 @@ Run `readytoship check --as-of <date>` to see your build's report on one of thes
 | When | Store | Change | Check |
 |---|---|---|---|
 | 2027-02-01 | Google Play | Updates without 16 KB page support are refused | [`16kb-pages`](docs/checks/16kb-pages.md) |
+| April 2027 | App Store | Uploads need the iOS 27 SDK (and the tvOS, visionOS and watchOS 27 SDKs) and a minimum iOS version of 15.0 or later | [`xcode-sdk`](docs/checks/xcode-sdk.md) |
 | April 2027 | Google Play | New apps and updates must meet adaptive quality Tier 3 on foldables (no letterboxing), with 3 foldable screenshots | [`large-screens`](docs/checks/large-screens.md) |
-| August 2027 | Google Play | Games must meet the same quality bar on foldables | [`large-screens`](docs/checks/large-screens.md) |
 | August 2027 | Google Play | New apps and updates must target API 37 | [`target-api`](docs/checks/target-api.md) |
+| August 2027 | Google Play | Games must meet the same quality bar on foldables | [`large-screens`](docs/checks/large-screens.md) |
 | Built with the iOS 27 SDK | App Store | `UIDesignRequiresCompatibility` is ignored; the app gets the new design | [`liquid-glass`](docs/checks/liquid-glass.md) |
 | Built with the iOS 27 SDK | App Store | `UIRequiresFullScreen` no longer opts the app out of resizing, on iPhone and iPad | [`ipad-multitasking`](docs/checks/ipad-multitasking.md) |
 | Built with the iOS 27 SDK | App Store | A launch screen is required for submission | [`upload-settings`](docs/checks/upload-settings.md) |
@@ -101,15 +102,25 @@ upgrade to get new ones ([how rules stay current](docs/faq.md#how-current-are-th
 
 ## How far to trust it
 
-In a [precision study](studies/precision/README.md), 94 findings drawn at random from scans of
-3,264 F-Droid apps and 45 recent iOS apps were re-checked with tools that share no code with
-readytoship (Android build-tools, Xcode's LLVM tools, `plutil`): 92 were correct (Android
-50/50, iOS 42/44). Both wrong ones came from NativeScript metadata and were fixed in 0.6.0.
+A [precision study](studies/precision/README.md) of versions 0.5.1 and 0.5.2 took a stratified
+sample of 94 findings from scans of 3,264 F-Droid apps and 45 recent iOS apps, and re-checked
+each with tools that share no code with readytoship (Android build-tools, Xcode's LLVM tools,
+`plutil`). The question was whether the fact stated in the finding is true of the file. The
+tools' automatic verdicts confirmed 85 (Android 49/50, iOS 36/44). A hand review, done with
+readytoship's answer in view, raised that to 92 (Android 50/50, iOS 42/44). Both
+wrong findings came from NativeScript metadata in one app. 0.6.0 changed how selector names
+are read; a synthetic test covers that, and the app was not scanned again.
+
+These counts describe the sample, not all findings. Sampling rates differ a lot between kinds
+of finding, some kinds were never sampled, the iOS rules had been adjusted using some of the
+same 45 apps, and misses were not measured. The study also does not show that a store refuses
+a build: a `blocker` is readytoship's reading of a published rule. See
+[Limits](studies/precision/README.md#limits).
 
 Findings are also compared with other tools, App Store Connect emails and accepted apps in
 [studies/validation](studies/validation/README.md), the
 [App Store cross-check](studies/appstore-crosscheck/README.md) and an
-[F-Droid study](studies/fdroid/RESULTS-2026-11-30.md). See also the
+[F-Droid study](studies/fdroid/README.md). See also the
 [FAQ](docs/faq.md#how-far-can-i-trust-the-findings) and
 [how it compares](docs/faq.md#how-does-it-compare-with-other-tools) with lint, Xcode and the
 store consoles.

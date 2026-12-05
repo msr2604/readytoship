@@ -1,0 +1,750 @@
+"""Regression tests for the fifth review of the Android side, one group per finding. A
+manifest is described once here and written both ways: as binary XML for an APK and as
+aapt2's protobuf for an App Bundle, so each test can run on both."""
+
+from __future__ import annotations
+
+import struct
+import tracemalloc
+import warnings
+import zipfile
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from helpers import PAGE, Lib, aab, apk, bundle_config, elf, manifest, pb
+from readytoship.android.checks import (
+    ForegroundServices,
+    LargeScreen,
+    PageSize,
+    PlayPermissions,
+    ReleaseBuild,
+    TargetApi,
+)
+from readytoship.android.formats import arsc, axml, bundle
+from readytoship.android.load import load
+from readytoship.android.model import (
+    RESIZE_OPT_OUT,
+    AndroidApp,
+    FormFactor,
+    Permission,
+    Service,
+)
+from readytoship.core import Context, Finding, Level, LoadError
+
+Ctx = Callable[..., Context]
+KINDS = ("apk", "aab")
+IDS = {name: res_id for res_id, name in axml.ANDROID_ATTR_IDS.items()}
+NONE = 0xFFFFFFFF
+BOOL = 0x7F010000  # the first bool of the resource tables built here
+TRUE = (axml.TYPE_BOOLEAN, 1)
+FALSE = (axml.TYPE_BOOLEAN, 0)
+# Per configuration, the (dataType, data) of each bool resource.
+Bools = Sequence[Sequence[tuple[int, int]]]
+
+
+def _levels(findings: Sequence[Finding]) -> list[Level]:
+    return [f.level for f in findings]
+
+
+def _found(findings: Sequence[Finding]) -> dict[str, Level]:
+    return {f.subject: f.level for f in findings}
+
+
+def _with(app: AndroidApp, **changes: Any) -> AndroidApp:
+    return replace(app, manifest=replace(app.manifest, **changes))
+
+
+# --- Builders --------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class A:
+    """An attribute: its name, its resource id (0 when it has only a name) and its value."""
+
+    name: str
+    res_id: int = 0
+    kind: int = axml.TYPE_STRING
+    data: int = 0
+    text: str | None = None
+
+
+@dataclass(frozen=True)
+class N:
+    """An element."""
+
+    tag: str
+    attrs: tuple[A, ...] = ()
+    children: tuple[N, ...] = ()
+
+
+def _text(name: str, text: str) -> A:
+    return A(name, IDS.get(name, 0), text=text)
+
+
+def _int(name: str, value: int, kind: int = axml.TYPE_INT_DEC) -> A:
+    return A(name, IDS[name], kind, value)
+
+
+def _flag(name: str, value: bool) -> A:
+    return A(name, IDS[name], axml.TYPE_BOOLEAN, int(value))
+
+
+def _ref(name: str, res_id: int = BOOL) -> A:
+    return A(name, IDS[name], axml.TYPE_REFERENCE, res_id)
+
+
+def _tree(
+    *children: N,
+    target: int = 36,
+    root: tuple[A, ...] = (),
+    sdk: tuple[A, ...] = (),
+    app: tuple[A, ...] = (),
+    inside: tuple[N, ...] = (),
+) -> N:
+    """A manifest: `children` beside <application>, `inside` within it."""
+    uses_sdk = N("uses-sdk", sdk or (_int("minSdkVersion", 24), _int("targetSdkVersion", target)))
+    return N(
+        "manifest",
+        (_text("package", "com.acme.app"), *root),
+        (uses_sdk, *children, N("application", app, inside)),
+    )
+
+
+def _permission(name: str) -> N:
+    return N("uses-permission", (_text("name", f"android.permission.{name}"),))
+
+
+def _pool(strings: Sequence[str]) -> bytes:
+    """A UTF-16 string pool chunk."""
+    body = b""
+    offsets = []
+    for s in strings:
+        offsets.append(len(body))
+        body += struct.pack("<H", len(s)) + s.encode("utf-16-le") + b"\0\0"
+    body += b"\0" * (-len(body) % 4)
+    start = 28 + 4 * len(strings)
+    header = struct.pack("<HHIIIIII", 1, 28, start + len(body), len(strings), 0, 0, start, 0)
+    return header + struct.pack(f"<{len(strings)}I", *offsets) + body
+
+
+def _axml(root: N) -> bytes:
+    """Binary XML. Attribute names come first in the string pool, one string per (name, id),
+    and the resource map gives each its id: two attributes can then share a name and differ
+    in id, or share an id and differ in name."""
+    keys: list[tuple[str, int]] = []
+    todo = [root]
+    while todo:
+        node = todo.pop()
+        keys += [(a.name, a.res_id) for a in node.attrs if (a.name, a.res_id) not in keys]
+        todo += node.children
+    strings = [name for name, _ in keys]
+
+    def string(text: str) -> int:
+        strings.append(text)
+        return len(strings) - 1
+
+    def element(node: N) -> bytes:
+        attrs = b""
+        for a in node.attrs:
+            raw = string(a.text) if a.text is not None else NONE
+            data = raw if a.kind == axml.TYPE_STRING else a.data
+            name = keys.index((a.name, a.res_id))
+            attrs += struct.pack("<IIIHBBI", NONE, name, raw, 8, 0, a.kind, data)
+        tag = string(node.tag)
+        ext = struct.pack("<IIHHHHHH", NONE, tag, 20, 20, len(node.attrs), 0, 0, 0) + attrs
+        start = struct.pack("<HHIII", 0x0102, 16, 16 + len(ext), 1, NONE) + ext
+        end = struct.pack("<HHIIIII", 0x0103, 16, 24, 1, NONE, NONE, tag)
+        return start + b"".join(element(c) for c in node.children) + end
+
+    body = element(root)
+    ids = [res_id for _, res_id in keys]
+    res_map = struct.pack("<HHI", 0x0180, 8, 8 + 4 * len(ids)) + struct.pack(f"<{len(ids)}I", *ids)
+    body = _pool(strings) + res_map + body
+    return struct.pack("<HHI", 0x0003, 8, 8 + len(body)) + body
+
+
+def _item(kind: int, data: int) -> bytes:
+    """aapt2's Item {ref=1 {id=2}, prim=7 {int_decimal=6, int_hexadecimal=7, boolean=8}}."""
+    if kind == axml.TYPE_REFERENCE:
+        return pb(1, pb(2, data))
+    number = {axml.TYPE_INT_DEC: 6, axml.TYPE_INT_HEX: 7, axml.TYPE_BOOLEAN: 8}[kind]
+    return pb(7, pb(number, data))
+
+
+def _proto(root: N) -> bytes:
+    """aapt2's XmlNode {element=1}; XmlElement {name=3, attribute=4, child=5};
+    XmlAttribute {name=2, value=3, resource_id=5, compiled_item=6}."""
+
+    def element(node: N) -> bytes:
+        out = pb(3, node.tag.encode())
+        for a in node.attrs:
+            attr = pb(2, a.name.encode()) + (pb(5, a.res_id) if a.res_id else b"")
+            if a.kind == axml.TYPE_STRING:
+                attr += pb(3, (a.text or "").encode())
+            else:
+                attr += pb(6, _item(a.kind, a.data))
+            out += pb(4, attr)
+        return out + b"".join(pb(5, pb(1, element(c))) for c in node.children)
+
+    return pb(1, element(root))
+
+
+def _type_chunk(offsets: Sequence[int], body: bytes, sdk: int = 0) -> bytes:
+    """A ResTable_type chunk of type 1, for the configuration with this sdkVersion."""
+    config = struct.pack("<I", 64) + b"\0" * 20 + struct.pack("<H", sdk) + b"\0" * 38
+    header_size = 20 + len(config)
+    start = header_size + 4 * len(offsets)
+    head = struct.pack(
+        "<HHIBBHII", 0x0201, header_size, start + len(body), 1, 0, 0, len(offsets), start
+    )
+    return head + config + struct.pack(f"<{len(offsets)}I", *offsets) + body
+
+
+def _table(type_name: str, keys: Sequence[str], chunks: bytes) -> bytes:
+    """resources.arsc with package 0x7F, whose type 1 has this name."""
+    type_pool, key_pool = _pool([type_name]), _pool(keys)
+    header_size = 288
+    name = "app".encode("utf-16-le").ljust(256, b"\0")
+    size = header_size + len(type_pool) + len(key_pool) + len(chunks)
+    package = struct.pack("<HHII", 0x0200, header_size, size, 0x7F) + name
+    package += struct.pack("<IIIII", header_size, 0, header_size + len(type_pool), 0, 0)
+    package += type_pool + key_pool + chunks
+    strings = _pool([])
+    return struct.pack("<HHII", 0x0002, 12, 12 + len(strings) + len(package), 1) + strings + package
+
+
+def _arsc(configs: Bools) -> bytes:
+    """A binary table of bools (BOOL, BOOL + 1, ...), one type chunk per configuration."""
+    chunks = b""
+    for sdk, config in enumerate(configs):
+        entries = [
+            struct.pack("<HHI", 8, 0, i) + struct.pack("<HBBI", 8, 0, kind, data)
+            for i, (kind, data) in enumerate(config)
+        ]
+        chunks += _type_chunk([16 * i for i in range(len(entries))], b"".join(entries), sdk)
+    return _table("bool", [f"b{i}" for i in range(len(configs[0]))], chunks)
+
+
+def _resources_pb(configs: Bools) -> bytes:
+    """The same table as aapt2's ResourceTable {package=2 {package_id=1, type=3 {type_id=1,
+    name=2, entry=3 {entry_id=1, name=2, config_value=6 {config=1 {sdk_version=24},
+    value=2 {item=4}}}}}}."""
+    entries = b""
+    for index in range(len(configs[0])):
+        values = b"".join(
+            pb(6, pb(1, pb(24, sdk)) + pb(2, pb(4, _item(*config[index]))))
+            for sdk, config in enumerate(configs)
+        )
+        entries += pb(3, pb(1, pb(1, index)) + pb(2, f"b{index}".encode()) + values)
+    return pb(2, pb(1, pb(1, 0x7F)) + pb(3, pb(1, pb(1, 1)) + pb(2, b"bool") + entries))
+
+
+def _load(
+    tmp_path: Path,
+    tree: N,
+    kind: str = "apk",
+    bools: Bools = (),
+    abis: Sequence[str] = (),
+) -> AndroidApp:
+    """Loads the manifest as an APK or a bundle, with a table of bools and one native library
+    per ABI when given."""
+    libs = {abi: elf([PAGE], is_64="64" in abi) for abi in abis}
+    if kind == "aab":
+        return load(
+            [
+                aab(
+                    tmp_path / "a.aab",
+                    _proto(tree),
+                    libs={f"{abi}/x.so": data for abi, data in libs.items()},
+                    config=bundle_config(),
+                    resources_pb=_resources_pb(bools) if bools else None,
+                )
+            ]
+        )
+    return load(
+        [
+            apk(
+                tmp_path / "a.apk",
+                _axml(tree),
+                tuple(Lib(f"lib/{abi}/x.so", data) for abi, data in libs.items()),
+                files={"resources.arsc": _arsc(bools)} if bools else None,
+            )
+        ]
+    )
+
+
+# --- 1: attributes set through a resource reference -------------------------------------------
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_bool_reference_is_read_from_the_resource_table(
+    tmp_path: Path, ctx: Ctx, kind: str
+) -> None:
+    """android:debuggable="@bool/x" read as "not set": a debuggable build passed."""
+    tree = _tree(app=(_ref("debuggable"), _ref("testOnly", BOOL + 1)))
+    # The second bool points at the first; the same value in two configurations is one value.
+    table = [[TRUE, (axml.TYPE_REFERENCE, BOOL)], [TRUE, TRUE]]
+    app = _load(tmp_path, tree, kind, bools=table)
+    assert app.manifest.debuggable is True and app.manifest.test_only is True
+    assert app.manifest.by_reference == ()
+    assert _found(ReleaseBuild().run(app, ctx())) == {
+        "app": Level.BLOCKER,
+        "test-only": Level.BLOCKER,
+    }
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_bool_that_differs_between_configurations_is_unknown(
+    tmp_path: Path, ctx: Ctx, kind: str
+) -> None:
+    app = _load(tmp_path, _tree(app=(_ref("debuggable"),)), kind, bools=[[TRUE], [FALSE]])
+    assert app.manifest.debuggable is None and app.manifest.by_reference == ("debuggable",)
+    assert _found(ReleaseBuild().run(app, ctx())) == {"debuggable:reference": Level.NOTE}
+
+
+def test_without_a_table_each_referenced_attribute_is_a_note(tmp_path: Path, ctx: Ctx) -> None:
+    attrs = (_ref("debuggable"), _ref("testOnly"), _ref("usesCleartextTraffic"))
+    found = _found(ReleaseBuild().run(_load(tmp_path, _tree(app=attrs)), ctx()))
+    assert found == {
+        "debuggable:reference": Level.NOTE,
+        "testOnly:reference": Level.NOTE,
+        "usesCleartextTraffic:reference": Level.NOTE,
+    }
+    # With a network security config, Android 7+ ignores usesCleartextTraffic.
+    configured = _tree(app=(*attrs, _ref("networkSecurityConfig", 0x7F020000)))
+    found = _found(ReleaseBuild().run(_load(tmp_path, configured), ctx()))
+    assert "usesCleartextTraffic:reference" not in found and "debuggable:reference" in found
+
+
+def test_an_unread_required_never_picks_a_lenient_form_factor(tmp_path: Path, ctx: Ctx) -> None:
+    """android:required="@bool/x" on the watch feature read as required, so a phone app was
+    held to the lower Wear level."""
+    watch = N("uses-feature", (_text("name", "android.hardware.type.watch"), _ref("required")))
+    tree = _tree(watch, target=35)  # enough for a watch, too low for a phone
+    unread = _load(tmp_path, tree)
+    assert unread.manifest.form_factor is FormFactor.PHONE
+    assert _found(TargetApi().run(unread, ctx())) == {
+        "phone": Level.BLOCKER,
+        "form-factor": Level.NOTE,
+    }
+    required = _load(tmp_path, tree, bools=[[TRUE]])
+    assert required.manifest.form_factor is FormFactor.WEAR
+    assert Level.BLOCKER not in _levels(TargetApi().run(required, ctx()))
+    optional = _load(tmp_path, tree, bools=[[FALSE]])
+    assert optional.manifest.form_factor is FormFactor.PHONE
+    assert _found(TargetApi().run(optional, ctx())) == {"phone": Level.BLOCKER}
+
+
+def test_another_form_factor_feature_still_decides(tmp_path: Path) -> None:
+    watch = N("uses-feature", (_text("name", "android.hardware.type.watch"), _ref("required")))
+    tv = N("uses-feature", (_text("name", "android.software.leanback"),))
+    m = _load(tmp_path, _tree(watch, tv)).manifest
+    assert m.form_factor is FormFactor.TV and "required" not in m.by_reference
+
+
+def test_a_screen_limit_set_by_reference_is_read_or_noted(tmp_path: Path, ctx: Ctx) -> None:
+    main = N("activity", (_text("name", "com.acme.app.Main"), _ref("resizeableActivity")))
+    tree = _tree(app=(_ref("resizeableActivity", BOOL + 1),), inside=(main,))
+    unread = LargeScreen().run(_load(tmp_path, tree), ctx())
+    assert _found(unread) == {
+        "com.acme.app.Main:reference": Level.NOTE,
+        "app:reference": Level.NOTE,
+    }
+    read = LargeScreen().run(_load(tmp_path, tree, bools=[[FALSE, TRUE]]), ctx())
+    assert _found(read) == {"com.acme.app.Main": Level.BREAKS}
+
+
+# --- 2: maxSdkVersion on <uses-permission> ----------------------------------------------------
+
+
+def test_a_cap_at_or_above_the_required_level_still_requests(tmp_path: Path, ctx: Ctx) -> None:
+    """READ_SMS with maxSdkVersion="10000" was left out, though every device grants it."""
+    sms = "android.permission.READ_SMS"
+    app = _load(tmp_path, _tree())
+
+    def noted(cap: int | None, form: FormFactor = FormFactor.PHONE) -> bool:
+        changed = _with(app, permissions=(Permission(sms, max_sdk=cap),), form_factor=form)
+        return f"sms-call-log:{sms}" in _found(PlayPermissions().run(changed, ctx()))
+
+    assert noted(None) and noted(10000) and noted(36)
+    assert not noted(35)  # granted only below the level phones must target
+    assert noted(35, FormFactor.WEAR)  # Wear apps must target 35
+
+
+def test_a_capped_foreground_service_permission(tmp_path: Path, ctx: Ctx) -> None:
+    app = _load(tmp_path, _tree())
+    service = Service("com.acme.app.Sync", ("dataSync",))
+
+    def breaks(cap: int | None) -> bool:
+        permissions = (
+            Permission("android.permission.FOREGROUND_SERVICE"),
+            Permission("android.permission.FOREGROUND_SERVICE_DATA_SYNC", max_sdk=cap),
+        )
+        changed = _with(app, permissions=permissions, services=(service,))
+        return Level.BREAKS in _levels(ForegroundServices().run(changed, ctx()))
+
+    assert not breaks(None) and not breaks(10000)
+    assert breaks(33)
+
+
+# --- 3: Google Play permission rules that were missing ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("permission", "rule", "from_target", "dated"),
+    [
+        ("ACCESS_FINE_LOCATION", "precise-location", 0, "From 2027-01-27"),
+        ("READ_CONTACTS", "contacts", 37, "From 2027-01-27"),
+        ("MANAGE_CONTACTS", "manage-contacts", 0, "From 2027-08-25"),
+        ("ACCESS_LOCAL_NETWORK", "local-network", 37, "From 2027-08-25"),
+        ("BODY_SENSORS", "health", 0, "body sensor"),
+        ("BODY_SENSORS_BACKGROUND", "health", 0, "body sensor"),
+    ],
+)
+def test_play_permission_rules_added(
+    tmp_path: Path, ctx: Ctx, permission: str, rule: str, from_target: int, dated: str
+) -> None:
+    subject = f"{rule}:android.permission.{permission}"
+    (finding,) = PlayPermissions().run(
+        _load(tmp_path, _tree(_permission(permission), target=37)), ctx()
+    )
+    assert (finding.subject, finding.level) == (subject, Level.NOTE)
+    assert dated in finding.detail  # a rule that starts later says when
+    assert finding.source.startswith("https://support.google.com/googleplay/android-developer/")
+    below = _load(tmp_path, _tree(_permission(permission), target=36))
+    assert (subject in _found(PlayPermissions().run(below, ctx()))) is (from_target <= 36)
+
+
+# --- 4: Google Play's large-screen dates ------------------------------------------------------
+
+
+def test_play_large_screen_dates_are_dates(ctx: Ctx) -> None:
+    rule = ctx().rule("android.large_screen")
+    assert rule["play_adaptive_since"] == date(2027, 4, 30)
+    assert rule["play_games_since"] == date(2027, 8, 31)
+
+
+@pytest.mark.parametrize(
+    ("today", "starts"),
+    [
+        (date(2026, 12, 3), "From April 2027 (Google gave the month, not the day), Google Play"),
+        (date(2027, 4, 30), "From April 2027 (Google gave the month, not the day), Google Play"),
+        (date(2027, 5, 1), "Since April 2027, Google Play"),
+        (date(2029, 1, 1), "Since April 2027, Google Play"),
+    ],
+)
+def test_a_kept_limit_is_due_before_plays_date_and_after(
+    tmp_path: Path, ctx: Ctx, today: date, starts: str
+) -> None:
+    """The month was free text, so the requirement never showed as dated, and it still read
+    "from April 2027" after April 2027."""
+    app = load([apk(tmp_path / "a.apk", manifest("limits"))])  # targets below 36
+    findings = LargeScreen().run(app, ctx(today))
+    assert set(_levels(findings)) == {Level.DUE}
+    assert all(starts in f.detail for f in findings)
+    assert {f.source for f in findings} == {ctx().rule("android.large_screen")["play_source"]}
+
+
+@pytest.mark.parametrize(
+    ("target", "opted", "level"),
+    [
+        (35, False, Level.DUE),
+        (36, True, Level.DUE),
+        (36, False, Level.BREAKS),  # Android ignores the limit: the screen fills the display
+        (37, True, Level.BREAKS),
+    ],
+)
+def test_only_a_limit_android_still_keeps_is_due(
+    tmp_path: Path, ctx: Ctx, target: int, opted: bool, level: Level
+) -> None:
+    opt_out = N("property", (_text("name", RESIZE_OPT_OUT), _flag("value", True)))
+    attrs = (_text("name", "com.acme.app.Main"), _int("screenOrientation", 1))
+    tree = _tree(target=target, inside=(N("activity", attrs, (opt_out,) if opted else ()),))
+    (finding,) = LargeScreen().run(_load(tmp_path, tree), ctx(date(2028, 1, 1)))
+    assert finding.level is level  # never a blocker, also after Play's date
+    assert ("the manifest can't confirm it" in finding.detail) is (level is Level.DUE)
+
+
+def test_games_keep_their_exception_and_their_own_date(tmp_path: Path, ctx: Ctx) -> None:
+    app = load([apk(tmp_path / "a.apk", manifest("game"))])
+    (finding,) = LargeScreen().run(app, ctx())
+    assert finding.level is Level.NOTE and "From August 2027" in finding.detail
+    assert finding.source == ctx().rule("android.large_screen")["play_games_source"]
+    (later,) = LargeScreen().run(app, ctx(date(2027, 9, 1)))
+    assert later.level is Level.NOTE and "Since August 2027" in later.detail
+
+
+# --- 5: splits and 64-bit code ----------------------------------------------------------------
+
+
+def test_a_base_that_needs_splits_given_alone_is_a_note(tmp_path: Path, ctx: Ctx) -> None:
+    """Older bundletool sets isSplitRequired without naming the split types; a base with no
+    native code of its own passed as "no native libraries"."""
+    app = _load(tmp_path, _tree(root=(_flag("isSplitRequired", True),)))
+    (finding,) = PageSize().run(app, ctx())
+    assert finding.level is Level.NOTE and "split" in finding.title
+    (whole,) = PageSize().run(_load(tmp_path, _tree()), ctx())
+    assert whole.level is Level.OK
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_32_bit_code_without_its_64_bit_pair_is_a_blocker(
+    tmp_path: Path, ctx: Ctx, kind: str
+) -> None:
+    app = _load(tmp_path, _tree(), kind, abis=("armeabi-v7a", "x86", "x86_64"))
+    (finding,) = (f for f in PageSize().run(app, ctx()) if f.subject == "64-bit")
+    assert finding.level is Level.BLOCKER
+    assert finding.title.endswith(": armeabi-v7a (needs arm64-v8a).")
+    only_x86 = _load(tmp_path, _tree(), kind, abis=("x86",))
+    (finding,) = PageSize().run(only_x86, ctx())
+    assert finding.level is Level.BLOCKER and "x86 (needs x86_64)" in finding.title
+    paired = _load(tmp_path, _tree(), kind, abis=("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
+    assert "64-bit" not in _found(PageSize().run(paired, ctx()))
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"form_factor": FormFactor.WEAR},
+        {"is_split_required": True},
+        {"required_split_types": ("base__abi",)},
+    ],
+)
+def test_the_64_bit_rule_is_a_note_where_it_may_not_hold(
+    tmp_path: Path, ctx: Ctx, changes: dict[str, Any]
+) -> None:
+    """Not a phone app, or a base whose 64-bit code may be in a split that wasn't given."""
+    app = _with(_load(tmp_path, _tree(), abis=("armeabi-v7a",)), **changes)
+    assert _levels(PageSize().run(app, ctx())) == [Level.NOTE]
+
+
+def test_the_64_bit_pair_may_be_in_a_split_that_was_not_given(tmp_path: Path, ctx: Ctx) -> None:
+    app = _load(tmp_path, _tree(), abis=("armeabi-v7a",))
+    with_split = replace(app, files=(*app.files, tmp_path / "split.apk"))
+    assert _found(PageSize().run(with_split, ctx()))["64-bit"] is Level.NOTE
+
+
+@pytest.mark.parametrize(("max_sdk", "level"), [(27, Level.NOTE), (28, Level.BLOCKER)])
+def test_an_apk_not_delivered_to_android_9_is_exempt(
+    tmp_path: Path, ctx: Ctx, max_sdk: int, level: Level
+) -> None:
+    sdk = (_int("targetSdkVersion", 36), _int("maxSdkVersion", max_sdk))
+    app = _load(tmp_path, _tree(sdk=sdk), abis=("armeabi-v7a",))
+    assert app.manifest.max_sdk == max_sdk
+    assert _found(PageSize().run(app, ctx()))["64-bit"] is level
+
+
+# --- 6: smaller findings ----------------------------------------------------------------------
+
+
+def test_tv_has_no_extension(tmp_path: Path, ctx: Ctx) -> None:
+    """Google's page gives TV apps no extension for new releases; the rule data had one, so a
+    TV app below the level showed as due until November 1."""
+    rule = ctx().rule("android.target_api")
+    assert "extension_until" not in rule["tv"] and "extension_until" in rule["phone"]
+    tv = N("uses-feature", (_text("name", "android.software.leanback"),))
+    app = _load(tmp_path, _tree(tv, target=33))
+    (finding,) = TargetApi().run(app, ctx(date(2026, 9, 15)))
+    assert finding.level is Level.BLOCKER
+    assert "extension" not in f"{finding.title} {finding.detail} {finding.fix}"
+
+
+@pytest.mark.parametrize(
+    ("today", "level"), [(date(2026, 11, 1), Level.DUE), (date(2026, 11, 2), Level.BLOCKER)]
+)
+def test_an_extension_runs_through_its_last_day(
+    tmp_path: Path, ctx: Ctx, today: date, level: Level
+) -> None:
+    app = _load(tmp_path, _tree(target=35))
+    assert _levels(TargetApi().run(app, ctx(today))) == [level]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_an_unknown_foreground_service_type_is_a_note(tmp_path: Path, ctx: Ctx, kind: str) -> None:
+    """A type bit with no name was dropped, so the service passed as if it had no such type."""
+
+    def service(name: str, types: int) -> N:
+        attrs = (_text("name", name), _int("foregroundServiceType", types, axml.TYPE_INT_HEX))
+        return N("service", attrs)
+
+    tree = _tree(
+        _permission("FOREGROUND_SERVICE"),
+        _permission("FOREGROUND_SERVICE_DATA_SYNC"),
+        inside=(service("com.acme.app.Sync", 0x1001), service("com.acme.app.New", 0x1000)),
+    )
+    app = _load(tmp_path, tree, kind)
+    sync, new = app.manifest.services
+    assert (sync.foreground_types, sync.unknown_types) == (("dataSync",), 0x1000)
+    assert (new.foreground_types, new.unknown_types) == ((), 0x1000)
+    findings = {f.subject: f for f in ForegroundServices().run(app, ctx())}
+    for name in ("com.acme.app.Sync", "com.acme.app.New"):
+        note = findings[f"{name}:type-unknown"]
+        assert note.level is Level.NOTE and "0x1000" in note.title
+    assert "play-declaration:dataSync" in findings  # the known type is still checked
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_test_only_build_is_a_blocker(tmp_path: Path, ctx: Ctx, kind: str) -> None:
+    app = _load(tmp_path, _tree(app=(_flag("testOnly", True),)), kind)
+    (finding,) = ReleaseBuild().run(app, ctx())
+    assert (finding.subject, finding.level) == ("test-only", Level.BLOCKER)
+    assert finding.source.endswith("application-element")
+    released = _load(tmp_path, _tree(app=(_flag("testOnly", False),)), kind)
+    assert _levels(ReleaseBuild().run(released, ctx())) == [Level.OK]
+
+
+def test_the_large_screen_doc_names_the_smallest_width() -> None:
+    """Android ignores the limits by the display's smallest width, not its width."""
+    doc = LargeScreen.info.doc
+    assert doc is not None and "smallest width of 600dp or more" in doc.why
+
+
+# --- 7: attributes are found by resource id ---------------------------------------------------
+
+REAL = _int("targetSdkVersion", 23)
+# The name alone, as an attribute of another namespace has it: Android doesn't read it.
+DECOY = A("targetSdkVersion", 0, axml.TYPE_INT_DEC, 36)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize(
+    "attrs",
+    [(DECOY, REAL), (REAL, DECOY), (REAL, _int("targetSdkVersion", 36))],
+    ids=["decoy-first", "decoy-last", "repeated"],
+)
+def test_the_attribute_android_reads_is_the_first_with_the_id(
+    tmp_path: Path, ctx: Ctx, kind: str, attrs: tuple[A, ...]
+) -> None:
+    """The last attribute of a name won, so foo:targetSdkVersion="36" after the real one hid
+    a target of 23."""
+    app = _load(tmp_path, _tree(sdk=attrs), kind)
+    assert app.manifest.target_sdk == 23
+    assert Level.BLOCKER in _levels(TargetApi().run(app, ctx()))
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_id_decides_what_an_attribute_is(tmp_path: Path, kind: str) -> None:
+    # Named minSdkVersion, with targetSdkVersion's id: Android reads it as the target.
+    mislabelled = A("minSdkVersion", IDS["targetSdkVersion"], axml.TYPE_INT_DEC, 23)
+    m = _load(tmp_path, _tree(sdk=(mislabelled, _int("minSdkVersion", 21))), kind).manifest
+    assert (m.min_sdk, m.target_sdk) == (21, 23)
+    assert m.package == "com.acme.app"  # an attribute without an id keeps its name
+
+
+def test_a_name_never_replaces_an_attribute_found_by_id() -> None:
+    def value(n: int) -> axml.Value:
+        return axml.Value(axml.TYPE_INT_DEC, n, None)
+
+    element = axml.Element("uses-sdk")
+    target = IDS["targetSdkVersion"]
+    found = [(0, "targetSdkVersion", value(1)), (target, "", value(2)), (target, "x", value(3))]
+    axml.set_attrs(element, [*found, (0, "split", value(4)), (0, "split", value(5))])
+    assert {name: v.data for name, v in element.attrs.items()} == {
+        "targetSdkVersion": 2,
+        "split": 4,
+    }
+
+
+# --- 8: resource table entries are bounded ----------------------------------------------------
+
+
+def _shared_styles(chunks: int, entries: int) -> bytes:
+    """A table whose style entries all point at one shared style: `entries` per type chunk,
+    in `chunks` configurations."""
+    style = struct.pack("<HHIII", 16, 1, 0, 0, 1)
+    style += struct.pack("<IHBBI", axml.ATTR_EDGE_TO_EDGE_OPT_OUT, 8, 0, axml.TYPE_BOOLEAN, 1)
+    body = b"".join(_type_chunk([0] * entries, style, sdk) for sdk in range(chunks))
+    return _table("style", ["s"], body)
+
+
+def _peak(data: bytes) -> int:
+    """Peak memory of reading a table, in bytes; a refused table counts too."""
+    tracemalloc.start()
+    try:
+        arsc.read_styles(data, axml.ATTR_EDGE_TO_EDGE_OPT_OUT)
+    except arsc.ArscError:
+        pass
+    finally:
+        peak = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+    return peak
+
+
+def test_a_table_past_the_entry_budget_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Offsets can repeat, so a small table could claim millions of entries that share one
+    style, each kept as its own object: 3 MB of input cost hundreds of MB."""
+    assert arsc.MAX_ENTRIES <= 100_000  # about 65 MB at most; real tables keep under 2,000
+    monkeypatch.setattr(arsc, "MAX_ENTRIES", 2000)
+    at_limit = _shared_styles(1, 2000)
+    assert len(arsc.read_styles(at_limit, axml.ATTR_EDGE_TO_EDGE_OPT_OUT).styles) == 2000
+    crafted = _shared_styles(40, 2000)
+    with pytest.raises(arsc.ArscError, match="more than 2000 style and bool entries"):
+        arsc.read_styles(crafted, axml.ATTR_EDGE_TO_EDGE_OPT_OUT)
+    # Refused before the entries past the budget are read: 40 times the entries cost no more.
+    assert _peak(crafted) < 2 * _peak(at_limit)
+
+
+def test_a_type_cannot_claim_more_entries_than_an_id_holds() -> None:
+    with pytest.raises(arsc.ArscError, match="claims 65537 entries"):
+        arsc.read_styles(_shared_styles(1, 0x10001), axml.ATTR_EDGE_TO_EDGE_OPT_OUT)
+
+
+def test_a_bundle_table_has_the_same_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(arsc, "MAX_ENTRIES", 50)
+    attr = axml.ATTR_EDGE_TO_EDGE_OPT_OUT
+    assert len(bundle.read_styles(_resources_pb([[TRUE] * 50]), attr).bools) == 50
+    with pytest.raises(bundle.ProtoError, match="more than 50 style and bool entries"):
+        bundle.read_styles(_resources_pb([[TRUE] * 26, [TRUE] * 26]), attr)
+
+
+def test_an_unreadable_table_leaves_references_unknown(
+    tmp_path: Path, ctx: Ctx, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(arsc, "MAX_ENTRIES", 1)
+    app = _load(tmp_path, _tree(app=(_ref("debuggable"),)), bools=[[TRUE, TRUE]])
+    assert _found(ReleaseBuild().run(app, ctx())) == {"debuggable:reference": Level.NOTE}
+
+
+# --- 9: an archive entry that is there twice --------------------------------------------------
+
+
+def _zip(path: Path, entries: Sequence[tuple[str, bytes]]) -> Path:
+    with zipfile.ZipFile(path, "w") as zf, warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # zipfile warns about a repeated name, then writes it
+        for name, data in entries:
+            zf.writestr(name, data)
+    return path
+
+
+@pytest.mark.parametrize(
+    "name", ["AndroidManifest.xml", "resources.arsc", "lib/arm64-v8a/x.so", "res/xml/paths.xml"]
+)
+def test_an_apk_with_a_repeated_entry_is_refused(tmp_path: Path, name: str) -> None:
+    """Python's zipfile reads the last entry of a name; Android may read another, so a clean
+    manifest could stand in front of the one that is installed."""
+    entries = [("AndroidManifest.xml", _axml(_tree())), (name, _axml(_tree(target=23)))]
+    if name != "AndroidManifest.xml":
+        entries.append((name, _axml(_tree())))
+    with pytest.raises(LoadError, match=f"{name} is in the archive more than once"):
+        load([_zip(tmp_path / "a.apk", entries)])
+
+
+def test_a_bundle_with_a_repeated_entry_is_refused(tmp_path: Path) -> None:
+    name = "base/manifest/AndroidManifest.xml"
+    entries = [(name, _proto(_tree(target=23))), (name, _proto(_tree()))]
+    with pytest.raises(LoadError, match=f"{name} is in the archive more than once"):
+        load([_zip(tmp_path / "a.aab", entries)])
+
+
+def test_a_repeated_entry_the_loader_never_reads_is_fine(tmp_path: Path) -> None:
+    entries = [
+        ("AndroidManifest.xml", _axml(_tree())),
+        ("assets/a.txt", b"1"),
+        ("assets/a.txt", b"2"),
+    ]
+    assert load([_zip(tmp_path / "a.apk", entries)]).manifest.target_sdk == 36

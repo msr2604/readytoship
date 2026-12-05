@@ -1,5 +1,7 @@
 """Merge the automatic oracle verdicts with the hand review (review.json) into results.jsonl and
-print the precision tables used in RESULTS.md.
+print the counts behind the tables in ../README.md. The pooled proportions and Wilson intervals
+it also prints assume a simple random sample; the sample is stratified, so the README reports
+counts per stratum instead.
 
 Usage: python3 -I summarize.py ANDROID_RAW IOS_RAW REVIEW_JSON OUT_RESULTS_JSONL
 

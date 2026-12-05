@@ -62,7 +62,7 @@ the step's log, writes a SARIF file, and fails the step on blockers.
 | `app` | (required) | The build: an `.aab`, an `.apk` with its split APKs, an `.ipa` or a `.app` folder. Separate several paths with spaces, or put one per line when a path contains a space. Patterns such as `build/*.apk` are expanded. |
 | `fail-on` | `blocker` | Fail when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
 | `sarif` | `readytoship.sarif` | Where to write the SARIF report. Empty to skip. |
-| `args` | | More options, such as `--only target-api,16kb-pages` or `--baseline readytoship-baseline.json`. |
+| `args` | | More options, such as `--only target-api,16kb-pages` or `--baseline readytoship-baseline.json`. Set the level with `fail-on`: a `--fail-on` here is overridden by that input. |
 | `version` | the action's version | A readytoship version to install from PyPI instead. |
 
 | Output | Meaning |
@@ -73,7 +73,8 @@ the step's log, writes a SARIF file, and fails the step on blockers.
 The SARIF file is written when the check produced a report: exit code `0` or `1`, or `3`
 when a check failed, in which case the SARIF marks the run as incomplete. On a usage or
 internal error (`2` or `4`) there is no file, which is why the upload step above checks that
-it exists.
+it exists. The action first removes any file already at that path, so an old report, or one
+committed to the repository, is never uploaded in its place.
 
 Without the action, install and run readytoship yourself:
 
@@ -81,6 +82,10 @@ Without the action, install and run readytoship yourself:
       - run: pipx install readytoship
       - run: readytoship check app-release.aab --format sarif > readytoship.sarif
 ```
+
+When a script passes file names it didn't choose, such as a pattern, put `--` before them, as
+in `readytoship check --fail-on due -- build/*.apk`. A file named like an option is then read
+as a file.
 
 Pin actions to a commit SHA in production workflows; tags are shown here for readability.
 
@@ -140,12 +145,18 @@ readytoship check app-release.aab --baseline readytoship-baseline.json
 A baseline belongs to one app; readytoship refuses it for another. Write it again after you
 fix findings, so it doesn't keep hiding problems that come back.
 
+The baseline is a file in your repository, so a pull request can edit it to accept its own
+blocker. Guard it as you guard the workflow: require a review for changes to it (a
+`CODEOWNERS` entry for the file, with branch protection), or have the job take the baseline
+from the base branch instead of the pull request. readytoship refuses a baseline in which a
+key appears twice, so the file a reviewer reads is the one that applies.
+
 ## Choosing when to fail
 
 | Goal | Option |
 |---|---|
 | Fail on what the store refuses today (default) | `--fail-on blocker` |
-| Also fail on what it will refuse after a known date | `--fail-on due` |
+| Also fail on what it will refuse later | `--fail-on due` |
 | Also fail on behaviour changes to test | `--fail-on breaks` |
 | Report only | Mark the step `continue-on-error: true` (GitHub) or `allow_failure: true` (GitLab). Exit codes `2` to `4` still mean the run is broken. |
 

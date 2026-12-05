@@ -95,7 +95,7 @@ def main() -> int:
     p(f"- Below API 35: {pct(below35, n)}")
     p(
         "- Distribution: "
-        + ", ".join(f"{t}: {c}" for t, c in sorted(targets.items(), key=lambda x: -(x[0] or 0))[:8])
+        + ", ".join(f"{t}: {c}" for t, c in sorted(targets.items(), key=lambda x: -(x[0] or 0)))
     )
     p("")
 

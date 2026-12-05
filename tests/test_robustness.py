@@ -141,8 +141,10 @@ def test_odd_privacy_manifest_types_do_not_crash(tmp_path: Path, value: object) 
 def test_tiny_macho_with_many_load_commands(tmp_path: Path) -> None:
     lie = bytearray(macho([]))
     lie[16:20] = (50).to_bytes(4, "little")  # ncmds
-    app = load_ios([write_ipa(tmp_path / "x.ipa", app_files(info(), {"Example": bytes(lie[:32])}))])
-    assert app.bundles[0].binaries[0].symbols == frozenset()
+    # In a framework: an app whose main executable can't be read is refused (review 5).
+    files = app_files(info(), {"Frameworks/A.framework/A": bytes(lie[:32])})
+    app = load_ios([write_ipa(tmp_path / "x.ipa", files)])
+    assert app.bundles[1].binaries[0].symbols == frozenset()
 
 
 def test_bundle_feature_module_libraries_are_checked(tmp_path: Path) -> None:

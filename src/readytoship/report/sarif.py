@@ -2,12 +2,14 @@
 
 Each check is a rule; each finding a result located at the app file, with the subject as a
 logical location (a built app has no source lines to point at). Findings keep their stable id
-as the partial fingerprint, so code scanning tracks them across runs. Baselined
-findings are emitted with a `suppressions` entry rather than dropped, as SARIF asks.
+as a partial fingerprint, and a hash of it as the one GitHub code scanning tracks alerts by
+(primaryLocationLineHash). Baselined findings are emitted with a `suppressions` entry rather
+than dropped, as SARIF asks.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -26,7 +28,10 @@ _LEVEL = {
 
 def _uri(path: Path) -> str:
     """A relative path as a forward-slash URI reference; an absolute one as a file: URI."""
-    return path.as_uri() if path.is_absolute() else quote(path.as_posix())
+    if path.is_absolute():
+        return path.as_uri()
+    # surrogateescape: a file name that is not UTF-8 is quoted byte for byte, as as_uri does.
+    return quote(path.as_posix(), errors="surrogateescape")
 
 
 def to_dict(report: Report) -> dict[str, Any]:
@@ -52,11 +57,20 @@ def to_dict(report: Report) -> dict[str, Any]:
             },
             "locations": [
                 {
-                    "physicalLocation": {"artifactLocation": {"uri": files[0] if files else ""}},
+                    # A built app has no lines, but GitHub code scanning requires one.
+                    "physicalLocation": {
+                        "artifactLocation": {"uri": files[0] if files else ""},
+                        "region": {"startLine": 1},
+                    },
                     "logicalLocations": [{"name": f.subject, "kind": "module"}],
                 }
             ],
-            "partialFingerprints": {"readytoship/v1": f.id},
+            # GitHub code scanning tells results apart by primaryLocationLineHash alone, and
+            # without one derives it from the source line, which all findings here share.
+            "partialFingerprints": {
+                "readytoship/v1": f.id,
+                "primaryLocationLineHash": f"{hashlib.sha256(f.id.encode()).hexdigest()[:16]}:1",
+            },
             "properties": {"readytoshipLevel": f.level.label, "owner": f.owner, "source": f.source},
         }
         if suppressed:

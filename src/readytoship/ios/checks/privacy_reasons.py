@@ -5,7 +5,9 @@ combinations.
 Not every rule in TN3181 is enforced the same way. Unreadable files, wrong types, unknown
 categories and unapproved reasons are blockers. Popular SDKs inside App Store apps ship empty
 NSPrivacyAccessedAPITypes arrays (seen in Mattermost 2.46: Starscream, SwiftyJSON,
-SQLite.swift), so the structural rules are notes.
+SQLite.swift), so the structural rules are notes. An unknown top-level key and a collected-data
+entry that isn't a dictionary are notes too: TN3181 calls "invalid keys or values" invalid, but
+readytoship has no upload that shows App Store Connect refusing them.
 """
 
 from __future__ import annotations
@@ -28,13 +30,25 @@ from readytoship.ios.model import IosApp, PrivacyManifest
 
 PREFIX = "NSPrivacyAccessedAPICategory"
 DOCUMENTED_ONLY = "Apple's TN3181 lists this as invalid, but accepted App Store apps contain it."
+UNCONFIRMED = (
+    "Apple's TN3181 says a privacy manifest with invalid keys or values is invalid "
+    "(ITMS-91056). readytoship hasn't confirmed that App Store Connect refuses this one."
+)
+# The keys Apple documents for the top level of a privacy manifest.
+TOP_LEVEL = (
+    "NSPrivacyTracking",
+    "NSPrivacyTrackingDomains",
+    "NSPrivacyCollectedDataTypes",
+    "NSPrivacyAccessedAPITypes",
+)
+MAX_SHOWN = 64  # characters of a manifest's own text shown in a finding
 
 
 DOC = CheckDoc(
     reads=("Privacy manifests",),
     what="Validates every privacy manifest in the app: that it is a readable property list, that "
-    "its keys have the right types, that its categories exist, and that every reason code is "
-    "one Apple approves for its category.",
+    "its top-level keys are Apple's four and have the right types, that its categories exist, "
+    "and that every reason code is one Apple approves for its category.",
     why="App Store Connect rejects apps with invalid privacy manifests (ITMS-91056).",
     fix="Correct the file using Apple's reason codes, then check it with `plutil -lint`.",
     example="""[BLOCKER] privacy-reasons: Privacy manifests are valid and use approved reasons
@@ -43,6 +57,8 @@ DOC = CheckDoc(
         "Some rules in Apple's TN3181 are broken by accepted App Store apps, such as an empty "
         "`NSPrivacyAccessedAPITypes` array and some tracking-domain combinations. Those are "
         "reported as notes.",
+        "The entries of `NSPrivacyCollectedDataTypes` are only checked to be dictionaries; the "
+        "keys and values inside them are not validated.",
     ),
     since="0.2.0",
 )
@@ -54,6 +70,7 @@ class Problem:
     what: str
     fix: str
     enforced: bool = True  # False: documented by Apple but seen in accepted apps
+    detail: str = DOCUMENTED_ONLY  # why a problem that isn't enforced is still reported
 
 
 class PrivacyReasons:
@@ -92,7 +109,7 @@ def _finding(check: str, m: PrivacyManifest, p: Problem, source: str) -> Finding
         title=f"{m.path}: {p.what}",
         detail="App Store Connect rejects apps whose privacy manifests are invalid (ITMS-91056)."
         if p.enforced
-        else DOCUMENTED_ONLY,
+        else p.detail,
         evidence=(Evidence("manifest", p.what, m.path),),
         fix=p.fix,
         source=source,
@@ -112,6 +129,16 @@ def problems(m: PrivacyManifest, approved: Mapping[str, Sequence[str]]) -> Itera
             "Recreate it from Xcode's App Privacy file template; check it with `plutil -lint`.",
         )
         return
+    for key in m.content:
+        if key not in TOP_LEVEL:
+            shown = _shown(key)
+            yield Problem(
+                f"key:{shown}",
+                f"unknown key {shown!r}",
+                f"Remove it or correct its spelling: the top-level keys are {', '.join(TOP_LEVEL)}.",
+                enforced=False,
+                detail=UNCONFIRMED,
+            )
     yield from _tracking(m.content)
     yield from _api_types(m.content, approved)
     collected = m.content.get("NSPrivacyCollectedDataTypes")
@@ -121,6 +148,25 @@ def problems(m: PrivacyManifest, approved: Mapping[str, Sequence[str]]) -> Itera
             "NSPrivacyCollectedDataTypes must be an array",
             "Make it an array of dictionaries.",
         )
+    elif collected:
+        bad = [i for i, entry in enumerate(collected) if not isinstance(entry, Mapping)]
+        if bad:
+            more = f" (and {len(bad) - 1} more)" if len(bad) > 1 else ""
+            yield Problem(
+                "NSPrivacyCollectedDataTypes:entries",
+                f"NSPrivacyCollectedDataTypes entry {bad[0] + 1} is not a dictionary{more}",
+                "Make every entry a dictionary.",
+                enforced=False,
+                detail=UNCONFIRMED,
+            )
+
+
+def _shown(value: object) -> str:
+    """A value from the manifest as a finding shows it: text cut short, anything else named by
+    its type. A crafted value can be megabytes long once it is turned into text."""
+    if not isinstance(value, str):
+        return type(value).__name__
+    return value if len(value) <= MAX_SHOWN else value[:MAX_SHOWN] + "…"
 
 
 def _tracking(c: Mapping[str, Any]) -> Iterator[Problem]:
@@ -140,9 +186,10 @@ def _tracking(c: Mapping[str, Any]) -> Iterator[Problem]:
             return
         for d in domains:
             if "/" in d or "?" in d:
+                shown = _shown(d)
                 yield Problem(
-                    f"domain:{d}",
-                    f"tracking domain {d!r} has a path, query or trailing slash",
+                    f"domain:{shown}",
+                    f"tracking domain {shown!r} has a path, query or trailing slash",
                     "Use the host name only, e.g. ads.example.com.",
                     enforced=False,
                 )
@@ -187,7 +234,7 @@ def _api_types(c: Mapping[str, Any], approved: Mapping[str, Sequence[str]]) -> I
             continue
         category = entry.get("NSPrivacyAccessedAPIType")
         if not isinstance(category, str) or category not in approved:
-            shown = category if isinstance(category, str) else type(category).__name__
+            shown = _shown(category)
             yield Problem(
                 f"type:{shown}",
                 f"unknown API category {shown!r}",
@@ -206,8 +253,9 @@ def _api_types(c: Mapping[str, Any], approved: Mapping[str, Sequence[str]]) -> I
             continue
         for reason in reasons:
             if not isinstance(reason, str) or reason not in codes:
+                shown = _shown(reason)
                 yield Problem(
-                    f"{short}:{reason}",
-                    f"{short} reason {reason!r} isn't approved",
+                    f"{short}:{shown}",
+                    f"{short} reason {shown!r} isn't approved",
                     f"Use one of {', '.join(codes)}.",
                 )

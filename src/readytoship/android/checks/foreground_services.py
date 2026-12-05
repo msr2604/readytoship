@@ -55,6 +55,10 @@ DOC = CheckDoc(
         "(a class outside the app's own namespace), which may never be started in the "
         "foreground, or when the service has another type with everything it needs, since the "
         "app can start it with that type alone. Job services are skipped.",
+        "A permission capped with `maxSdkVersion` below the API level Google Play requires "
+        "apps to target counts as missing: it isn't granted on current Android versions.",
+        "A `foregroundServiceType` value readytoship has no name for (a type newer than its "
+        "list) is a note, and its permissions aren't checked.",
     ),
 )
 
@@ -70,7 +74,7 @@ class ForegroundServices:
         id="foreground-services",
         platform=Platform.ANDROID,
         title="Foreground services have the permissions their types need",
-        rules=("android.foreground_services",),
+        rules=("android.foreground_services", "android.target_api"),
         doc=DOC,
     )
 
@@ -80,9 +84,12 @@ class ForegroundServices:
         applies: int = rule["types_required_from_target"]
         # A target set through a resource reference is judged as if the rules apply.
         target = m.target_or_assumed(max(applies, rule["timeout_from_target"]))
+        # A permission counts when it is requested on the Android versions apps must target.
+        current: int = ctx.rule("android.target_api")[m.form_factor.value]["level"]
         services = [s for s in m.services if s.permission != JOB_SERVICE]
         typed = [s for s in services if s.foreground_types]
         findings = [self._by_reference(s, rule) for s in services if s.types_by_reference]
+        findings += [self._unknown_type(s, rule) for s in services if s.unknown_types]
         if not typed:
             return findings or [
                 self._ok("No service declares a foreground service type.", rule.source)
@@ -97,7 +104,7 @@ class ForegroundServices:
             ]
 
         for service in typed:
-            findings += self._missing(service, m, rule, target)
+            findings += self._missing(service, m, rule, target, current)
             findings += self._advice(service, rule, target)
         # One finding per type, so a baseline doesn't hide a type the app adds later.
         for t in sorted({t for s in typed for t in s.foreground_types or ()}):
@@ -116,7 +123,9 @@ class ForegroundServices:
             )
         return findings
 
-    def _missing(self, s: Service, m: Manifest, r: Rule, target: int) -> list[Finding]:
+    def _missing(
+        self, s: Service, m: Manifest, r: Rule, target: int, current: int
+    ) -> list[Finding]:
         """Permissions without which startForeground() throws. Breaks only when it must throw:
         a service in the app's own code with no type it can start with. A library's service
         may never be started in the foreground (plugins tell the app to add the permission when
@@ -124,13 +133,13 @@ class ForegroundServices:
         mesh service, connectedDevice|location, passes only connectedDevice on API 34+)."""
         own = m.is_own_code(s.name)
         types = s.foreground_types or ()
-        gaps = {t: self._gaps(t, m, r, target) for t in types}
+        gaps = {t: self._gaps(t, m, r, target, current) for t in types}
         # Several types: the app can start the service with only the ones it has everything
         # for (startForeground takes a subset), so gaps in the others are only notes.
         usable = [t for t in types if not gaps[t]]
         crash = Level.BREAKS if own and not usable else Level.NOTE
         needed: list[tuple[str, str, str, Level]] = []  # (id, what is missing, why, level)
-        if not m.requests(FOREGROUND_SERVICE):
+        if not m.requests(FOREGROUND_SERVICE, current):
             fgs = _short(FOREGROUND_SERVICE)
             needed.append(
                 (fgs, fgs, "every foreground service", Level.BREAKS if own else Level.NOTE)
@@ -173,18 +182,20 @@ class ForegroundServices:
             for key, missing, why, level in needed
         ]
 
-    def _gaps(self, t: str, m: Manifest, r: Rule, target: int) -> list[tuple[str, str, str | None]]:
+    def _gaps(
+        self, t: str, m: Manifest, r: Rule, target: int, current: int
+    ) -> list[tuple[str, str, str | None]]:
         """What type t lacks: (id, missing permission, where else it can come from)."""
         out: list[tuple[str, str, str | None]] = []
         if t not in r["no_type_permission"]:
             perm = type_permission(t)
-            if not m.requests(perm):
+            if not m.requests(perm, current):
                 out.append((_short(perm), _short(perm), None))
         cap = r["prerequisite_max_target"]
         options: Sequence[str] = [
             p for p in r["prerequisites"].get(t, ()) if target <= cap.get(p, target)
         ]
-        if options and not any(m.requests(p) for p in options):
+        if options and not any(m.requests(p, current) for p in options):
             names = " or ".join(_short(p) for p in options[:4])
             if len(options) > 4:
                 names += " or another listed permission"
@@ -236,6 +247,22 @@ class ForegroundServices:
             "which readytoship doesn't resolve.",
             detail="Its types and their permissions weren't checked.",
             fix="Set foregroundServiceType directly in the manifest.",
+            source=r.source,
+        )
+
+    def _unknown_type(self, s: Service, r: Rule) -> Finding:
+        return Finding(
+            self.info.id,
+            Level.NOTE,
+            subject=f"{s.name}:type-unknown",
+            title=f"{_short(s.name)} sets a foregroundServiceType readytoship doesn't know "
+            f"(0x{s.unknown_types:x}).",
+            detail="It may be a type newer than readytoship's list. The permissions that type "
+            "needs weren't checked.",
+            evidence=(
+                Evidence("manifest", f"foregroundServiceType=0x{s.unknown_types:x}", s.name),
+            ),
+            fix="Check the type's permissions on Android's foreground service types page.",
             source=r.source,
         )
 

@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Mapping
-from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -115,11 +114,6 @@ def index(infos: list[CheckInfo]) -> str:
     return "\n".join(lines)
 
 
-def _month(text: str) -> date:
-    """'April 2027' -> 2027-04-01; Google gives some deadlines to the month only."""
-    return datetime.strptime(text, "%B %Y").date()
-
-
 Event = tuple[Any, ...]  # (date, store, change, check[, how to show the date])
 
 
@@ -191,19 +185,28 @@ def _events(book: RuleBook) -> list[Event]:
             "target-api",
         ),
         (
-            _month(screens["play_adaptive_from"]),
+            sdk["next_deadline"],
+            "App Store",
+            f"Uploads need the iOS {sdk['next_min_sdk']} SDK (and the tvOS, visionOS and watchOS "
+            f"{sdk['next_min_sdk']} SDKs) and a minimum iOS version of {sdk['next_min_os']} or "
+            "later",
+            "xcode-sdk",
+            f"{sdk['next_deadline']:%Y-%m}",
+        ),
+        (
+            screens["play_adaptive_since"],
             "Google Play",
             "New apps and updates must meet adaptive quality Tier 3 on foldables (no "
             "letterboxing), with 3 foldable screenshots",
             "large-screens",
-            f"{_month(screens['play_adaptive_from']):%Y-%m}",
+            f"{screens['play_adaptive_since']:%Y-%m}",
         ),
         (
-            _month(screens["play_games_from"]),
+            screens["play_games_since"],
             "Google Play",
             "Games must meet the same quality bar on foldables",
             "large-screens",
-            f"{_month(screens['play_games_from']):%Y-%m}",
+            f"{screens['play_games_since']:%Y-%m}",
         ),
     ]
     events.sort(key=lambda e: e[0])

@@ -1,6 +1,8 @@
 # Validation (2026-11-30)
 
 How far readytoship's results can be trusted, checked against independent tools and real apps.
+These checks were made on 2026-11-30, before 0.5.1. Two parts rest on material that is not in
+this repository and say so below.
 
 ## Android
 
@@ -60,10 +62,11 @@ is a careful estimate.
 ## Against real App Store Connect emails (2026-11-30)
 
 17 App Store Connect issue emails quoted in public GitHub issues (ITMS-91053, 91061, 90683;
-2020–2026). Not all are rejections: many are ITMS-91053 messages, which in practice are
-notices (see the [App Store cross-check](../appstore-crosscheck/README.md)). Also checked:
-the exact SDK binaries two of them named (OneSignal 5.0.5, NativeScript 8.6.4, from their
-official releases; read, never run).
+2020–2026). The emails, the parse results and the scripts are not in this repository, so this
+part can't be reproduced from it. Not all are rejections: many are ITMS-91053 messages, which
+in practice are notices (see the [App Store cross-check](../appstore-crosscheck/README.md)).
+Also checked: the exact SDK binaries two of them named (OneSignal 5.0.5, NativeScript 8.6.4,
+from their official releases; read, never run).
 
 - **Reading the emails.** After fixes, all 17 parse correctly. The fixes came from the real
   wording: "-Your" with no space, an en dash, a no-break space before the dash, SDKs named
@@ -77,16 +80,19 @@ official releases; read, never run).
   framework where it found the API. Matching required the same bundle, so emails confirmed
   nothing. Matching is now by category, preferring the same bundle.
 
-The study's data and scripts are kept outside the repository.
+The cases, each with a link to its GitHub issue, and the scripts are in the study dataset
+([DOI 10.5281/zenodo.24734295](https://doi.org/10.5281/zenodo.24734295), under
+`data/itms-study/`). The dataset links to the issue texts and does not copy them.
 
-## Independent code review (2026-11-30)
+## A separate code review pass (2026-11-30)
 
-A separate review of the rebuilt code reported 24 issues, six reproduced with crafted input.
-All were fixed, each with a test. The main ones: readers that let low-level errors escape on
-malformed input (now guarded and fuzz-tested), a failed check shown as `[OK]`, `~ipad` and
-`~iphone` Info.plist keys ignored, App Bundle feature modules skipped, nested apps (App Clips,
-Watch apps) not scanned, baselines that could suppress another app's findings, and rule data
-missing from the built package.
+A separate review pass over the rebuilt code reported 24 issues, six reproduced with crafted
+input. The review report is not in this repository, so that count can't be reproduced from
+it. All were fixed, each with a test; the fixes and tests are in the repository. The main
+ones: readers that let low-level errors escape on malformed input (now guarded and
+fuzz-tested), a failed check shown as `[OK]`, `~ipad` and `~iphone` Info.plist keys ignored,
+App Bundle feature modules skipped, nested apps (App Clips, Watch apps) not scanned, baselines
+that could suppress another app's findings, and rule data missing from the built package.
 
 ## Calibrated on an App Store app again
 

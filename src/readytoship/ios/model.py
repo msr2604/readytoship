@@ -12,6 +12,12 @@ from readytoship.core import Facts, Identity, Platform, is_array
 
 # A selector-like name between two NULs, as in __objc_methname.
 _SELECTOR = re.compile(rb"(?<=\0)[A-Za-z_][A-Za-z0-9_:]{0,255}(?=\0)")
+# DTSDKName ("iphoneos26.0") and DTXcode ("2600"). ASCII digits only and only a few of them:
+# "\d" also matches digits of other scripts, which int() reads as numbers, and int() refuses
+# very long ones. A value that doesn't match reads as missing.
+_SDK = re.compile(r"([a-z]+)([0-9]{1,4})(?:\.[0-9]{1,4})*")
+_XCODE = re.compile(r"[0-9]{1,6}")
+_IOS = ("iphoneos", "iphonesimulator")
 
 
 @dataclass(frozen=True)
@@ -20,12 +26,19 @@ class Binary:
     symbols: frozenset[str]  # imported (undefined external) symbols
     names: frozenset[bytes] = frozenset()  # Objective-C selectors (__objc_methname)
     error: str = ""  # why the binary couldn't be parsed; its symbols are then unknown
+    partial: bool = False  # the error is about some architecture slices; the others were read
 
     @staticmethod
     def names_in(data: bytes) -> frozenset[bytes]:
-        """Every selector-like string in a binary. Used only when the binary can't be parsed;
-        otherwise names come from its __objc_methname section (macho.selector_names)."""
+        """Every selector-like string in a binary. Used only when the binary, or a slice of
+        it, can't be parsed; otherwise names come from its __objc_methname section
+        (macho.read)."""
         return frozenset(_SELECTOR.findall(data))
+
+    @property
+    def unread(self) -> str:
+        """What `error` is about, for a note: the binary, or the part of it left out."""
+        return f"part of {self.path}" if self.partial else self.path
 
     def has_selector(self, name: str) -> bool:
         """Selector names sit NUL-separated in __objc_methname; whole names only, so that
@@ -105,15 +118,16 @@ class IosApp:
 
     @property
     def unreadable(self) -> list[Binary]:
-        """Binaries whose imports couldn't be read; checks say they weren't checked."""
+        """Binaries whose imports couldn't be read, in full or for some architecture slices;
+        checks say they weren't checked."""
         return [b for bundle in self.bundles for b in bundle.binaries if b.error]
 
     @property
     def identity(self) -> Identity:
         return Identity(
             Platform.IOS,
-            str(self.info.get("CFBundleIdentifier", "?")),
-            str(self.info.get("CFBundleShortVersionString", "")),
+            _text(self.info, "CFBundleIdentifier", "?"),
+            _text(self.info, "CFBundleShortVersionString"),
             self.files,
         )
 
@@ -128,19 +142,24 @@ class IosApp:
     @property
     def sdk(self) -> tuple[str, int | None]:
         """('iphoneos', 26) from DTSDKName 'iphoneos26.0'."""
-        name = str(self.info.get("DTSDKName", ""))
-        m = re.fullmatch(r"([a-z]+)(\d+)(?:\.\d+)*", name)
-        return (m.group(1), int(m.group(2))) if m else (name, None)
+        return sdk_of(self.info)
 
     @property
     def xcode(self) -> int | None:
         """26 from DTXcode '2600' (27 from '2720')."""
-        value = str(self.info.get("DTXcode", ""))
-        return int(value) // 100 if value.isdigit() else None
+        value = _text(self.info, "DTXcode")
+        return int(value) // 100 if _XCODE.fullmatch(value) else None
 
     @property
     def is_simulator_build(self) -> bool:
         return self.sdk[0].endswith("simulator")
+
+    @property
+    def is_ios_build(self) -> bool:
+        """Built for iPhone and iPad, or the build doesn't say: not a tvOS, visionOS or watchOS
+        build, which the iPhone and iPad rules don't cover."""
+        platform, version = self.sdk
+        return platform in _IOS or version is None
 
     def setting(self, key: str, device: str = "") -> Any:
         """An Info.plist value, honouring device-specific keys: with device="ipad",
@@ -155,6 +174,21 @@ class IosApp:
     def supports_ipad(self) -> bool:
         families = self.info.get("UIDeviceFamily", ())
         return is_array(families) and 2 in families
+
+
+def sdk_of(info: Mapping[str, Any]) -> tuple[str, int | None]:
+    """('iphoneos', 26) from an Info.plist's DTSDKName 'iphoneos26.0'; (the value, None) when
+    it isn't a platform name followed by a version."""
+    name = _text(info, "DTSDKName")
+    m = _SDK.fullmatch(name)
+    return (m.group(1), int(m.group(2))) if m else (name, None)
+
+
+def _text(info: Mapping[str, Any], key: str, default: str = "") -> str:
+    """An Info.plist value that Apple documents as a string. Any other type reads as missing:
+    turned into text, a crafted array can be far larger than the file it came from."""
+    value = info.get(key)
+    return value if isinstance(value, str) else default
 
 
 def setting(info: Mapping[str, Any], key: str, device: str = "") -> Any:

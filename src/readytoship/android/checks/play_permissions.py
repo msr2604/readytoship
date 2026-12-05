@@ -15,9 +15,11 @@ DOC = CheckDoc(
     reads=("Manifest",),
     what="Lists the permissions and services in the manifest that Google Play restricts or "
     "allows only with a Play Console declaration: `USE_EXACT_ALARM`, photos and videos, all "
-    "installed apps, all files, background location, installing packages, SMS and Call Log, "
-    "full-screen intents, Health Connect, AccessibilityService and VpnService. Permissions "
-    "capped with `maxSdkVersion`, and rules that start at a higher target, are left out.",
+    "installed apps, all files, precise and background location, contacts, the local network, "
+    "installing packages, SMS and Call Log, full-screen intents, Health Connect and body "
+    "sensors, AccessibilityService and VpnService. Rules that start at a higher target are "
+    "left out, and so are permissions capped with `maxSdkVersion` below the API level Google "
+    "Play requires apps to target: those are requested only on older Android versions.",
     why="Google Play reviews these permissions. An app that requests one without the matching "
     "declaration, or without a use the policy allows, can have updates blocked or be removed. "
     "SDKs often add such permissions to the merged manifest without the app's developers "
@@ -37,6 +39,8 @@ DOC = CheckDoc(
         "doesn't qualify.",
         "Whether an app qualifies (for example, is a calendar app) is a judgement readytoship "
         "leaves to you.",
+        "A rule Google Play has announced for a later date is listed with that date in its "
+        "text, from the day it is in the rule data.",
     ),
 )
 
@@ -46,7 +50,7 @@ class PlayPermissions:
         id="play-permissions",
         platform=Platform.ANDROID,
         title="Restricted permissions have a Play Console declaration",
-        rules=("android.play_permissions",),
+        rules=("android.play_permissions", "android.target_api"),
         doc=DOC,
     )
 
@@ -55,13 +59,15 @@ class PlayPermissions:
         m = app.manifest
         # A target set through a resource reference is judged as if every rule applies.
         target = m.target_or_assumed(max(e["from_target"] for e in rule["restricted"]))
+        # A permission counts when it is requested on the Android versions apps must target.
+        current: int = ctx.rule("android.target_api")[m.form_factor.value]["level"]
         findings = []
         for entry in rule["restricted"]:
             if target < entry["from_target"]:
                 continue
             # One finding per permission or service, so a baseline doesn't hide one the app
             # adds later; the text report still explains the group once.
-            for name in _found(m, entry):
+            for name in _found(m, entry, current):
                 short = name.rsplit(".", 1)[-1]
                 what = (
                     f"{short} is bound by {entry['bound_by'].rsplit('.', 1)[-1]}"
@@ -91,7 +97,7 @@ class PlayPermissions:
         ]
 
 
-def _found(m: Manifest, entry: Mapping[str, Any]) -> list[str]:
+def _found(m: Manifest, entry: Mapping[str, Any], current: int) -> list[str]:
     """The manifest entries this rule is about: requested permissions matching its patterns,
     or services bound by its permission."""
     if "bound_by" in entry:
@@ -100,5 +106,6 @@ def _found(m: Manifest, entry: Mapping[str, Any]) -> list[str]:
     return [
         name
         for name in names
-        if m.requests(name) and any(fnmatchcase(name, pattern) for pattern in entry["permissions"])
+        if m.requests(name, current)
+        and any(fnmatchcase(name, pattern) for pattern in entry["permissions"])
     ]

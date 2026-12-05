@@ -15,8 +15,10 @@ repository-code: "https://github.com/msr2604/readytoship"
 abstract: >-
   readytoship reads a built Android or iOS app (APK, App Bundle, IPA) and reports what Google
   Play or the App Store will refuse, or what will break under their current platform rules,
-  with the source of each rule and the specific fix. It works the same for native, Flutter,
-  React Native and Kotlin Multiplatform apps, needs no SDK or device, and runs offline.
+  with the source of each rule and the specific fix. It reads the built file, so the same
+  checks run for native, Flutter, React Native and Kotlin Multiplatform apps. For apps whose
+  code runs in a JavaScript runtime such as NativeScript, API use in the JavaScript is not
+  seen. It needs no SDK or device, and runs offline.
 keywords:
   - mobile apps
   - Android

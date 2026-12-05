@@ -138,7 +138,7 @@ def _unreadable(check: str, app: IosApp, source: str) -> list[Finding]:
             check,
             Level.NOTE,
             subject=f"{b.path}:unreadable",
-            title=f"Couldn't read {b.path}; the APIs it uses weren't checked.",
+            title=f"Couldn't read {b.unread}; the APIs it uses weren't checked.",
             detail=f"The Mach-O file is malformed or of an unknown kind ({b.error}).",
             source=source,
         )

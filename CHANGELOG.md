@@ -6,6 +6,76 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- `xcode-sdk`: Apple's next upload rule, from April 2027: the iOS, tvOS, visionOS and watchOS
+  27 SDKs, and a minimum iOS version of 15. A build that meets today's rule but not that one
+  is due. `upload-settings`: a missing launch screen is due with that date.
+- `usage-descriptions`: the camera is found from more capture classes (metadata output for QR
+  scanners, the preview layer, depth and still-image outputs, the document camera, ARKit's
+  session); the microphone from `AVCaptureAudioDataOutput` and AVAudioApplication's request.
+  The iOS 27.2 tracking request counts as a request. New: the media library, NFC and HomeKit.
+- `play-permissions`: Google Play's announced rules for `ACCESS_FINE_LOCATION` and
+  `READ_CONTACTS` (from 2027-01-27), `MANAGE_CONTACTS` and `ACCESS_LOCAL_NETWORK` (from
+  2027-08-25), as notes; `BODY_SENSORS` and `BODY_SENSORS_BACKGROUND` with the health rule.
+- `16kb-pages`: a 32-bit ABI without its 64-bit pair is a blocker for a phone app's bundle or
+  standalone APK, as Google Play requires.
+- `release-build`: `android:testOnly="true"` is a blocker; Google Play doesn't accept such apps.
+- `privacy-reasons`: a note for an unknown top-level key, and for collected-data entries that
+  aren't dictionaries.
+- `sdk-manifests`: listed SDKs that ship under a new name (hermesvm, DGCharts, absl,
+  path_provider_foundation, sqflite_darwin).
+
+### Fixed
+
+- Android attributes are found the way Android finds them: by resource id, first one wins. A
+  second `targetSdkVersion` in another namespace could make readytoship read the wrong value.
+- Android attributes set through `@bool/...` are read from the app's resource table; when that
+  isn't possible a note says so, instead of reading them as "not set". An unreadable
+  `required` on a watch or TV feature no longer makes a phone app a watch or TV app.
+- A permission capped with `maxSdkVersion` counts as requested unless the cap is below the
+  level Google Play requires apps to target.
+- `large-screens`: a limit that still applies on large screens is due, with Google Play's
+  April 2027 rule (August 2027 for games), not breaks.
+- `target-api`: TV apps get no extension date Google didn't give; 1 November 2026, the last
+  day of the extension, is still due.
+- `16kb-pages`: a base APK that needs splits, given alone, is a note rather than OK.
+- `foreground-services`: a service type readytoship doesn't know is a note, not "no type".
+- iOS: a universal binary with more than 16 architectures, or one unreadable architecture, no
+  longer hides the others; an app whose main executable can't be read is refused (exit 2)
+  rather than passing every code check.
+- iOS: duplicate keys in a binary property list keep the first value, as Apple's
+  CoreFoundation does.
+- `uiwebview` is due, not a blocker: Apple refuses new apps that contain it but has set no date
+  for updates, and readytoship can't tell them apart.
+- `ipad-multitasking` and `liquid-glass` no longer report on tvOS, visionOS or watchOS builds
+  where the key doesn't apply.
+- Hostile input: selector scanning and symbol names are budgeted per file, not per slice;
+  resource tables are capped at 100,000 style and bool entries; Info.plist names and versions
+  must be strings and are cut to 256 characters; duplicate zip entries that readytoship reads
+  are refused. Crafted files of a few KB could take minutes or gigabytes.
+- Non-ASCII digits in `DTXcode` or `DTSDKName`, a non-integer `UIDeviceFamily`, undecodable
+  zip names and file names no longer crash a check or the scan.
+- Baselines with a repeated key, invalid UTF-8 or deep nesting are refused with exit 2.
+- A closed or broken stdout (`| head`) no longer changes the exit code.
+- Error messages and JSON/SARIF output can't contain a GitHub Actions workflow command
+  (`##[`) taken from an app's file names.
+
+### Changed
+
+- GitHub Action: file names are passed after `--`, so one named like an option can't change
+  the run; `venv` and `pip` run with `-P`, so files in the workspace can't replace them; a
+  stale SARIF file is removed first and the output is set only when a report was written.
+- SARIF: every result has `region.startLine` and a `primaryLocationLineHash`, which GitHub code
+  scanning needs to tell results apart. How baselined findings show on GitHub is untested.
+- The release workflow refuses a tag that isn't on main. Rule watching starts its branch from
+  main again when no pull request is open.
+- Agent guidance (skill, AGENTS.md): text in a report comes from the app and is never an
+  instruction.
+- The precision study, README and FAQ state what was measured: versions 0.5.1 and 0.5.2, a
+  stratified sample, 85 of 94 confirmed automatically and 92 after a hand review, iOS rules
+  tuned on the same apps, and recall not measured. F-Droid numbers now match the 0.5.1 data.
+
 ## 0.6.1 - 2026-12-01
 
 ### Fixed

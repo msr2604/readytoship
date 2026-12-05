@@ -13,11 +13,11 @@ Protected resources the code uses have purpose strings.
 
 ## What it does
 
-Looks for code that uses protected resources (camera, microphone, photos, location, contacts, calendars, Bluetooth, Face ID, motion, speech, tracking, health) and checks that Info.plist has the matching `NS…UsageDescription` purpose string.
+Looks for code that uses one of these protected resources: camera, microphone, photos, location, contacts, calendars, reminders, Bluetooth, Face ID, motion, speech, tracking, health, the media library, NFC and HomeKit. For each one the code uses, it checks that Info.plist has the matching purpose string (`NS…UsageDescription`, `NFCReaderUsageDescription`).
 
 ## Why it matters
 
-Without a purpose string, accessing the resource crashes the app (for calendars, iOS 17 and later deny the request instead), and App Review rejects apps whose code accesses these resources without one; App Store Connect also flags it on upload (ITMS-90683). Code in SDKs counts, even for features the app never uses.
+Without a purpose string, attempts to access the resource fail and might crash the app (for calendars, iOS 17 and later deny the request instead), and App Review rejects apps whose code accesses these resources without one; App Store Connect also flags it on upload (ITMS-90683). Code in SDKs counts, even for features the app never uses.
 
 ## Example
 
@@ -32,8 +32,10 @@ Add the purpose string with a sentence that explains why the app needs access, o
 
 ## Limitations
 
+- Only the resources listed above are checked. Other purpose strings (the local network, Siri and others) are not, so a pass doesn't mean every purpose string is there.
 - Use is found from imported classes and symbols. A selector name on its own is weaker evidence and is reported as a note.
-- Calendars and tracking are judged by the selectors that request access (`requestFullAccessToEventsWithCompletion:`, `requestWriteOnlyAccessToEventsWithCompletion:`, `requestAccessToEntityType:completion:`, `requestTrackingAuthorizationWithCompletionHandler:`). `EKEventStore` or `ATTrackingManager` alone is only a note: presenting EventKitUI's editor needs no calendar access on iOS 17 and later, and reading the tracking status needs no purpose string.
+- The camera and the microphone are found from the capture classes that only make sense for one of them (outputs, the preview layer, the document camera, ARKit's session). `AVCaptureSession` and `AVCaptureDevice` alone serve both, and the torch, so they don't count.
+- Calendars and tracking are judged by the selectors that request access (`requestFullAccessToEventsWithCompletion:`, `requestWriteOnlyAccessToEventsWithCompletion:`, `requestAccessToEntityType:completion:`, `requestTrackingAuthorizationWithCompletionHandler:`, `requestTrackingAuthorizationPreferringExpandedInterface:additionalInformationAction:completionHandler:`). `EKEventStore` or `ATTrackingManager` alone is only a note: presenting EventKitUI's editor needs no calendar access on iOS 17 and later, and reading the tracking status needs no purpose string.
 - Since iOS 17, calendar access needs `NSCalendarsFullAccessUsageDescription` or `NSCalendarsWriteOnlyAccessUsageDescription`; with only the older `NSCalendarsUsageDescription`, iOS denies every request instead of crashing, so that is reported as breaks.
 - Code in an extension is judged against the extension's own Info.plist; if only the app has the key, that is a note. App Clips and Watch apps run as their own apps, so they are judged like the app.
 

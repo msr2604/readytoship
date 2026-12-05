@@ -9,15 +9,17 @@ Native code supports 16 KB memory pages.
 | Platform | Android |
 | Reads | Native libraries, BundleConfig.pb |
 | Since | 0.2.0 |
-| Rule data | `[android.page_size]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
+| Rule data | `[android.page_size]`, `[android.native_64bit]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
-Reads the ELF program headers of every 64-bit native library (`arm64-v8a`, `x86_64`) and checks that each LOAD segment is aligned to 16 KB, and that a GNU_RELRO segment either ends on a 16 KB boundary or ends where its LOAD segment ends. In an APK, a library stored uncompressed must also start on a 16 KB boundary inside the zip. In an App Bundle, the libraries must stay compressed or be aligned to 16 KB, as bundletool decides it from `BundleConfig.pb` and the defaults of the bundletool version that built the bundle (16 KB from 1.17.0).
+Reads the ELF program headers of every 64-bit native library (`arm64-v8a`, `x86_64`) and checks that each LOAD segment is aligned to 16 KB, and that a GNU_RELRO segment either ends on a 16 KB boundary or ends where its LOAD segment ends. In an APK, a library stored uncompressed must also start on a 16 KB boundary inside the zip. In an App Bundle, the libraries must stay compressed or be aligned to 16 KB, as bundletool decides it from `BundleConfig.pb` and the defaults of the bundletool version that built the bundle (16 KB from 1.17.0). Also checks that each 32-bit ABI with native code (`armeabi-v7a`, `x86`) comes with its 64-bit one.
 
 ## Why it matters
 
 On devices with 16 KB memory pages, libraries aligned to 4 KB may fail to load (Android's compatibility mode covers only some apps), and a library whose RELRO region ends mid-page, with writable data after it, crashes with SIGSEGV when it writes that data. Google Play requires 16 KB support from apps that target API 35 or higher, and refuses updates without it from 2027-02-01.
+
+Google Play also requires the 64-bit libraries of every 32-bit ABI an app ships.
 
 ## Example
 
@@ -36,9 +38,11 @@ Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=1638
 
 - When only some of an app's split APKs are given and none holds native code for a 64-bit ABI, the libraries can't be checked; the check says which split to pass.
 - Files named `lib*.so` that aren't ELF libraries, such as scripts and archives, are ignored because Android never loads them.
+- A 32-bit ABI without its 64-bit one is a blocker only for a phone app's App Bundle, or its single APK that needs no splits. Otherwise it is a note: the 64-bit libraries may be in a split that wasn't given, readytoship applies the rule to phone apps only, and an APK whose `<uses-sdk>` sets `maxSdkVersion` to 27 or lower is exempt. Google Play judges a release of several APKs as a whole, which a single APK can't show.
 
 ## References
 
 - <https://developer.android.com/guide/practices/page-sizes> (checked 2026-11-30)
+- <https://developer.android.com/google/play/requirements/64-bit> (checked 2026-12-03)
 
 Also: `readytoship explain 16kb-pages`.

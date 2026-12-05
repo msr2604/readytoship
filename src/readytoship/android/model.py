@@ -58,6 +58,7 @@ class Service:
     special_use_subtype: bool = False  # has a PROPERTY_SPECIAL_USE_FGS_SUBTYPE property
     types_by_reference: bool = False  # foregroundServiceType set through a resource reference
     permission: str | None = None  # android:permission: what a caller must hold to bind it
+    unknown_types: int = 0  # the foregroundServiceType bits readytoship has no name for
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,9 @@ class Activity:
     max_aspect: float | None
     opts_out_of_resize: bool
     theme: int | None = None  # resource id of android:theme, if set
+    # What is set through a resource reference the loader couldn't resolve, so its value isn't
+    # known: "resizeableActivity", "minAspectRatio", "maxAspectRatio", or RESIZE_OPT_OUT.
+    by_reference: tuple[str, ...] = ()
 
     @property
     def restrictions(self) -> tuple[str, ...]:
@@ -140,11 +144,23 @@ class Manifest:
     uses_cleartext_traffic: bool | None = None  # <application android:usesCleartextTraffic>
     has_network_security_config: bool = False  # <application android:networkSecurityConfig>
     providers: tuple[Provider, ...] = ()
+    test_only: bool | None = None  # <application android:testOnly>
+    max_sdk: int | None = None  # <uses-sdk android:maxSdkVersion>: not installed above it
+    # What is set through a resource reference the loader couldn't resolve, so its value isn't
+    # known: an <application> attribute ("debuggable", "usesCleartextTraffic", "testOnly",
+    # "resizeableActivity"), its RESIZE_OPT_OUT property, or "required" on the <uses-feature>
+    # of a form factor (the app is then judged as a phone app).
+    by_reference: tuple[str, ...] = ()
 
-    def requests(self, permission: str) -> bool:
-        """The app requests this permission on current Android versions. One capped with
-        maxSdkVersion is granted only on devices up to that level, so not on current ones."""
-        return any(p.name == permission and p.max_sdk is None for p in self.permissions)
+    def requests(self, permission: str, current: int) -> bool:
+        """The app requests this permission on current Android versions; `current` is the API
+        level Google Play requires apps to target. One capped with maxSdkVersion below that
+        is granted only on older devices (Google documents the pattern, for example
+        SCHEDULE_EXACT_ALARM with maxSdkVersion="32"), so it doesn't count."""
+        return any(
+            p.name == permission and (p.max_sdk is None or p.max_sdk >= current)
+            for p in self.permissions
+        )
 
     def is_own_code(self, class_name: str) -> bool:
         """Whether a class is the app's own rather than a library's. Class names use the code

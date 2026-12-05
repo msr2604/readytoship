@@ -26,7 +26,7 @@ __all__ = [
 ]
 
 # --- XmlNode {element=1, text=2}; XmlElement {name=3, attribute=4, child=5};
-# --- XmlAttribute {name=2, value=3, resource_id=5, compiled_item=6}
+# --- XmlAttribute {namespace_uri=1, name=2, value=3, source=4, resource_id=5, compiled_item=6}
 
 
 @guarded(ProtoError)
@@ -41,20 +41,22 @@ def _element(data: Buffer, depth: int = 0) -> axml.Element:
     if depth > MAX_DEPTH:
         raise ProtoError(f"elements nested more than {MAX_DEPTH} deep")
     node = axml.Element(tag="")
+    found = []
     for f in fields(data):
         if f.number == 3:
             node.tag = f.text
         elif f.number == 4:
-            name, value = _attribute(f.data)
-            node.attrs[name] = value
+            found.append(_attribute(f.data))
         elif f.number == 5:
             child = first(f.data, 1)
             if child is not None:
                 node.children.append(_element(child.data, depth + 1))
+    axml.set_attrs(node, found)
     return node
 
 
-def _attribute(data: Buffer) -> tuple[str, axml.Value]:
+def _attribute(data: Buffer) -> tuple[int, str, axml.Value]:
+    """(resource id or 0, name, value); the namespace is not read, as in binary XML."""
     name, raw, res_id = "", None, 0
     item: Buffer | None = None
     for f in fields(data):
@@ -66,10 +68,8 @@ def _attribute(data: Buffer) -> tuple[str, axml.Value]:
             res_id = f.uint
         elif f.number == 6:
             item = f.data
-    if not name and res_id:
-        name = axml.ANDROID_ATTR_IDS.get(res_id, f"0x{res_id:08x}")
     kind, value = _item(item) if item is not None else (axml.TYPE_STRING, 0)
-    return name, axml.Value(kind=kind, data=value, raw=raw if raw else None)
+    return res_id, name, axml.Value(kind=kind, data=value, raw=raw if raw else None)
 
 
 # --- Item {ref=1, str=2, raw_str=3, prim=7}; Reference {id=2};
@@ -195,6 +195,7 @@ def read_styles(data: bytes, attr: int) -> arsc.StyleTable:
             for entry in (f.data for f in fields(type_) if f.number == 3):
                 res_id = (package_id << 24) | (type_id << 16) | _id(first(entry, 1))
                 configs = [f.data for f in fields(entry) if f.number == 6]
+                table.keep(len(configs) or 1)  # the same budget as a binary table
                 if kind == "bool":
                     table.bools[res_id] = [v for c in configs if (v := _bool_item(c))]
                     continue

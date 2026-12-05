@@ -54,7 +54,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return int(args.handler(args))
     except (LoadError, UsageError) as e:
-        print(f"readytoship: {text.clean(str(e))}", file=sys.stderr)
+        # The message can name a file inside the app, or its id: treat it as the report does.
+        print(text.defuse(f"readytoship: {text.clean(str(e))}"), file=sys.stderr)
         return policy.USAGE
     except Exception:  # a bug in readytoship, not in the user's input: say so plainly
         print("readytoship: internal error; please report it with this trace:", file=sys.stderr)
@@ -98,14 +99,14 @@ def _check(args: argparse.Namespace) -> int:
     report = run(app, checks, ctx, enrichers)
 
     if args.format == "json":
-        out = data.render(report, built_with)
+        out = data.for_log(data.render(report, built_with))
     elif args.format == "sarif":
-        out = sarif.render(report)
+        out = data.for_log(sarif.render(report))
     else:
         out = text.render(
             report, built_with, verbose=args.verbose, show_suppressed=args.show_suppressed
         )
-    sys.stdout.write(out)
+    _write(out)
     if args.write_baseline:
         try:
             n = baseline.write(report, args.write_baseline)
@@ -116,6 +117,20 @@ def _check(args: argparse.Namespace) -> int:
         # incomplete.
         return policy.CHECK_ERROR if report.errors else policy.OK
     return policy.exit_code(report, args.fail_on)
+
+
+def _write(out: str) -> None:
+    """Write `out` to stdout. When nothing reads it any more (`readytoship check app.aab |
+    head`), or stdout was closed from the start (`>&-`), drop it without failing: the exit
+    code must still say what was found."""
+    if sys.stdout is None:
+        return
+    try:
+        sys.stdout.write(out)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # Python flushes stdout once more as it exits; point it at nothing so that can't fail.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 _KINDS = "give Android .apk/.aab files, or one iOS .ipa or .app"
@@ -176,10 +191,8 @@ def _unknown_check(name: str, known: list[str], platform: str | None = None) -> 
 
 
 def _checks(args: argparse.Namespace) -> int:
-    for support in PLATFORMS:
-        for check in support.checks:
-            info = check.info
-            print(f"{info.platform.value:8} {info.id:20} {info.title}")
+    infos = [check.info for support in PLATFORMS for check in support.checks]
+    _write("".join(f"{i.platform.value:8} {i.id:20} {i.title}\n" for i in infos))
     return policy.OK
 
 
@@ -190,20 +203,21 @@ def _explain(args: argparse.Namespace) -> int:
             info = check.info
             if info.id != args.check.lower():
                 continue
-            print(f"{info.id} ({info.platform.value}): {info.title}\n")
+            out = [f"{info.id} ({info.platform.value}): {info.title}\n"]
             if info.doc is not None:
                 for heading, body in (
                     ("What it does", info.doc.what),
                     ("Why it matters", info.doc.why),
                     ("How to fix", info.doc.fix),
                 ):
-                    print(f"{heading}\n{_fill(book.fill(body))}\n")
+                    out.append(f"{heading}\n{_fill(book.fill(body))}\n")
                 for item in info.doc.limitations:
-                    print(_fill(book.fill(item), "Limitation: ") + "\n")
+                    out.append(_fill(book.fill(item), "Limitation: ") + "\n")
             for key in info.rules:
                 rule = book.rule(key)
                 checked = f" (checked {rule.checked})" if rule.checked else " (date not recorded)"
-                print(f"Source: {rule.source}{checked}")
+                out.append(f"Source: {rule.source}{checked}")
+            _write("\n".join(out) + "\n")
             return policy.OK
     known = [c.info.id for s in PLATFORMS for c in s.checks]
     raise UsageError(_unknown_check(args.check, known) + ". See `readytoship checks`.")
@@ -225,10 +239,12 @@ def _rules(args: argparse.Namespace) -> int:
     today = args.as_of or _today()
     keys = book.sections()
     width = max(map(len, keys), default=0)
+    out = []
     for key in keys:
         rule = book.rule(key)
         stale = "  STALE" if rule.stale(today) else ""
-        print(f"{key:{width}}  checked {rule.checked or 'never'}{stale}  {rule.source}")
+        out.append(f"{key:{width}}  checked {rule.checked or 'never'}{stale}  {rule.source}\n")
+    _write("".join(out))
     return policy.OK
 
 
@@ -240,7 +256,7 @@ def _checklist(args: argparse.Namespace) -> int:
         out = checklist.markdown(items)
     else:
         out = checklist.text(items)
-    sys.stdout.write(out)
+    _write(out)
     return policy.OK
 
 

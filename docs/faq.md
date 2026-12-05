@@ -19,14 +19,27 @@ lists what it can't see ([limitations](checks/index.md)).
 
 ## How far can I trust the findings?
 
+A finding states a fact about the build and gives it a level. The studies below check the
+facts. None of them uploads a build to a store, so whether a store refuses a `blocker` build
+is not measured directly.
+
+In the [precision study](../studies/precision/README.md) of versions 0.5.1 and 0.5.2,
+independent tools confirmed the stated fact for 85 of a stratified sample of 94 findings, and
+for 92 after a hand review. Its [limits](../studies/precision/README.md#limits) say what that
+does and doesn't show: it is not a rate for all findings, and misses were not measured.
+
 [studies/validation](../studies/validation/README.md) compares readytoship's results with
 pyelftools, `aapt2`, `zipalign` and `nm`, with 17 App Store Connect issue emails quoted in
 public GitHub issues (many are ITMS-91053 notices, not rejections), and with apps the App Store
 accepted. Where a rule turned out stricter than the stores, it became a note; the latest
-example is the [App Store cross-check](../studies/appstore-crosscheck/README.md) behind 0.5.2.
-Of 3,264 F-Droid apps updated in the year to 2026-11-30, 791 (24.2%) target an API level below
-36, which Google Play has refused for updates since 2026-11-01
-([study](../studies/fdroid/RESULTS-2026-11-30.md); many F-Droid apps aren't on Play).
+example is the [App Store cross-check](../studies/appstore-crosscheck/README.md) behind
+changes in 0.5.1 and 0.5.2.
+
+Of 3,264 F-Droid apps updated in the year to 2026-11-30, version 0.5.1 reports a
+`target-api` blocker for 785 (24.1%): they target an API level below the one Google Play has
+required of updates since 2026-11-01, which is API 36 for phone apps. The figure is from the
+0.5.1 run described in the [F-Droid study](../studies/fdroid/README.md). Many F-Droid apps
+aren't on Play, so this is not a count of refused uploads.
 
 ## Does readytoship upload my app or collect data?
 
@@ -34,8 +47,14 @@ No. It works offline and never runs the app; see [Files and network](usage.md#fi
 
 ## Which frameworks does it support?
 
-The checks work on any app, because readytoship reads the built app rather than the source.
-Native, Flutter, React Native, Kotlin Multiplatform and other apps are checked the same way.
+readytoship reads the built app rather than the source, so the same checks run whatever
+framework built it: native, Flutter, React Native, Kotlin Multiplatform and others.
+
+One exception is known. When the app's own code runs in a JavaScript runtime that can call any
+iOS API, as in NativeScript, the binary doesn't show which APIs that code uses. The
+[precision study](../studies/precision/README.md) found the evidence for such an app wrong in
+both directions. Since 0.6.0, `usage-descriptions` adds a note to a NativeScript app saying
+that calls made from JavaScript weren't checked.
 
 readytoship also recognises some frameworks from files in the build: Flutter, React Native and
 Unity on both platforms; .NET MAUI / Xamarin, Godot, Go mobile and SDL on Android; Capacitor

@@ -72,7 +72,8 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
     for path in paths:
         with _open_zip(path) as zf, path.open("rb") as raw:
             data = _read(zf, "AndroidManifest.xml", MANIFEST_MAX)
-            manifest = _manifest(path, partial(axml.parse, data))
+            table = _styles(zf, _ARSC)
+            manifest = _manifest(path, partial(axml.parse, data), table)
             for info in zf.infolist():
                 if _is_lib(info):
                     libs.add(_native_lib(zf, raw, info))
@@ -81,10 +82,10 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
                 if base is not None:
                     raise LoadError("more than one base APK given; pass one base and its splits")
                 base = manifest
-                base_styles = _styles(zf, _ARSC)
+                base_styles = table
             else:  # a feature split declares its own activities, services, permissions, themes
                 features.append(manifest)
-                if _ARSC in zf.namelist() and (table := _styles(zf, _ARSC)) is not None:
+                if table is not None:
                     split_styles.append(table)
     if base is None:
         raise LoadError("only split APKs given; pass the base APK too")
@@ -107,11 +108,21 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
 def load_bundle(path: Path) -> AndroidApp:
     """An Android App Bundle: protobuf manifest, <module>/lib/<abi>/*.so, BundleConfig.pb."""
     with _open_zip(path) as zf:
+        # Every module keeps its own resource table (<module>/resources.pb).
+        tables = {
+            name.split("/")[0]: _styles(zf, name, proto=True)
+            for name in zf.namelist()
+            if name.endswith("/resources.pb") and name.count("/") == 1
+        }
         data = _read(zf, "base/manifest/AndroidManifest.xml", MANIFEST_MAX)
-        manifest = _manifest(path, partial(bundle.read_xml, data))
+        manifest = _manifest(path, partial(bundle.read_xml, data), tables.get("base"))
         # Feature modules declare their own activities in <module>/manifest/AndroidManifest.xml.
         features = [
-            _manifest(path, partial(bundle.read_xml, _read(zf, name, MANIFEST_MAX)))
+            _manifest(
+                path,
+                partial(bundle.read_xml, _read(zf, name, MANIFEST_MAX)),
+                tables.get(name.split("/")[0]),
+            )
             for name in zf.namelist()
             if name.endswith("/manifest/AndroidManifest.xml")
             and name.count("/") == 2
@@ -138,17 +149,8 @@ def load_bundle(path: Path) -> AndroidApp:
             version: str | None = bundle.bundletool_version(config) or None
         except (LoadError, bundle.ProtoError):
             alignment, version = None, None
-        # Feature modules keep their own resource tables (<module>/resources.pb).
-        module_tables = [
-            name
-            for name in zf.namelist()
-            if name.endswith("/resources.pb")
-            and name.count("/") == 1
-            and name != "base/resources.pb"
-        ]
-        base_styles = _styles(zf, "base/resources.pb", proto=True)
-        split_styles = [t for n in module_tables if (t := _styles(zf, n, proto=True)) is not None]
-        opt_outs, maybe = _opt_outs(base_styles, split_styles)
+        split_styles = [t for module, t in tables.items() if module != "base" and t is not None]
+        opt_outs, maybe = _opt_outs(tables.get("base"), split_styles)
         configs = _XmlConfigs()
         configs.scan(zf, "base/res/", bundle.read_xml)
     return AndroidApp(
@@ -321,20 +323,61 @@ def _with_features(
     )
 
 
-def _manifest(path: Path, parse: Callable[[], axml.Element]) -> Manifest:
-    """Parses and interprets a manifest. Anything wrong with it is a problem with the input,
-    reported as LoadError, never a crash."""
+def _manifest(
+    path: Path, parse: Callable[[], axml.Element], table: arsc.StyleTable | None
+) -> Manifest:
+    """Parses and interprets a manifest, with the bool resources of `table` (the resource
+    table next to it, when readable) filled in. Anything wrong with it is a problem with the
+    input, reported as LoadError, never a crash."""
     try:
-        return manifest_mod.from_tree(parse())
+        root = parse()
+        if table is not None:
+            _resolve_bools(root, table)
+        return manifest_mod.from_tree(root)
     except (axml.AxmlError, bundle.ProtoError) as e:
         raise LoadError(f"{path}: unreadable manifest ({e})") from e
 
 
+def _resolve_bools(root: axml.Element, table: arsc.StyleTable) -> None:
+    """Replaces each attribute that points at a bool resource (android:debuggable="@bool/x")
+    with the resource's value, when the table gives it the same value in every configuration.
+    Any other reference stays, and the manifest reader counts its value as unknown."""
+    todo = [root]
+    while todo:
+        el = todo.pop()
+        for name, value in el.attrs.items():
+            if value.is_reference and (known := table.constant(value.data)) is not None:
+                el.attrs[name] = axml.Value(axml.TYPE_BOOLEAN, int(known), None)
+        todo += el.children
+
+
+# What the loader reads from an archive: manifests and other compiled XML, resource tables,
+# BundleConfig.pb and native libraries.
+_READ = (".xml", ".arsc", ".pb", ".so")
+
+
 def _open_zip(path: Path) -> zipfile.ZipFile:
     try:
-        return zipfile.ZipFile(path)
+        zf = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as e:
         raise LoadError(f"cannot open {path}: {e}") from e
+    repeated = _repeated(zf.namelist())
+    if repeated is not None:
+        zf.close()
+        raise LoadError(f"{path}: {repeated} is in the archive more than once")
+    return zf
+
+
+def _repeated(names: Sequence[str]) -> str | None:
+    """The first entry the loader would read whose name the archive holds more than once.
+    Python's zipfile reads the last entry of a repeated name and Android may read another, so
+    a finding about such an archive could be about bytes Android never uses."""
+    seen: set[str] = set()
+    for name in names:
+        if name in seen and name.endswith(_READ):
+            return name
+        seen.add(name)
+    return None
 
 
 def _read(zf: zipfile.ZipFile, name: str, limit: int) -> bytes:

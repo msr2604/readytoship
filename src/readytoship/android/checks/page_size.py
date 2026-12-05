@@ -1,11 +1,12 @@
-"""64-bit native code must support 16 KB memory pages (Google Play, apps targeting API 35+)."""
+"""64-bit native code must support 16 KB memory pages (Google Play, apps targeting API 35+),
+and every 32-bit ABI an app ships needs its 64-bit one."""
 
 from __future__ import annotations
 
 from datetime import date
 
 from readytoship.android.formats import elf
-from readytoship.android.model import AndroidApp, NativeLib, PageAlignment
+from readytoship.android.model import AndroidApp, FormFactor, NativeLib, PageAlignment
 from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 
 FIX = (
@@ -22,13 +23,15 @@ DOC = CheckDoc(
     "uncompressed must also start on a 16 KB boundary inside the zip. In an App Bundle, the "
     "libraries must stay compressed or be aligned to 16 KB, as bundletool decides it from "
     "`BundleConfig.pb` and the defaults of the bundletool version that built the bundle "
-    "(16 KB from 1.17.0).",
+    "(16 KB from 1.17.0). Also checks that each 32-bit ABI with native code (`armeabi-v7a`, "
+    "`x86`) comes with its 64-bit one.",
     why="On devices with 16 KB memory pages, libraries aligned to 4 KB may fail to load "
     "(Android's compatibility mode covers only some apps), and a library whose RELRO region "
     "ends mid-page, with writable data after it, crashes with SIGSEGV when it writes that data. "
     "Google Play "
     "requires 16 KB support from apps that target API {android.page_size.applies_from_target} "
-    "or higher, and refuses updates without it from {android.page_size.deadline}.",
+    "or higher, and refuses updates without it from {android.page_size.deadline}.\n\n"
+    "Google Play also requires the 64-bit libraries of every 32-bit ABI an app ships.",
     fix="Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=16384`. "
     "Update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When "
     "readytoship recognises the library, the finding names the SDK version that fixes it.",
@@ -41,6 +44,12 @@ DOC = CheckDoc(
         "64-bit ABI, the libraries can't be checked; the check says which split to pass.",
         "Files named `lib*.so` that aren't ELF libraries, such as scripts and archives, are "
         "ignored because Android never loads them.",
+        "A 32-bit ABI without its 64-bit one is a blocker only for a phone app's App Bundle, "
+        "or its single APK that needs no splits. Otherwise it is a note: the 64-bit "
+        "libraries may be in a split that wasn't given, readytoship applies the rule to "
+        "phone apps only, and an APK whose `<uses-sdk>` sets `maxSdkVersion` to "
+        "{android.native_64bit.exempt_max_sdk} or lower is exempt. Google Play judges a "
+        "release of several APKs as a whole, which a single APK can't show.",
     ),
 )
 
@@ -50,7 +59,7 @@ class PageSize:
         id="16kb-pages",
         platform=Platform.ANDROID,
         title="Native code supports 16 KB memory pages",
-        rules=("android.page_size",),
+        rules=("android.page_size", "android.native_64bit"),
         doc=DOC,
     )
 
@@ -71,10 +80,11 @@ class PageSize:
             "devices the library may fail to load."
         )
 
+        unpaired = self._unpaired(app, ctx)
         # The same file can be in a base APK and a split; check each path once.
         libs = list({lib.path: lib for lib in app.native_libs if lib.abi in abis}.values())
         if not libs:
-            return [self._none(app, rule.source, abis)]
+            return [self._none(app, rule.source, abis, unpaired)]
 
         findings = []
         for lib in libs:
@@ -120,6 +130,8 @@ class PageSize:
                     source=rule.source,
                 )
             )
+        if unpaired:
+            findings.append(unpaired)
         if findings:
             return findings
         count = len(libs)
@@ -135,14 +147,60 @@ class PageSize:
             )
         ]
 
-    def _none(self, app: AndroidApp, source: str, abis: list[str]) -> Finding:
+    def _unpaired(self, app: AndroidApp, ctx: Context) -> Finding | None:
+        """A 32-bit ABI shipped without its 64-bit one. A blocker only where the files given
+        are a whole release and the rule surely applies: a phone app's bundle, or its one APK
+        that needs no splits; elsewhere the 64-bit libraries may be in a split."""
+        rule = ctx.rule("android.native_64bit")
+        present = {lib.abi for lib in app.native_libs}
+        missing = [(a, b) for a, b in rule["pairs"].items() if a in present and b not in present]
+        if not missing:
+            return None
+        m = app.manifest
+        whole = app.is_bundle or (
+            len(app.files) == 1 and not m.is_split_required and not m.required_split_types
+        )
+        exempt = m.max_sdk is not None and m.max_sdk <= rule["exempt_max_sdk"]
+        if whole and m.form_factor is FormFactor.PHONE and not exempt:
+            level = Level.BLOCKER
+            detail = "Google Play refuses a release that has 32-bit native code without its " + (
+                "64-bit version."
+                if app.is_bundle
+                else "64-bit version. It judges a release of several APKs as a whole, so this "
+                "holds unless another APK of the release has the 64-bit libraries."
+            )
+        else:
+            level = Level.NOTE
+            detail = (
+                "Google Play requires the 64-bit libraries of every 32-bit ABI an app ships. "
+                "Here they may be in a split APK that wasn't given, or the rule may not "
+                "apply: readytoship applies it to phone apps only, and APKs not delivered to "
+                "Android 9 or later are exempt."
+            )
+        return Finding(
+            self.info.id,
+            level,
+            subject="64-bit",
+            title="Has 32-bit native code without its 64-bit version: "
+            + ", ".join(f"{a} (needs {b})" for a, b in missing)
+            + ".",
+            detail=detail,
+            evidence=tuple(Evidence("zip", f"lib/{a}/ without lib/{b}/", a) for a, b in missing),
+            fix="Build the native code for the 64-bit ABI too (abiFilters), and update "
+            "prebuilt libraries that ship only 32-bit code.",
+            source=rule.source,
+        )
+
+    def _none(
+        self, app: AndroidApp, source: str, abis: list[str], unpaired: Finding | None
+    ) -> Finding:
         missing = _missing_abi_split(app, abis)
         if missing:
             return Finding(
                 self.info.id,
                 Level.NOTE,
                 subject="all",
-                title="No native libraries in the files given, but the app is split and its "
+                title="No native libraries in the files given, but the app is split and any "
                 "native code would be in an ABI split that wasn't given.",
                 detail=f"Pass {missing} too (and the other ABI splits), or check a universal "
                 "APK. Frameworks recognised by their native libraries (Flutter, React Native) "
@@ -151,7 +209,7 @@ class PageSize:
                 source=source,
             )
         if app.native_libs:
-            return Finding(
+            return unpaired or Finding(
                 self.info.id,
                 Level.NOTE,
                 subject="all",
@@ -208,8 +266,8 @@ _ABI_NAMES = {"armeabi-v7a", "armeabi", "x86", "x86_64", "arm64-v8a", "riscv64"}
 
 def _missing_abi_split(app: AndroidApp, abis: list[str]) -> str | None:
     """The file name of a 64-bit ABI split when the APKs given look like part of a split app
-    without one: the base says it needs splits (an ABI split, when it names the types), or
-    splits were given and none of them is for an ABI."""
+    without one: the base says it needs an ABI split, or needs splits without naming their
+    types and was given alone, or a 32-bit ABI split was given."""
     if app.is_bundle:
         return None
     m = app.manifest
@@ -219,8 +277,9 @@ def _missing_abi_split(app: AndroidApp, abis: list[str]) -> str | None:
     if m.required_split_types:
         needed = any(t.endswith("__abi") for t in m.required_split_types)
     else:
-        # Language and density splits say nothing about native code; a 32-bit ABI split does.
-        needed = any(
+        # Language and density splits say nothing about native code; a 32-bit ABI split does,
+        # and so does a base that needs splits (older bundletool doesn't name their types).
+        needed = (m.is_split_required and not app.split_names) or any(
             n.startswith("config.") and n[len("config.") :].replace("_", "-") in _ABI_NAMES
             for n in app.split_names
         )

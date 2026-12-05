@@ -69,6 +69,11 @@ added; see [Versioning](versioning.md).
 | `errors` | Checks that failed. When this isn't empty, the exit code is `3`. |
 | `stale_rules` | Rule sections not checked against their source for over 90 days. |
 
+Names read from an app can hold `##[`, which GitHub Actions reads in a log as a workflow
+command. In JSON and SARIF output it is therefore written with a `\u` escape (`#\u0023[`).
+JSON parsers read it back as the plain character; a text search of the raw output sees the
+escape.
+
 ## SARIF
 
 ```bash
@@ -81,14 +86,17 @@ GitHub code scanning and other CI viewers read. readytoship maps its report like
 | readytoship | SARIF |
 |---|---|
 | Check | `rule`, with the check id and title |
-| Finding | `result`, located at the app file, with the subject as a logical location |
+| Finding | `result`, located at the app file, with the subject as a logical location. The line is always 1: a built app has no lines, and GitHub code scanning requires one. |
 | `blocker` | `level: error` |
 | `due`, `breaks` | `level: warning` |
 | `note` | `level: note` |
-| Finding id | `partialFingerprints["readytoship/v1"]`, so viewers track a finding across runs |
+| Finding id | `partialFingerprints["readytoship/v1"]`, and a hash of it as `primaryLocationLineHash`, the fingerprint GitHub code scanning uses to track a finding across runs |
 | Baselined finding | A result with a `suppressions` entry (justification `baseline`) |
 | Failed check | `invocations[0].executionSuccessful: false`, with the error as a notification |
 
-Findings at level `ok` aren't included. GitHub code scanning hides results that have a
-`suppressions` entry by default, so baselined findings don't show up as alerts. See
-[Continuous integration](ci.md) for uploading the file to GitHub.
+Findings at level `ok` aren't included. A `suppressions` entry is how SARIF marks a result as
+accepted, but GitHub's
+[SARIF support page](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning)
+doesn't list it, and readytoship's output has not been tested with a real upload: baselined
+findings may show up on GitHub as open alerts. See [Continuous integration](ci.md) for
+uploading the file to GitHub.

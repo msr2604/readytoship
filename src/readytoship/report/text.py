@@ -84,7 +84,7 @@ def render(
             + ", ".join(report.stale_rules)
             + ". Deadlines may have moved."
         )
-    return "\n".join(_defuse(line) for line in lines).rstrip() + "\n"
+    return "\n".join(defuse(line) for line in lines).rstrip() + "\n"
 
 
 def _summary(report: Report) -> str:
@@ -169,10 +169,10 @@ def clean(text: str, keep_tabs: bool = False) -> str:
 _UNICODE_SPACE = re.compile(r"[^\S\t ]")  # any whitespace other than a plain space or tab
 
 
-def _defuse(line: str) -> str:
+def defuse(line: str) -> str:
     """GitHub Actions reads a log line that starts with "::" (after any whitespace) as a
     workflow command, and "##[" anywhere as a legacy one; break both markers, which only app
-    text can produce."""
+    text can produce. The command line's error messages go through here too."""
     line = _UNICODE_SPACE.sub(" ", line).replace("##[", "# #[")
     stripped = line.lstrip()
     if stripped.startswith("::"):

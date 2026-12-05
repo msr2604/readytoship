@@ -176,7 +176,8 @@ def test_bundle_must_be_alone(tmp_path: Path) -> None:
     [
         (date(2026, 8, 1), Level.DUE),
         (date(2026, 9, 15), Level.DUE),
-        (date(2026, 11, 1), Level.BLOCKER),
+        (date(2026, 11, 1), Level.DUE),  # the last day of the extension
+        (date(2026, 11, 2), Level.BLOCKER),
     ],
 )
 def test_target_api_below_phone_level(tmp_path: Path, ctx: Ctx, today: date, level: Level) -> None:
@@ -233,8 +234,9 @@ def test_compressed_and_non_elf_libraries(tmp_path: Path, ctx: Ctx) -> None:
     assert _pages(tmp_path, ctx, script) == [Level.OK]
     broken = Lib("lib/arm64-v8a/bad.so", b"\x7fELF\x02\x01" + b"\xff" * 94)
     assert _pages(tmp_path, ctx, broken) == [Level.DUE]
+    # 32-bit code alone: Play refuses the APK for the missing 64-bit code, whatever its pages.
     assert _pages(tmp_path, ctx, Lib("lib/armeabi-v7a/x.so", elf([4096], is_64=False))) == [
-        Level.NOTE
+        Level.BLOCKER
     ]
 
 
@@ -267,7 +269,8 @@ def test_bundle_alignment_setting(tmp_path: Path, ctx: Ctx, config: bytes, probl
 
 def test_one_finding_per_limited_activity(tmp_path: Path, ctx: Ctx) -> None:
     findings = LargeScreen().run(_apk(tmp_path, "limits"), ctx())
-    assert len(findings) == 4 and set(_levels(findings)) == {Level.BREAKS}
+    # Targets below 36, so Android still keeps the limits: only Play's requirement is ahead.
+    assert len(findings) == 4 and set(_levels(findings)) == {Level.DUE}
     launcher = next(f for f in findings if "launcher" in f.tags)
     assert launcher.subject == "com.example.limits.Main"
 
@@ -338,8 +341,8 @@ def test_reads_foreground_service_types_as_aapt2_writes_them() -> None:
     types = {s.name.rsplit(".", 1)[1]: s.foreground_types for s in m.services}
     assert types["Sync"] == ("dataSync", "location") and types["Plain"] is None
     assert len(types["All"] or ()) == 14
-    assert m.requests("android.permission.QUERY_ALL_PACKAGES")
-    assert not m.requests("android.permission.READ_EXTERNAL_STORAGE")  # maxSdkVersion 32
+    assert m.requests("android.permission.QUERY_ALL_PACKAGES", 36)
+    assert not m.requests("android.permission.READ_EXTERNAL_STORAGE", 36)  # maxSdkVersion 32
 
 
 def test_missing_type_permissions_break(tmp_path: Path, ctx: Ctx) -> None:
@@ -487,7 +490,8 @@ def test_body_sensors_no_longer_counts_at_api_36(tmp_path: Path, ctx: Ctx) -> No
 def test_permissions_capped_by_max_sdk_are_not_requested(tmp_path: Path) -> None:
     m = _apk(tmp_path, "services").manifest
     capped = replace(m, permissions=(Permission("android.permission.CAMERA", max_sdk=34),))
-    assert not capped.requests("android.permission.CAMERA")
+    assert not capped.requests("android.permission.CAMERA", 36)
+    assert capped.requests("android.permission.CAMERA", 34)
 
 
 def test_vpn_services_need_a_declaration(tmp_path: Path, ctx: Ctx) -> None:

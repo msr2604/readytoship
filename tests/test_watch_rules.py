@@ -26,7 +26,7 @@ def test_watches_every_link_in_the_rule_data() -> None:
         assert set(re.findall(r'"(https://[^"]+)"', text)) <= set(cited), name
     guidelines = cited["https://developer.apple.com/app-store/review/guidelines/"]
     assert "checklist: appstore-login-services" in guidelines
-    assert "rules: ios.sdk" in cited["https://developer.apple.com/news/upcoming-requirements/"]
+    assert "rules: ios.sdk" in cited["https://developer.apple.com/support/upcoming-requirements/"]
 
 
 def test_every_watched_page_has_a_fingerprint() -> None:

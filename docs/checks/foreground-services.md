@@ -9,7 +9,7 @@ Foreground services have the permissions their types need.
 | Platform | Android |
 | Reads | Manifest |
 | Since | 0.3.0 |
-| Rule data | `[android.foreground_services]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
+| Rule data | `[android.foreground_services]`, `[android.target_api]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -43,11 +43,15 @@ Add the missing `<uses-permission>` elements, or remove a type the service doesn
 - Services without `foregroundServiceType` aren't checked: the manifest doesn't say which services are started in the foreground.
 - Runtime permissions such as `CAMERA` must also be granted by the user; readytoship checks only that the app requests them.
 - A missing permission is a note, not a break, when the service comes from a library (a class outside the app's own namespace), which may never be started in the foreground, or when the service has another type with everything it needs, since the app can start it with that type alone. Job services are skipped.
+- A permission capped with `maxSdkVersion` below the API level Google Play requires apps to target counts as missing: it isn't granted on current Android versions.
+- A `foregroundServiceType` value readytoship has no name for (a type newer than its list) is a note, and its permissions aren't checked.
 
 ## References
 
 - <https://developer.android.com/develop/background-work/services/fgs/service-types> (checked 2026-11-30)
 - <https://developer.android.com/develop/background-work/services/fgs/timeout> (checked 2026-11-30)
 - <https://support.google.com/googleplay/android-developer/answer/13392821> (checked 2026-11-30)
+- <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-12-03)
+- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-03)
 
 Also: `readytoship explain foreground-services`.
