@@ -21,7 +21,7 @@ readytoship check app.aab --format json > readytoship.json
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/msr2604/readytoship/main/docs/schemas/report-v1.schema.json",
-  "tool": { "name": "readytoship", "version": "0.6.1" },
+  "tool": { "name": "readytoship", "version": "0.6.2" },
   "app": {
     "platform": "android",
     "id": "org.openfoodfacts.scanner",
