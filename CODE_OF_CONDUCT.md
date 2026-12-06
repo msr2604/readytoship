@@ -8,7 +8,7 @@ requests, discussions or any other project space.
 
 ## Reporting
 
-Report unacceptable behaviour to the maintainer at msr2604@gmail.com. Reports are read only
+Report unacceptable behaviour to the maintainer at hello@mayureshraut.com. Reports are read only
 by the maintainer and handled confidentially, and you will get a reply within a week.
 
 ## Enforcement
