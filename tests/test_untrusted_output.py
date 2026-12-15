@@ -52,7 +52,9 @@ def _step(name: str) -> str:
     return "\n".join(line[8:] for line in body[:end]) + "\n"
 
 
-def _check_step(ws: Path, app: str, sarif_path: str = "", args: str = "") -> tuple[int, str]:
+def _check_step(
+    ws: Path, app: str, sarif_path: str = "", args: str = "", summary: str = "true"
+) -> tuple[int, str]:
     """Runs the step in `ws` with the real readytoship; its exit code and its outputs."""
     tool = ws.parent / "readytoship"
     tool.write_text(f'#!/bin/sh\nexec "{sys.executable}" -m readytoship "$@"\n', encoding="utf-8")
@@ -67,6 +69,9 @@ def _check_step(ws: Path, app: str, sarif_path: str = "", args: str = "") -> tup
         "ARGS": f"{args} --as-of 2026-12-01",
         "READYTOSHIP": str(tool),
         "GITHUB_OUTPUT": str(outputs),
+        "GITHUB_STEP_SUMMARY": str(ws.parent / "summary.md"),
+        "RUNNER_TEMP": str(ws.parent),
+        "SUMMARY": summary,
     }
     done = subprocess.run(
         ["bash", "-c", _step("Check the build")], cwd=ws, env=env, capture_output=True, check=False
@@ -81,6 +86,19 @@ def ws(tmp_path: Path) -> Path:
     folder.mkdir()
     apk(folder / "old.apk", manifest("limits"))
     return folder
+
+
+@posix
+def test_action_shows_the_report_on_the_summary_page(ws: Path) -> None:
+    page = ws.parent / "summary.md"
+    code, outputs = _check_step(ws, "old.apk", summary="false")
+    assert code == 1 and not page.exists()
+    code, outputs = _check_step(ws, "old.apk")
+    assert code == 1 and "exit-code=1" in outputs
+    assert page.read_text(encoding="utf-8").startswith("## readytoship: NOT READY\n")
+    page.unlink()
+    code, outputs = _check_step(ws, "missing.apk")  # no report: nothing to show
+    assert code == 2 and "exit-code=2" in outputs and not page.exists()
 
 
 @posix
@@ -304,7 +322,7 @@ def _cli(*args: str) -> list[str]:
 
 
 @posix
-@pytest.mark.parametrize("fmt", ["text", "json", "sarif"])
+@pytest.mark.parametrize("fmt", ["text", "json", "sarif", "markdown"])
 def test_exit_code_holds_when_nothing_reads_stdout(tmp_path: Path, fmt: str) -> None:
     old = apk(tmp_path / "old.apk", manifest("limits"))
     check = _cli("check", str(old), *DAY, "--format", fmt)

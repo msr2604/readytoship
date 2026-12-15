@@ -18,9 +18,19 @@ All notable changes to readytoship are listed here. The format follows
   comes from and the dependency that brings it in.
 - `readytoship checklist`: the 3 foldable screenshots Google Play requires of apps and games
   from April 2027.
+- `readytoship app.aab`: short for `readytoship check app.aab`.
+- `--format markdown`, and an action input `summary` (on by default): the report appears on the
+  GitHub run's summary page.
+- `--notes`: lists the notes in the text report.
 
 ### Changed
 
+- The text report starts with a verdict (`NOT READY` or `NO BLOCKERS`), lists findings worst
+  first, and puts notes and passed checks in a line or two each. A part of the app that couldn't
+  be checked is always shown, as `NOT CHECKED`. It is coloured in a terminal; `NO_COLOR` turns
+  that off. Exit codes are unchanged, and baselines still match.
+- JSON report: a note about a part that couldn't be checked has the tag `unchecked`.
+- `privacy-manifest`: notes about several bundles that share a cause are explained once.
 - `16kb-pages`: each finding says which condition failed (`LOAD` alignment, the end of the RELRO
   region, or the offset in the APK) and gives the fix for that one. Titles are unchanged, so
   baselines still match.

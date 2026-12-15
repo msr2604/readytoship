@@ -86,7 +86,9 @@ def test_a_fully_baselined_check_is_not_shown_as_ok(
     _out(capsys)
     main(["check", str(old), *DAY, "--baseline", str(base)])
     out = _out(capsys)
-    assert "[BASELINED] target-api:" in out and "[OK] target-api" not in out
+    passed = out.split("PASSED:")[1].split("\n\n")[0]
+    assert "target-api" not in passed and "target-api 1" in out.split("Hidden by the baseline")[1]
+    assert out.startswith("NO NEW BLOCKERS: The baseline hides 1 blocker.")
 
 
 def test_explain(capsys: pytest.CaptureFixture[str]) -> None:

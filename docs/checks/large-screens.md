@@ -24,14 +24,15 @@ Google Play also requires new apps and updates to meet its adaptive quality bar 
 ## Example
 
 ```text
-[DUE] large-screens: Screens work when large screens ignore orientation and size limits
-  - (due) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
-      The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working
-      when it targets API 37. Google's pages disagree on whether it keeps orientation locks before
-      then. From April 2027 (Google gave the month, not the day), Google Play requires new apps
-      and updates to fill foldable displays without letterboxing or compatibility modes. A limit
-      that still applies usually shows as one of them on a foldable; the manifest can't confirm
-      it.
+DUE: the store will refuse it later
+
+  MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".  [large-screens]
+    The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working
+    when it targets API 37. Google's pages disagree on whether it keeps orientation locks before
+    then. From April 2027 (Google gave the month, not the day), Google Play requires new apps
+    and updates to fill foldable displays without letterboxing or compatibility modes. A limit
+    that still applies usually shows as one of them on a foldable; the manifest can't confirm
+    it.
 ```
 
 ## How to fix

@@ -21,12 +21,13 @@ import pytest
 
 import gen_docs
 import watch_rules
-from helpers import apk, manifest
+from helpers import apk, fixture, manifest
 from readytoship import cli
 from readytoship.cli import PLATFORMS, main
 from readytoship.core import (
     STALE_AFTER_DAYS,
     SUPPRESSED,
+    UNCHECKED,
     CheckInfo,
     Context,
     Evidence,
@@ -39,7 +40,7 @@ from readytoship.core import (
     RuleBook,
     run,
 )
-from readytoship.report import baseline, data, policy, sarif, text
+from readytoship.report import baseline, data, markdown, policy, sarif, text
 
 KNOWLEDGE = Path(cli.__file__).parent / "knowledge"
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -160,7 +161,87 @@ def test_wrapped_text_keeps_urls_whole() -> None:
 
 def test_summary_counts_failed_checks() -> None:
     out = text.render(_run(checks=[_Boom()]))
-    assert "nothing to fix" not in out and "1 check failed" in out
+    assert "othing to fix" not in out and out.startswith("INCOMPLETE: 1 check failed")
+
+
+@pytest.mark.parametrize(
+    ("levels", "options", "first"),
+    [
+        ([], {}, "NO BLOCKERS: Nothing to fix."),
+        ([Level.OK], {"partial": True}, "NO BLOCKERS: Nothing to fix. Not every check ran."),
+        ([Level.NOTE], {}, "NO BLOCKERS: 1 note."),
+        ([Level.DUE, Level.DUE, Level.BREAKS], {}, "NO BLOCKERS: 2 due later, 1 to test."),
+        ([Level.BLOCKER], {}, "NOT READY: 1 blocker to fix before you upload."),
+        (
+            [Level.BLOCKER, Level.BLOCKER, Level.NOTE, Level.NOTE],
+            {},
+            "NOT READY: 2 blockers to fix before you upload. Also 2 notes.",
+        ),
+    ],
+)
+def test_the_verdict(levels: list[Level], options: dict[str, Any], first: str) -> None:
+    report = _run(*(_f("X.", level, subject=str(i)) for i, level in enumerate(levels)))
+    assert text.render(report, **options).splitlines()[0] == first
+    label, said = first.split(": ", 1)
+    shown = markdown.render(report, **options)
+    assert shown.startswith(f"## readytoship: {label}\n\n**{said}**\n")
+
+
+def test_a_failed_check_never_looks_like_a_pass() -> None:
+    out = text.render(_run(_f("X.", Level.BLOCKER), checks=[_Boom()]))
+    assert out.startswith("NOT READY: 1 blocker to fix before you upload. 1 check failed, so there")
+
+
+def test_notes_are_counted_until_asked_for() -> None:
+    report = _run(_f("Look here.", Level.NOTE, subject="a"), _f("And here.", Level.NOTE))
+    quiet = text.render(report)
+    assert "NOTE: 2 to review once (demo 2). Add --notes to show them." in quiet
+    assert "Look here." not in quiet
+    for loud in (text.render(report, notes=True), text.render(report, verbose=True)):
+        assert "Look here." in loud and "Add --notes" not in loud
+    assert "<summary>2 notes to review once</summary>" in markdown.render(report)
+
+
+def test_what_was_not_checked_is_always_shown() -> None:
+    """It is a note, but folding it away would let a half-checked app look fine."""
+    report = _run(
+        _f("Pass the ABI split too.", Level.NOTE, tags=(UNCHECKED,)), _f("X.", subject="x")
+    )
+    for out in (text.render(report), markdown.render(report)):
+        assert "1 not checked" in out and "Pass the ABI split too." in out
+        assert out.lower().index("not checked: part") < out.lower().index("due: the store")
+
+
+def test_long_groups_are_cut_without_verbose() -> None:
+    report = _run(*(_f(f"Screen {i:02}.", subject=f"{i:02}", detail="Same.") for i in range(14)))
+    out = text.render(report)
+    assert "Screen 09." in out and "Screen 10." not in out and "… and 4 more (add -v" in out
+    assert "For all 14: Same." in out
+    assert "Screen 13." in text.render(report, verbose=True)
+    assert "… and 4 more" in markdown.render(report)
+
+
+def test_colour_is_only_on_readytoships_own_words() -> None:
+    report = _run(_f(EVIL, Level.BLOCKER, detail=EVIL, fix=EVIL), _f("N.", Level.NOTE, subject="n"))
+    plain, coloured = text.render(report), text.render(report, colour=True)
+    assert "\x1b" not in plain
+    assert re.sub(r"\x1b\[[0-9;]*m", "", coloured) == plain
+    painted = re.findall(r"\x1b\[1;[0-9]+m(.*?)\x1b\[0m", coloured)
+    assert painted == ["NOT READY", "BLOCKER", "NOTE"]
+
+
+def test_markdown_shows_app_text_as_plain_words() -> None:
+    bad = "</details> <img src=x> [a](https://evil.test) `x` **b** @octocat www.evil.test | # ~~x~~"
+    report = run(
+        _App(Identity(Platform.ANDROID, bad, "1", (Path("a.apk"),))),
+        [_Emits(_f(bad, detail=bad, fix=bad, owner=bad))],
+        Context(date(2026, 12, 1), RuleBook.load()),
+    )
+    out = markdown.render(report, [bad])
+    assert "<img" not in out and out.count("</details>") == 0
+    for live in ("https://evil", "www.evil", "@octocat", "](", "**b**", "`x`"):
+        assert live not in out, live
+    assert "&lt;img src=x&gt;" in out and "\\[a\\]\\(https&#58;&#47;&#47;evil.test\\)" in out
 
 
 def test_check_trace_is_shown_with_verbose_only() -> None:
@@ -176,8 +257,8 @@ def test_text_wording() -> None:
     both = text.render(
         _run(_f("one.", subject="a", detail="Same."), _f("two.", subject="b", detail="Same."))
     )
-    assert "For both above: Same." in both
-    assert "  - (due) One." in both  # a lower-case title is capitalised
+    assert "    For both: Same." in both
+    assert "  One.  [demo]" in both  # a lower-case title is capitalised
     lib = text.render(_run(_f("libfoo.so (arm64-v8a) doesn't support 16 KB pages.")))
     assert "libfoo.so (arm64-v8a)" in lib  # a name is left as it is
     stale = text.render(replace(_run(_f("X.")), stale_rules=("a.b",)))
@@ -194,6 +275,57 @@ def _err(capsys: pytest.CaptureFixture[str]) -> str:
 def test_no_command_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert main([]) == policy.OK
     assert "COMMAND" in capsys.readouterr().out
+
+
+def test_the_check_command_can_be_left_out(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    good = str(apk(tmp_path / "good.apk", manifest("optout")))
+    options = ["--as-of", "2026-12-01"]
+    assert main(["check", good, *options]) == policy.OK
+    full = capsys.readouterr().out
+    for short in ([good, *options], [*options, good]):
+        assert main(short) == policy.OK
+        assert capsys.readouterr().out == full
+    assert main(["missing.aab"]) == policy.USAGE
+    assert "cannot open missing.aab" in _err(capsys)
+    with pytest.raises(SystemExit):  # a misspelt command is still one
+        main(["chekc"])
+    assert "invalid choice: 'chekc'" in _err(capsys)
+
+
+@pytest.mark.parametrize(
+    ("env", "tty", "coloured"),
+    [
+        ({}, True, True),
+        ({}, False, False),
+        ({"NO_COLOR": "1", "FORCE_COLOR": "1"}, True, False),
+        ({"FORCE_COLOR": "1"}, False, True),
+        ({"TERM": "dumb"}, True, False),
+    ],
+)
+def test_colour_follows_the_terminal_and_the_environment(
+    monkeypatch: pytest.MonkeyPatch, env: dict[str, str], tty: bool, coloured: bool
+) -> None:
+    for name in ("NO_COLOR", "FORCE_COLOR"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("TERM", "xterm")
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: tty, raising=False)
+    assert cli._colour() is coloured
+
+
+def test_notes_are_listed_when_they_are_what_was_asked_for(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = {"resources.arsc": fixture("themed.arsc")}
+    old = str(apk(tmp_path / "old.apk", manifest("services"), files=files))
+    main([old])
+    assert "Add --notes" in capsys.readouterr().out
+    for options in (["--notes"], ["--fail-on", "note"], ["--only", "foreground-services"]):
+        main([old, *options])
+        assert "Add --notes" not in capsys.readouterr().out
 
 
 def test_rejected_paths_are_named(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

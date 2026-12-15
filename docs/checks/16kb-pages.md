@@ -24,10 +24,11 @@ Google Play also requires the 64-bit libraries of every 32-bit ABI an app ships.
 ## Example
 
 ```text
-[DUE] 16kb-pages: Native code supports 16 KB memory pages
-  - (due) libreactnativejni.so (arm64-v8a) doesn't support 16 KB pages.
-      Its LOAD segments are aligned to less than 16 KB. Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
-      Fix [sdk:React Native]: Upgrade to React Native 0.77 or newer, which ships 16 KB page support.
+DUE: the store will refuse it later
+
+  libreactnativejni.so (arm64-v8a) doesn't support 16 KB pages.  [16kb-pages]
+    Its LOAD segments are aligned to less than 16 KB. Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
+    Fix [sdk:React Native]: Upgrade to React Native 0.77 or newer, which ships 16 KB page support.
 ```
 
 ## How to fix

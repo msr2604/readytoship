@@ -1,25 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="864" height="413" viewBox="0 0 864 413" role="img" aria-label="readytoship check element.apk --only target-api,large-screens">
+<svg xmlns="http://www.w3.org/2000/svg" width="855" height="337" viewBox="0 0 855 337" role="img" aria-label="readytoship element.apk">
 <rect width="100%" height="100%" rx="8" fill="#0d1117"/>
 <circle cx="20" cy="18" r="6" fill="#ff5f57"/><circle cx="40" cy="18" r="6" fill="#febc2e"/><circle cx="60" cy="18" r="6" fill="#28c840"/>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#c9d1d9" style="white-space:pre" xml:space="preserve">
-<text x="16.0" y="52" fill="#8b949e">$ <tspan fill="#c9d1d9">readytoship check element.apk --only target-api,large-screens</tspan></text>
-<text x="16.0" y="71" fill="#c9d1d9">im.vector.app 1.6.62 (element.apk)  — rules as of 2026-12-15 (UTC)</text>
-<text x="16.0" y="90" fill="#c9d1d9">Frameworks found: React Native</text>
-<text x="16.0" y="109" fill="#c9d1d9">Result: blocker 1, note 1.</text>
+<text x="16.0" y="52" fill="#8b949e">$ <tspan fill="#c9d1d9">readytoship element.apk</tspan></text>
+<text x="16.0" y="71"><tspan fill="#ff7b72" font-weight="bold">NOT READY</tspan>: 1 blocker to fix before you upload. Also 15 notes.</text>
+<text x="16.0" y="90" fill="#c9d1d9">im.vector.app 1.6.62 (element.apk)  — rules as of 2026-12-15 (UTC)</text>
+<text x="16.0" y="109" fill="#c9d1d9">Built with React Native</text>
 <text x="16.0" y="128" fill="#c9d1d9"></text>
-<text x="16.0" y="147"><tspan fill="#ff7b72" font-weight="bold">[BLOCKER]</tspan><tspan font-weight="bold"> target-api: Targets the API level Google Play requires</tspan></text>
-<text x="32.8" y="166" fill="#c9d1d9">- (blocker) Targets API 35; Google Play needs API 36.</text>
-<text x="66.4" y="185" fill="#8b949e">Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).</text>
-<text x="66.4" y="204" fill="#7ee787">Fix: Set targetSdk = 36 and test the behaviour changes of each level.</text>
-<text x="16.0" y="223" fill="#c9d1d9"></text>
-<text x="16.0" y="242"><tspan fill="#79c0ff" font-weight="bold">[NOTE]</tspan><tspan font-weight="bold"> large-screens: Screens work when large screens ignore orientation and size limits</tspan></text>
-<text x="32.8" y="261" fill="#c9d1d9">- (note) UCropActivity sets screenOrientation=&quot;portrait&quot;.</text>
-<text x="66.4" y="280" fill="#8b949e">com.yalantis.ucrop.UCropActivity comes from a library. Tablets and foldables ignore this once</text>
-<text x="66.4" y="299" fill="#8b949e">the app targets API 36. From April 2027 (Google gave the month, not the day), Google Play</text>
-<text x="66.4" y="318" fill="#8b949e">requires new apps and updates to fill foldable displays without letterboxing or compatibility</text>
-<text x="66.4" y="337" fill="#8b949e">modes. A limit that still applies usually shows as one of them on a foldable; the manifest</text>
-<text x="66.4" y="356" fill="#8b949e">can&#x27;t confirm it.</text>
-<text x="66.4" y="375" fill="#7ee787">Fix: Update the SDK, or override the attribute in your manifest with tools:replace (for</text>
-<text x="66.4" y="394" fill="#7ee787">example screenOrientation=&quot;unspecified&quot;).</text>
+<text x="16.0" y="147"><tspan fill="#ff7b72" font-weight="bold">BLOCKER</tspan>: the store refuses it now</text>
+<text x="16.0" y="166" fill="#c9d1d9"></text>
+<text x="32.8" y="185" fill="#c9d1d9">Targets API 35; Google Play needs API 36.  [target-api]</text>
+<text x="49.6" y="204" fill="#8b949e">Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).</text>
+<text x="49.6" y="223" fill="#7ee787">Fix: Set targetSdk = 36 and test the behaviour changes of each level.</text>
+<text x="16.0" y="242" fill="#c9d1d9"></text>
+<text x="16.0" y="261"><tspan fill="#79c0ff" font-weight="bold">NOTE</tspan>: 15 to review once (foreground-services 9, play-permissions 3, release-build 2, large-screens</text>
+<text x="16.0" y="280" fill="#c9d1d9">1). Add --notes to show them.</text>
+<text x="16.0" y="299" fill="#c9d1d9"></text>
+<text x="16.0" y="318"><tspan fill="#56d364" font-weight="bold">PASSED</tspan>: 16kb-pages, edge-to-edge, exported-components, play-billing</text>
 </g>
 </svg>

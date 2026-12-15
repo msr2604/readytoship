@@ -25,9 +25,10 @@ DOC = CheckDoc(
     "need it, in a `<domain-config>`. Trust user-added certificates only inside "
     "`<debug-overrides>`. Share named subdirectories from a FileProvider instead of `.` or "
     "`<root-path>`.",
-    example="""[BLOCKER] release-build: Release build is not debuggable and keeps safe defaults
-  - (blocker) The manifest sets android:debuggable="true".
-      App stores don't accept apps marked debuggable.""",
+    example="""BLOCKER: the store refuses it now
+
+  The manifest sets android:debuggable="true".  [release-build]
+    App stores don't accept apps marked debuggable.""",
     limitations=(
         "Network security configs and FileProvider paths are found by their root element "
         "under res/, not through the resource table, so a config the manifest doesn't use is "

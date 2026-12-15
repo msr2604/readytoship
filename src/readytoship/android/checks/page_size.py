@@ -7,7 +7,16 @@ from datetime import date
 
 from readytoship.android.formats import elf
 from readytoship.android.model import AndroidApp, FormFactor, NativeLib, PageAlignment
-from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
+from readytoship.core import (
+    UNCHECKED,
+    CheckDoc,
+    CheckInfo,
+    Context,
+    Evidence,
+    Finding,
+    Level,
+    Platform,
+)
 
 REBUILD = (
     "Rebuild with NDK r28+ (or link with -Wl,-z,max-page-size=16384), or update the SDK that "
@@ -45,10 +54,11 @@ DOC = CheckDoc(
     fix="Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=16384`. "
     "Update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When "
     "readytoship recognises the library, the finding names the SDK version that fixes it.",
-    example="""[DUE] 16kb-pages: Native code supports 16 KB memory pages
-  - (due) libreactnativejni.so (arm64-v8a) doesn't support 16 KB pages.
-      Its LOAD segments are aligned to less than 16 KB. Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
-      Fix [sdk:React Native]: Upgrade to React Native 0.77 or newer, which ships 16 KB page support.""",
+    example="""DUE: the store will refuse it later
+
+  libreactnativejni.so (arm64-v8a) doesn't support 16 KB pages.  [16kb-pages]
+    Its LOAD segments are aligned to less than 16 KB. Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
+    Fix [sdk:React Native]: Upgrade to React Native 0.77 or newer, which ships 16 KB page support.""",
     limitations=(
         "When only some of an app's split APKs are given and none holds native code for a "
         "64-bit ABI, the libraries can't be checked; the check says which split to pass.",
@@ -222,6 +232,7 @@ class PageSize:
                 "aren't detected without it either.",
                 evidence=_split_evidence(app),
                 source=source,
+                tags=(UNCHECKED,),
             )
         if app.native_libs:
             return unpaired or Finding(

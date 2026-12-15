@@ -51,8 +51,9 @@ DOC = CheckDoc(
     "and that every reason code is one Apple approves for its category.",
     why="App Store Connect rejects apps with invalid privacy manifests (ITMS-91056).",
     fix="Correct the file using Apple's reason codes, then check it with `plutil -lint`.",
-    example="""[BLOCKER] privacy-reasons: Privacy manifests are valid and use approved reasons
-  - (blocker) PrivacyInfo.xcprivacy: UserDefaults reason 'C617.1' isn't approved""",
+    example="""BLOCKER: the store refuses it now
+
+  PrivacyInfo.xcprivacy: UserDefaults reason 'C617.1' isn't approved  [privacy-reasons]""",
     limitations=(
         "Some rules in Apple's TN3181 are broken by accepted App Store apps, such as an empty "
         "`NSPrivacyAccessedAPITypes` array and some tracking-domain combinations. Those are "

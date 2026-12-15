@@ -45,9 +45,10 @@ DOC = CheckDoc(
         "The launch screen is checked only for iPhone and iPad builds (an `iphoneos` or "
         "`iphonesimulator` SDK, or an unknown one), not for tvOS, visionOS or watchOS.",
     ),
-    example="""[NOTE] upload-settings: Info.plist has the keys App Store Connect asks about
-  - (note) App Transport Security allows arbitrary loads.
-      App Review asks for a justification when NSAllowsArbitraryLoads is YES.""",
+    example="""NOTE: review once
+
+  App Transport Security allows arbitrary loads.  [upload-settings]
+    App Review asks for a justification when NSAllowsArbitraryLoads is YES.""",
     since="0.2.0",
 )
 

@@ -16,9 +16,10 @@ DOC = CheckDoc(
     fix='Set `android:exported="true"` on a launcher activity or a component other apps start, '
     'and `"false"` on the rest. For a component from a library, update the library, or declare '
     'the component in your own manifest with the attribute and `tools:node="merge"`.',
-    example="""[BLOCKER] exported-components: Components with intent filters set android:exported
-  - (blocker) <receiver> com.acme.push.BootReceiver has an intent filter but doesn't set android:exported.
-      Apps that target API 31 or higher can't be installed on Android 12 and later like this.""",
+    example="""BLOCKER: the store refuses it now
+
+  <receiver> com.acme.push.BootReceiver has an intent filter but doesn't set android:exported.  [exported-components]
+    Apps that target API 31 or higher can't be installed on Android 12 and later like this.""",
     limitations=(
         "Android Gradle Plugin 7.0 and newer stop such a build, so this mostly finds apps built "
         "with other tools or repackaged after the build.",

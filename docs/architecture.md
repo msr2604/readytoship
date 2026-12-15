@@ -15,7 +15,7 @@ flowchart LR
     findings --> enrich["Enrichers<br/>advice, baseline"]
     fixes[("fixes.toml<br/>frameworks.toml")] --> enrich
     enrich --> report["Report"]
-    report --> out["Text, JSON or SARIF<br/>and an exit code"]
+    report --> out["Text, Markdown, JSON or SARIF<br/>and an exit code"]
 ```
 
 1. A platform's loader reads the files into an immutable model (`AndroidApp`, `IosApp`), using

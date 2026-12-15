@@ -23,9 +23,10 @@ DOC = CheckDoc(
     "{android.play_billing.next_extension_until}.",
     fix="Update `com.android.billingclient:billing`, or the SDK that brings it in, and follow "
     "Google's migration guide.",
-    example="""[BLOCKER] play-billing: Play Billing Library is a supported version
-  - (blocker) Uses Play Billing Library 7.1.1; Google Play needs version 8 or later.
-      Required of new apps and updates since 2026-08-31; extensions ended 2026-11-01.""",
+    example="""BLOCKER: the store refuses it now
+
+  Uses Play Billing Library 7.1.1; Google Play needs version 8 or later.  [play-billing]
+    Required of new apps and updates since 2026-08-31; extensions ended 2026-11-01.""",
     limitations=(
         "The version is the one the library's manifest entry records. If manifest merging "
         "removed the entry, a note says so.",

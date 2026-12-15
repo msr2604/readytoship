@@ -22,9 +22,10 @@ iPhone and iPad apps built with the iOS 27 SDK need a launch screen to be submit
 ## Example
 
 ```text
-[NOTE] upload-settings: Info.plist has the keys App Store Connect asks about
-  - (note) App Transport Security allows arbitrary loads.
-      App Review asks for a justification when NSAllowsArbitraryLoads is YES.
+NOTE: review once
+
+  App Transport Security allows arbitrary loads.  [upload-settings]
+    App Review asks for a justification when NSAllowsArbitraryLoads is YES.
 ```
 
 ## How to fix

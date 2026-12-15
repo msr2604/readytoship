@@ -63,14 +63,15 @@ DOC = CheckDoc(
     fix="Make each listed screen work in landscape and in resized windows and keep its state "
     "across configuration changes, then remove the limit. Test on a tablet or foldable "
     "emulator.",
-    example="""[DUE] large-screens: Screens work when large screens ignore orientation and size limits
-  - (due) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
-      The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working
-      when it targets API 37. Google's pages disagree on whether it keeps orientation locks before
-      then. From April 2027 (Google gave the month, not the day), Google Play requires new apps
-      and updates to fill foldable displays without letterboxing or compatibility modes. A limit
-      that still applies usually shows as one of them on a foldable; the manifest can't confirm
-      it.""",
+    example="""DUE: the store will refuse it later
+
+  MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".  [large-screens]
+    The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working
+    when it targets API 37. Google's pages disagree on whether it keeps orientation locks before
+    then. From April 2027 (Google gave the month, not the day), Google Play requires new apps
+    and updates to fill foldable displays without letterboxing or compatibility modes. A limit
+    that still applies usually shows as one of them on a foldable; the manifest can't confirm
+    it.""",
     limitations=(
         "Only limits declared in the manifest are seen. Calls to `setRequestedOrientation()` in "
         "code are not.",

@@ -15,13 +15,13 @@ Android SDK, Xcode or device, and never runs your app.
 
 ![readytoship checking Element 1.6.62 in a terminal](docs/images/demo.svg)
 
-<sup>Element 1.6.62 from F-Droid, checked on 2026-12-15 with three of the checks: it targets
+<sup>Element 1.6.62 from F-Droid, checked on 2026-12-15: it targets
 API 35, below the API 36 Google Play requires. [More real reports](docs/getting-started.md#more-real-reports).</sup>
 
 ## Try it
 
 ```bash
-uvx readytoship check app-release.aab    # or MyApp.ipa
+uvx readytoship app-release.aab    # or MyApp.ipa
 ```
 
 uv fetches Python 3.12 if you don't have it. No other dependencies.
@@ -68,7 +68,7 @@ build shows ([review checklist](docs/checklist.md)).
     app: app-release.aab
 ```
 
-More in the [CI guide](docs/ci.md) and, for coding agents, the [Agent Skill](docs/agents.md).
+The report appears on the run's summary page. More in the [CI guide](docs/ci.md) and, for coding agents, the [Agent Skill](docs/agents.md).
 
 ## Next store changes
 

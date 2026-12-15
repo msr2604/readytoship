@@ -22,13 +22,14 @@ Google Play reviews these permissions. An app that requests one without the matc
 ## Example
 
 ```text
-[NOTE] play-permissions: Restricted permissions have a Play Console declaration
-  - (note) Requests QUERY_ALL_PACKAGES.
-      Google Play allows it only for apps that must see every installed app (device search,
-      antivirus, file managers, browsers), with a Permissions Declaration Form; other apps can
-      be removed.
-      Fix: Declare the specific apps the app talks to with <queries> and remove
-      QUERY_ALL_PACKAGES, or complete the Permissions Declaration Form in Play Console.
+NOTE: review once
+
+  Requests QUERY_ALL_PACKAGES.  [play-permissions]
+    Google Play allows it only for apps that must see every installed app (device search,
+    antivirus, file managers, browsers), with a Permissions Declaration Form; other apps can
+    be removed.
+    Fix: Declare the specific apps the app talks to with <queries> and remove
+    QUERY_ALL_PACKAGES, or complete the Permissions Declaration Form in Play Console.
 ```
 
 ## How to fix

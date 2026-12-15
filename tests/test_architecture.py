@@ -29,7 +29,7 @@ ALLOWED: dict[str, set[str]] = {
     "ios": {"ios", "ios.formats", "ios.model", "ios.privacy", "ios.checks", "core"},
     "ios.checks": {"ios.checks", "ios.model", "ios.privacy", "ios.unread", "core"},
     "advice": {"core"},
-    "report": {"core", "readytoship"},
+    "report": {"report", "core", "readytoship"},
     "cli": {"*"},
     "readytoship": {"readytoship", "cli"},
 }

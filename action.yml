@@ -18,6 +18,9 @@ inputs:
   sarif:
     description: Where to write the SARIF report for code scanning. Empty to skip.
     default: readytoship.sarif
+  summary:
+    description: Show the report on the run's summary page. Set to false to skip.
+    default: "true"
   args:
     description: >-
       More options for readytoship check, such as --only, --skip or --baseline FILE. Set the
@@ -86,6 +89,8 @@ runs:
         APP: ${{ inputs.app }}
         FAIL_ON: ${{ inputs.fail-on }}
         SARIF: ${{ inputs.sarif }}
+        SUMMARY: ${{ inputs.summary }}
+        FORCE_COLOR: "1" # the log shows ANSI colours; NO_COLOR still turns them off
         ARGS: ${{ inputs.args }}
         READYTOSHIP: ${{ steps.install.outputs.path }}
       run: |
@@ -126,6 +131,18 @@ runs:
             echo "sarif=$SARIF" >> "$GITHUB_OUTPUT"
           else
             rm -f -- "$SARIF"
+          fi
+        fi
+        # The same report on the run's page. It is an extra: a version without this format, or
+        # a page over GitHub's 1 MiB limit, changes nothing else.
+        if [ "$SUMMARY" != false ] && { [ "$code" -le 1 ] || [ "$code" -eq 3 ]; }; then
+          page="$RUNNER_TEMP/readytoship-summary.md"
+          "$readytoship" check $ARGS --fail-on blocker --format markdown -- "${apps[@]}" \
+            > "$page" 2> /dev/null
+          page_code=$?
+          if { [ "$page_code" -le 1 ] || [ "$page_code" -eq 3 ]; } &&
+            [ "$(wc -c < "$page")" -lt 1000000 ]; then
+            cat "$page" >> "$GITHUB_STEP_SUMMARY"
           fi
         fi
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
