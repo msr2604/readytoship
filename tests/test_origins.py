@@ -175,7 +175,8 @@ def test_gradle_home_says_why_it_cannot_help(
     assert main(["check", str(_bundle(tmp_path, None)), "--gradle-home", home]) == 2
     assert "doesn't list its dependencies" in capsys.readouterr().err
     good = str(_bundle(tmp_path))
-    for bad_home, says in ((str(tmp_path), "no Gradle cache"), ("~nosuchuser/x", "cannot read")):
+    # An unknown ~user is an error on macOS and Linux, and a folder that isn't there on Windows.
+    for bad_home, says in ((str(tmp_path), "no Gradle cache"), ("~nosuchuser/x", "nosuchuser")):
         assert main(["check", good, "--gradle-home", bad_home]) == 2
         assert says in capsys.readouterr().err
     assert main(["check", str(_bundle(tmp_path, ADS[:-1])), "--gradle-home", home]) == 2
