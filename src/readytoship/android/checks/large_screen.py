@@ -32,7 +32,7 @@ NOT_LARGE = {
 }
 KEPT = (
     " A limit that still applies usually shows as one of them on a foldable; the manifest "
-    "can't confirm it."
+    "can't confirm it"
 )
 GAME_CATEGORY_NOTE = (
     "If the app is in a game category in Play Console, Google Play sets "
@@ -106,6 +106,9 @@ class LargeScreen:
             f"{_when(rule['play_adaptive_since'], ctx.today)}, Google Play requires new apps and "
             "updates to fill foldable displays without letterboxing or compatibility modes."
         )
+        # Once the date has passed, say why this still isn't a blocker.
+        passed = _over(rule["play_adaptive_since"], ctx.today)
+        kept_note = KEPT + (", so this stays due rather than a blocker." if passed else ".")
         m = app.manifest
         target = m.target_or_assumed(applies)  # unknown: judge as if the rule applies
 
@@ -187,7 +190,7 @@ class LargeScreen:
                     subject=activity.name,
                     title=f"{_short(activity.name)}{' (launcher)' if activity.is_launcher else ''} "
                     f"sets {', '.join(activity.restrictions)}.",
-                    detail=f"{when} {play}{KEPT if kept else ''}",
+                    detail=f"{when} {play}{kept_note if kept else ''}",
                     evidence=(
                         *(Evidence("manifest", r, activity.name) for r in activity.restrictions),
                         *((Evidence("manifest", OPT_OUT, activity.name),) if opted else ()),
@@ -235,10 +238,14 @@ def _when(day: date, today: date) -> str:
     """How a sentence about a Google Play date starts: "From April 2027 (...)" until that
     month is over, "Since April 2027" after it. Google gives the month; the day in the rule
     data is assumed."""
-    month_end = day.replace(day=calendar.monthrange(day.year, day.month)[1])
-    if today > month_end:
+    if _over(day, today):
         return f"Since {day:%B %Y}"
     return f"From {day:%B %Y} (Google gave the month, not the day)"
+
+
+def _over(day: date, today: date) -> bool:
+    """Whether the month `day` falls in is over."""
+    return today > day.replace(day=calendar.monthrange(day.year, day.month)[1])
 
 
 def _short(name: str) -> str:

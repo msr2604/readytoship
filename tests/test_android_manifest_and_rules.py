@@ -1,4 +1,4 @@
-"""Regression tests for the fifth review of the Android side, one group per finding. A
+"""Android manifest attributes and Google Play's dated rules, one group per behaviour. A
 manifest is described once here and written both ways: as binary XML for an APK and as
 aapt2's protobuf for an App Bundle, so each test can run on both."""
 
@@ -447,6 +447,8 @@ def test_a_kept_limit_is_due_before_plays_date_and_after(
     findings = LargeScreen().run(app, ctx(today))
     assert set(_levels(findings)) == {Level.DUE}
     assert all(starts in f.detail for f in findings)
+    explained = "stays due rather than a blocker"
+    assert all((explained in f.detail) is starts.startswith("Since") for f in findings)
     assert {f.source for f in findings} == {ctx().rule("android.large_screen")["play_source"]}
 
 

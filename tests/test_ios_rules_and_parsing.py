@@ -1,5 +1,5 @@
-"""Regressions from the iOS review of 2026-12-03 (review 5): each was confirmed with a synthetic
-app before it was fixed."""
+"""Apple's dated rules, the evidence each iOS check accepts, and Mach-O and Info.plist parsing
+within bounds. Each case was first reproduced with a synthetic app."""
 
 from __future__ import annotations
 
@@ -711,3 +711,41 @@ def test_mutated_apps_only_ever_fail_with_a_load_error(tmp_path: Path, ctx: Ctx)
         for check in checks:
             check.run(app, ctx())
     assert 0 < loaded < 300
+
+
+# --- App Store encryption -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("check", [PrivacyManifest, UsageDescriptions])
+def test_encrypted_code_is_never_a_silent_pass(tmp_path: Path, ctx: Ctx, check: type) -> None:
+    """The App Store's encryption hides selectors, so a check that found nothing must say it
+    couldn't look everywhere."""
+    app = _app(tmp_path, {"Example": macho([], extra=b"\x8f\x02\xd1" * 20, cryptid=1)})
+    (note,) = check().run(app, ctx())
+    assert (note.level, note.subject) == (Level.NOTE, "encrypted")
+    assert [e.location for e in note.evidence] == ["Example"]
+
+
+def test_encrypted_code_still_shows_its_imported_symbols(tmp_path: Path, ctx: Ctx) -> None:
+    app = _app(tmp_path, {"Example": macho(_classes("NSUserDefaults"), cryptid=1)})
+    subjects = {f.subject for f in PrivacyManifest().run(app, ctx())}
+    assert subjects == {"the app:UserDefaults", "encrypted"}
+
+
+def test_many_encrypted_binaries_are_one_note(tmp_path: Path, ctx: Ctx) -> None:
+    files = {f"Frameworks/{n}.framework/{n}": macho([], cryptid=1) for n in "ABC"}
+    app = _app(tmp_path, {"Example": macho([], cryptid=1), **files})
+    (note,) = PrivacyManifest().run(app, ctx())
+    assert len(note.evidence) == 4
+
+
+@pytest.mark.parametrize("cryptid", [None, 0])
+def test_a_build_for_upload_is_not_encrypted(tmp_path: Path, ctx: Ctx, cryptid: int | None) -> None:
+    """Xcode writes the encryption command too, with cryptid 0."""
+    app = _app(tmp_path, {"Example": macho([], cryptid=cryptid)})
+    assert _levels(PrivacyManifest().run(app, ctx())) == [Level.OK]
+
+
+def test_encryption_of_one_slice_counts_and_bad_slices_do_not() -> None:
+    assert macho_mod.is_encrypted(fat(macho([]), macho([], cryptid=1)))
+    assert not macho_mod.is_encrypted(fat(macho([], cryptid=0), b"not a slice"))

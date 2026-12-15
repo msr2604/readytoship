@@ -27,6 +27,7 @@ from readytoship.core import (
     Platform,
     is_array,
 )
+from readytoship.ios import unread
 from readytoship.ios.model import CodeBundle, IosApp, setting, settings
 
 DOC = CheckDoc(
@@ -66,6 +67,9 @@ DOC = CheckDoc(
         "`NSCalendarsWriteOnlyAccessUsageDescription`; with only the older "
         "`NSCalendarsUsageDescription`, iOS denies every request instead of crashing, so that "
         "is reported as breaks.",
+        "In an app downloaded from the App Store the selector names are encrypted, so requests "
+        "for calendars or tracking, and resources found only by a selector, can't be seen. A "
+        "note says so. The `.ipa` you export for upload isn't encrypted.",
         "Code in an extension is judged against the extension's own Info.plist; if only the "
         "app has the key, that is a note. App Clips and Watch apps run as their own apps, so "
         "they are judged like the app.",
@@ -270,7 +274,7 @@ class UsageDescriptions:
                         empty,
                     )
                 )
-        findings += _unreadable(self.info.id, app, rule.source)
+        findings += unread.notes(self.info.id, app, rule.source)
         findings += _javascript_runtimes(self.info.id, app, rule.source)
         if findings:
             return findings
@@ -451,18 +455,4 @@ def _javascript_runtimes(check: str, app: IosApp, source: str) -> list[Finding]:
         )
         for b in app.bundles
         if b.kind == "framework" and PurePosixPath(b.path).name in _JS_RUNTIMES
-    ]
-
-
-def _unreadable(check: str, app: IosApp, source: str) -> list[Finding]:
-    return [
-        Finding(
-            check,
-            Level.NOTE,
-            subject=f"{b.path}:unreadable",
-            title=f"Couldn't read {b.unread}; the APIs it uses weren't checked.",
-            detail=f"The Mach-O file is malformed or of an unknown kind ({b.error}).",
-            source=source,
-        )
-        for b in app.unreadable
     ]

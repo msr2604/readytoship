@@ -21,12 +21,13 @@ ALLOWED: dict[str, set[str]] = {
     "android.model": {"core"},
     "ios.model": {"core"},
     "ios.privacy": {"ios.model", "core"},
+    "ios.unread": {"ios.model", "core"},
     "android.formats": {"android.formats", "android.model", "core"},
     "android": {"android", "android.formats", "android.model", "android.checks", "core"},
     "android.checks": {"android.checks", "android.model", "android.formats", "core"},
     "ios.formats": {"ios.formats", "core"},
     "ios": {"ios", "ios.formats", "ios.model", "ios.privacy", "ios.checks", "core"},
-    "ios.checks": {"ios.checks", "ios.model", "ios.privacy", "core"},
+    "ios.checks": {"ios.checks", "ios.model", "ios.privacy", "ios.unread", "core"},
     "advice": {"core"},
     "report": {"core", "readytoship"},
     "cli": {"*"},
@@ -70,10 +71,11 @@ def _imports(path: Path) -> set[str]:
     return found
 
 
-# Inside a platform, these get their own name: the formats and checks packages, and the two
-# modules checks share (the model, and iOS's privacy categories). Everything else inside a
-# platform (load, manifest) counts as the platform itself, which checks may not import.
-_OWN_NAME = {"formats", "checks", "model", "privacy"}
+# Inside a platform, these get their own name: the formats and checks packages, and the
+# modules checks share (the model, and iOS's privacy categories and notes on unread code).
+# Everything else inside a platform (load, manifest) counts as the platform itself, which
+# checks may not import.
+_OWN_NAME = {"formats", "checks", "model", "privacy", "unread"}
 
 
 def _target(module: str) -> str:

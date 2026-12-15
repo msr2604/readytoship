@@ -3,6 +3,7 @@ names its code references."""
 
 from __future__ import annotations
 
+import contextlib
 import re
 import struct
 from dataclasses import dataclass, field
@@ -19,6 +20,7 @@ _MAX_NAME = 4096  # longer symbol names are skipped (real ones are well under 1 
 _LC_SYMTAB = 0x2
 _LC_SEGMENT = 0x1
 _LC_SEGMENT_64 = 0x19
+_LC_ENCRYPTION_INFO = (0x21, 0x2C)  # 32- and 64-bit
 # A selector-like name between two NULs, as in __objc_methname.
 _SELECTOR = re.compile(rb"(?<=\0)[A-Za-z_][A-Za-z0-9_:]{0,255}(?=\0)")
 _N_TYPE = 0x0E
@@ -80,6 +82,17 @@ def read(data: bytes) -> tuple[set[str], set[bytes], list[str]]:
     return symbols, selectors, skipped
 
 
+def is_encrypted(data: bytes) -> bool:
+    """Whether the App Store encrypted the code of any architecture slice (a nonzero cryptid).
+    Xcode writes the load command with cryptid 0, so its presence alone says nothing. A slice
+    that can't be read doesn't count: `read` reports it."""
+    for offset, _size in _slices(data):
+        with contextlib.suppress(MachOError):
+            if _cryptid(data, offset):
+                return True
+    return False
+
+
 def imported_symbols(data: bytes) -> set[str]:
     """Undefined external symbols, from every architecture slice that can be read."""
     return read(data)[0]
@@ -124,6 +137,20 @@ def _header(data: bytes, base: int) -> tuple[bool, int]:
     if magic not in (_MH_MAGIC_64, _MH_MAGIC_32):
         raise MachOError("not a Mach-O file")
     return magic == _MH_MAGIC_64, struct.unpack_from("<I", data, base + 16)[0]
+
+
+@guarded(MachOError)
+def _cryptid(data: bytes, base: int) -> int:
+    is_64, ncmds = _header(data, base)
+    at = base + (32 if is_64 else 28)
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", data, at)
+        if size < 8:
+            raise MachOError("bad load command")
+        if cmd in _LC_ENCRYPTION_INFO:
+            return int(struct.unpack_from("<I", data, at + 16)[0])
+        at += size
+    return 0
 
 
 def _methnames(data: bytes, base: int, budget: _Budget) -> set[bytes]:

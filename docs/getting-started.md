@@ -131,7 +131,8 @@ A baseline belongs to one app; readytoship refuses it for another.
 
 ## More real reports
 
-Public builds of open-source apps, checked on 2026-11-30; store builds can differ.
+Public builds of open-source apps; store builds can differ. Each report shows the date it was
+made.
 
 **iOS:** Mattermost 2.46.2 (React Native), from its GitHub releases. It sets
 `UIDesignRequiresCompatibility`, which Apple ignores once the app is built with the iOS 27 SDK.
@@ -154,7 +155,9 @@ built with it. Element's Play build may differ.
 <details>
 <summary>DuckDuckGo 5.303.0 (Android, native, from F-Droid): 23 screens locked to portrait</summary>
 
-They rely on an opt-out property that stops working when the app targets API 37.
+They rely on an opt-out property that stops working when the app targets API 37. This report was
+made with an earlier version; since 0.6.2 these findings are `due`, with Google Play's April 2027
+rule.
 
 ![readytoship report for DuckDuckGo 5.303.0, trimmed](images/duckduckgo.svg)
 

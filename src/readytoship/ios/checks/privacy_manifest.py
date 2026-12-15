@@ -1,16 +1,15 @@
 """Code that uses a required-reason API must say why in a privacy manifest (since May 2024).
 
-Blocker when a category is clearly used (an imported symbol) and declared nowhere in the app.
-Apple's documented rule asks every bundle to declare its own use, but App Store apps ship
-where only the app's manifest covers a framework's use, so per-bundle gaps are notes, as are
-uses seen only as an Objective-C selector name. Calibration can promote those notes once
-they prove reliable.
+Every finding is a note. Apple documents the rule and sends an ITMS-91053 notice, but accepts
+apps that break it (studies/appstore-crosscheck), so nothing here is refused today. Each
+finding says how strong it is: use seen in an imported symbol and declared nowhere, use that
+only another bundle's manifest declares, or use seen only as an Objective-C selector name.
 """
 
 from __future__ import annotations
 
 from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
-from readytoship.ios import privacy
+from readytoship.ios import privacy, unread
 from readytoship.ios.model import IosApp
 
 FIX = (
@@ -38,6 +37,9 @@ DOC = CheckDoc(
     limitations=(
         "Use is found from imported symbols and selector names, so code that reaches an API "
         "another way, such as `dlsym`, is missed.",
+        "In an app downloaded from the App Store the selector names are encrypted, so use that "
+        "shows only there (`systemUptime`, for example) can't be seen. A note says so. The "
+        "`.ipa` you export for upload isn't encrypted.",
         "Apple's documentation asks each framework to declare its own use, but App Store apps "
         "are accepted when the app's manifest covers it. Per-framework gaps are therefore notes.",
         "Apple doesn't publish how its upload scan works. On the two SDK binaries named in "
@@ -118,7 +120,7 @@ class PrivacyManifest:
                             source=rule.source,
                         )
                     )
-        findings += _unreadable(self.info.id, app, rule.source)
+        findings += unread.notes(self.info.id, app, rule.source)
         if not findings:
             return [
                 Finding(
@@ -130,17 +132,3 @@ class PrivacyManifest:
                 )
             ]
         return findings
-
-
-def _unreadable(check: str, app: IosApp, source: str) -> list[Finding]:
-    return [
-        Finding(
-            check,
-            Level.NOTE,
-            subject=f"{b.path}:unreadable",
-            title=f"Couldn't read {b.unread}; the APIs it uses weren't checked.",
-            detail=f"The Mach-O file is malformed or of an unknown kind ({b.error}).",
-            source=source,
-        )
-        for b in app.unreadable
-    ]
