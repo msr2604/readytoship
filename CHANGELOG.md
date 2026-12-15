@@ -6,6 +6,8 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.6.3 - 2026-12-15
+
 ### Added
 
 - `privacy-manifest`, `usage-descriptions`: a note when an app's code is encrypted, as in a
