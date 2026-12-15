@@ -1,0 +1,76 @@
+{
+ "android": [
+  {
+   "id": "dev.darshit.daak",
+   "version": "0.1.6",
+   "url": "https://f-droid.org/repo/dev.darshit.daak_72.apk",
+   "sha256": "b621aeed0e2f83dd926e9682490fa5beebb4dc4e3aa9f0abd205441692da2545",
+   "size": 20045236
+  },
+  {
+   "id": "com.econverter.app",
+   "version": "1.6.0",
+   "url": "https://f-droid.org/repo/com.econverter.app_1804.apk",
+   "sha256": "ec16ef59b25244b7341a4732daed47cfabb205952187663e5c338d36c2c1d2c2",
+   "size": 32428063
+  },
+  {
+   "id": "nl.neerdael.projectmtv",
+   "version": "2.3.57",
+   "url": "https://f-droid.org/repo/nl.neerdael.projectmtv_106.apk",
+   "sha256": "52a05586f0d5407ac54c9defd13ccca74096640e2f7cc52f78dcd9519428c6bc",
+   "size": 2314771
+  },
+  {
+   "id": "com.hg.openwrtmanager",
+   "version": "1.42.0",
+   "url": "https://f-droid.org/repo/com.hg.openwrtmanager_201420.apk",
+   "sha256": "51a74f7e12decd9b1f883ce9ca4083ce18a327ebae89fd9b5d83814e046acf3d",
+   "size": 54224527
+  },
+  {
+   "id": "com.vayunmathur.games.wordmaker",
+   "version": "v2.6.11b",
+   "url": "https://f-droid.org/repo/com.vayunmathur.games.wordmaker_20261028.apk",
+   "sha256": "ff6a413586f3e161e42912887e90971058a092868284b95fe7b263cabcafda62",
+   "size": 10276364
+  },
+  {
+   "id": "com.vocahq.vocaphone",
+   "version": "0.2.8",
+   "url": "https://f-droid.org/repo/com.vocahq.vocaphone_36.apk",
+   "sha256": "d536eff360ed78da23238033419979d0d93dbb90eb981a4ab1ead2be4032596b",
+   "size": 21651245
+  }
+ ],
+ "ios": [
+  {
+   "id": "rokrokss/recly",
+   "version": "v0.3.6-build.52",
+   "url": "https://github.com/rokrokss/recly/releases/download/v0.3.6-build.52/Recly-iOS-Watch-0.3.6-52.ipa",
+   "size": 62636718,
+   "sha256": "3f511e3a885a60a748e74f508859ec470cb158b3ffb59b6af9122d97185427a0"
+  },
+  {
+   "id": "yattee/yattee",
+   "version": "2.0.0-beta.278",
+   "url": "https://github.com/yattee/yattee/releases/download/2.0.0-beta.278/Yattee-2.0.0-iOS.ipa",
+   "size": 39795855,
+   "sha256": "144be06eed90a11b38a8866e9d236a4e4580777dc5b594857d9ade84981f94c1"
+  },
+  {
+   "id": "SideStore/SideStore",
+   "version": "0.6.2",
+   "url": "https://github.com/SideStore/SideStore/releases/download/0.6.2/SideStore.ipa",
+   "size": 28873303,
+   "sha256": "34d230f77367693bd2c1ff397a451304bfb512cd86c41bc6959703d31d5cc1d9"
+  },
+  {
+   "id": "brandomoore/Plozz",
+   "version": "release/076.1",
+   "url": "https://github.com/brandomoore/Plozz/releases/download/release/076.1/Plozz-ios-unsigned.ipa",
+   "size": 71689557,
+   "sha256": "2f5027febac0ee83ca9374fa29e007e021636eb6c9e116cb627b4ad52d9046af"
+  }
+ ]
+}

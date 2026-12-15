@@ -13,6 +13,8 @@ All notable changes to readytoship are listed here. The format follows
 
 ### Changed
 
+- A [study](studies/tool-comparison/README.md) compares readytoship with seven other free tools on the
+  same builds, including where they find more.
 - Rule data re-read against its sources on 2026-12-15 after 13 pages changed. No deadline, API
   level or limit moved. The deadlines page now says that games need foldable screenshots too
   and have their own quality guidelines.
