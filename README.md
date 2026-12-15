@@ -21,9 +21,15 @@ Google Play requires. [More real reports](docs/getting-started.md#more-real-repo
 ## Try it
 
 ```bash
-pipx install readytoship          # Python 3.12 or newer, no other dependencies
+uvx readytoship check app-release.aab    # or MyApp.ipa
+```
+
+[uv](https://docs.astral.sh/uv/) fetches Python 3.12 for you if you don't have it. To keep the
+command installed, use `pipx install readytoship` (needs Python 3.12 or newer) or
+`uv tool install readytoship`. It has no other dependencies.
+
+```bash
 readytoship check app-release.aab
-readytoship check MyApp.ipa
 readytoship explain 16kb-pages
 ```
 
@@ -102,28 +108,10 @@ upgrade to get new ones ([how rules stay current](docs/faq.md#how-current-are-th
 
 ## How far to trust it
 
-A [precision study](studies/precision/README.md) of versions 0.5.1 and 0.5.2 took a stratified
-sample of 94 findings from scans of 3,264 F-Droid apps and 45 recent iOS apps, and re-checked
-each with tools that share no code with readytoship (Android build-tools, Xcode's LLVM tools,
-`plutil`). The question was whether the fact stated in the finding is true of the file. The
-tools' automatic verdicts confirmed 85 (Android 49/50, iOS 36/44). A hand review, done with
-readytoship's answer in view, raised that to 92 (Android 50/50, iOS 42/44). Both
-wrong findings came from NativeScript metadata in one app. 0.6.0 changed how selector names
-are read; a synthetic test covers that, and the app was not scanned again.
-
-These counts describe the sample, not all findings. Sampling rates differ a lot between kinds
-of finding, some kinds were never sampled, the iOS rules had been adjusted using some of the
-same 45 apps, and misses were not measured. The study also does not show that a store refuses
-a build: a `blocker` is readytoship's reading of a published rule. See
-[Limits](studies/precision/README.md#limits).
-
-Findings are also compared with other tools, App Store Connect emails and accepted apps in
-[studies/validation](studies/validation/README.md), the
-[App Store cross-check](studies/appstore-crosscheck/README.md) and an
-[F-Droid study](studies/fdroid/README.md). See also the
-[FAQ](docs/faq.md#how-far-can-i-trust-the-findings) and
-[how it compares](docs/faq.md#how-does-it-compare-with-other-tools) with lint, Xcode and the
-store consoles.
+In a [precision study](studies/precision/README.md) of 94 sampled findings from 3,264 F-Droid
+apps and 45 iOS apps, 85 were confirmed by tools that share no code with readytoship. A
+clean report isn't an approval, and a `blocker` is readytoship's reading of a published rule.
+[Limits, other studies and how it compares](docs/faq.md#how-far-can-i-trust-the-findings).
 
 ## Contributing
 

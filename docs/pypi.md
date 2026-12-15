@@ -5,8 +5,8 @@ current rules of Google Play and the App Store, and reports what the store will 
 will behave differently, with the rule's source and how to fix it.
 
 ```bash
-pipx install readytoship
-readytoship check app-release.aab
+uvx readytoship check app-release.aab   # uv fetches Python 3.12 if needed
+pipx install readytoship                 # or keep it installed
 readytoship check MyApp.ipa
 ```
 
