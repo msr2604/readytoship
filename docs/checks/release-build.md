@@ -40,10 +40,10 @@ Build the release with `debuggable false`, with Gradle or Build > Generate Signe
 
 ## References
 
-- <https://developer.android.com/privacy-and-security/security-config> (checked 2026-12-03)
-- <https://developer.android.com/privacy-and-security/risks/cleartext-communications> (checked 2026-12-03)
-- <https://developer.android.com/privacy-and-security/risks/file-providers> (checked 2026-12-03)
-- <https://developer.android.com/privacy-and-security/risks/android-debuggable> (checked 2026-12-03)
-- <https://developer.android.com/guide/topics/manifest/application-element> (checked 2026-12-03)
+- <https://developer.android.com/privacy-and-security/security-config> (checked 2026-12-15)
+- <https://developer.android.com/privacy-and-security/risks/cleartext-communications> (checked 2026-12-15)
+- <https://developer.android.com/privacy-and-security/risks/file-providers> (checked 2026-12-15)
+- <https://developer.android.com/privacy-and-security/risks/android-debuggable> (checked 2026-12-15)
+- <https://developer.android.com/guide/topics/manifest/application-element> (checked 2026-12-15)
 
 Also: `readytoship explain release-build`.

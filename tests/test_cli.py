@@ -164,8 +164,9 @@ def test_every_checklist_item_is_sourced_and_actionable() -> None:
     assert {i.store for i in items} == set(STORES)
     known = {c.info.id for support in PLATFORMS for c in support.checks}
     hosts = {
-        "appstore": "https://developer.apple.com/",
-        "play": "https://support.google.com/googleplay/",
+        "appstore": ("https://developer.apple.com/",),
+        # Google announces some Play rules on its Android site before Play Console Help has them.
+        "play": ("https://support.google.com/googleplay/", "https://developer.android.com/"),
     }
     for item in items:
         assert item.source.startswith(hosts[item.store]), item.id  # primary sources only

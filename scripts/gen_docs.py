@@ -197,14 +197,14 @@ def _events(book: RuleBook) -> list[Event]:
             screens["play_adaptive_since"],
             "Google Play",
             "New apps and updates must meet adaptive quality Tier 3 on foldables (no "
-            "letterboxing), with 3 foldable screenshots",
+            "letterboxing); apps and games need 3 foldable screenshots",
             "large-screens",
             f"{screens['play_adaptive_since']:%Y-%m}",
         ),
         (
             screens["play_games_since"],
             "Google Play",
-            "Games must meet the same quality bar on foldables",
+            "Games must meet Tier 3 of the large-screen guidelines for games on foldables",
             "large-screens",
             f"{screens['play_games_since']:%Y-%m}",
         ),

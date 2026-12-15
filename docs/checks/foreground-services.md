@@ -48,9 +48,9 @@ Add the missing `<uses-permission>` elements, or remove a type the service doesn
 
 ## References
 
-- <https://developer.android.com/develop/background-work/services/fgs/service-types> (checked 2026-11-30)
-- <https://developer.android.com/develop/background-work/services/fgs/timeout> (checked 2026-11-30)
-- <https://support.google.com/googleplay/android-developer/answer/13392821> (checked 2026-11-30)
+- <https://developer.android.com/develop/background-work/services/fgs/service-types> (checked 2026-12-15)
+- <https://developer.android.com/develop/background-work/services/fgs/timeout> (checked 2026-12-15)
+- <https://support.google.com/googleplay/android-developer/answer/13392821> (checked 2026-12-15)
 - <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-12-03)
 - <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-03)
 

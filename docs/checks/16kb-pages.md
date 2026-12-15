@@ -42,7 +42,7 @@ Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=1638
 
 ## References
 
-- <https://developer.android.com/guide/practices/page-sizes> (checked 2026-11-30)
-- <https://developer.android.com/google/play/requirements/64-bit> (checked 2026-12-03)
+- <https://developer.android.com/guide/practices/page-sizes> (checked 2026-12-15)
+- <https://developer.android.com/google/play/requirements/64-bit> (checked 2026-12-15)
 
 Also: `readytoship explain 16kb-pages`.
