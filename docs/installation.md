@@ -4,6 +4,14 @@ readytoship needs Python 3.12 or later and has no other dependencies. It is test
 and Windows with Python 3.12 to 3.14 on every change, and on macOS with Python 3.13 only, in a
 job that runs after merging and doesn't block it.
 
+## Run it without installing
+
+[uv](https://docs.astral.sh/uv/) downloads Python 3.12 if needed and runs the latest version:
+
+```bash
+uvx readytoship check app-release.aab
+```
+
 ## pipx
 
 [pipx](https://pipx.pypa.io) installs the command in its own environment and puts it on your
