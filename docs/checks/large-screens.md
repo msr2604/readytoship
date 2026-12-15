@@ -49,8 +49,8 @@ Make each listed screen work in landscape and in resized windows and keep its st
 
 ## References
 
-- <https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability> (checked 2026-12-03)
-- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-03)
-- <https://developer.android.com/blog/posts/elevating-game-quality-foldables-large-screens-google-play> (checked 2026-12-03)
+- <https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability> (checked 2026-12-15)
+- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-15)
+- <https://developer.android.com/blog/posts/elevating-game-quality-foldables-large-screens-google-play> (checked 2026-12-15)
 
 Also: `readytoship explain large-screens`.

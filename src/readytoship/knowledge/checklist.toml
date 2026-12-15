@@ -103,7 +103,7 @@ when = "the app or an SDK in it tracks people or reads the advertising identifie
 check = "Ask through App Tracking Transparency before tracking, and don't make features depend on the answer."
 ref = "App Review Guideline 5.1.2(i)"
 source = "https://developer.apple.com/app-store/user-privacy-and-data-use/"
-checked = 2026-11-30
+checked = 2026-12-15
 checks = ["usage-descriptions"]
 hint = "usage-descriptions flags code that calls App Tracking Transparency without a purpose string; it can't tell whether the app tracks without asking."
 
@@ -164,7 +164,7 @@ title = "Privacy policy"
 check = "Link a privacy policy in Play Console and inside the app, on a public, non-PDF web page that names the app and says what data it collects, uses and shares."
 ref = "Prepare your app for review: Privacy policy"
 source = "https://support.google.com/googleplay/android-developer/answer/9859455"
-checked = 2026-11-30
+checked = 2026-12-15
 
 [[item]]
 id = "play-account-deletion"
@@ -204,7 +204,7 @@ when = "parts of the app need a sign-in, membership, location or other access"
 check = "Give working sign-in details and any special instructions (one-time passwords, multi-factor) under Sign-in details on the App content page."
 ref = "Prepare your app for review: Sign-in details"
 source = "https://support.google.com/googleplay/android-developer/answer/9859455"
-checked = 2026-11-30
+checked = 2026-12-15
 
 [[item]]
 id = "play-ads"
@@ -213,7 +213,7 @@ title = "Ads declaration"
 check = "Declare on the App content page whether the app contains ads, including ads shown by SDKs."
 ref = "Prepare your app for review: Ads"
 source = "https://support.google.com/googleplay/android-developer/answer/9859455"
-checked = 2026-11-30
+checked = 2026-12-15
 
 [[item]]
 id = "play-content-rating"
@@ -231,7 +231,7 @@ title = "Target audience and content"
 check = "Declare the age groups the app is designed for in Target audience and content, as it really is used."
 ref = "Target audience and app content settings"
 source = "https://support.google.com/googleplay/android-developer/answer/9867159"
-checked = 2026-11-30
+checked = 2026-12-15
 
 [[item]]
 id = "play-families"
@@ -251,6 +251,17 @@ check = "Make the title, icon, description and screenshots describe what the app
 ref = "Metadata policy"
 source = "https://support.google.com/googleplay/android-developer/answer/9898842"
 checked = 2026-11-30
+
+[[item]]
+id = "play-foldable-screenshots"
+store = "play"
+title = "Foldable screenshots"
+check = "From April 2027, add 3 foldable screenshots to the store listing for a new app or game, an update or a listing change: the unfolded screen at 1:1 and at 4:3, and the folded outer screen."
+ref = "Elevating apps: New adaptive quality standards on Google Play"
+source = "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards"
+checked = 2026-12-15
+checks = ["large-screens"]
+hint = "large-screens lists the screens that lock their orientation or size; it can't see the store listing."
 
 [[item]]
 id = "play-permission-declarations"

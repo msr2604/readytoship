@@ -39,7 +39,7 @@ Handle window insets on every screen (status bar, navigation bar, display cutout
 
 ## References
 
-- <https://developer.android.com/reference/android/R.attr#windowOptOutEdgeToEdgeEnforcement> (checked 2026-11-30)
-- <https://developer.android.com/about/versions/16/behavior-changes-16> (checked 2026-11-30)
+- <https://developer.android.com/reference/android/R.attr#windowOptOutEdgeToEdgeEnforcement> (checked 2026-12-15)
+- <https://developer.android.com/about/versions/16/behavior-changes-16> (checked 2026-12-15)
 
 Also: `readytoship explain edge-to-edge`.

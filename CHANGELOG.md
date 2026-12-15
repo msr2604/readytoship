@@ -6,6 +6,17 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- `readytoship checklist`: the 3 foldable screenshots Google Play requires of apps and games
+  from April 2027.
+
+### Changed
+
+- Rule data re-read against its sources on 2026-12-15 after 13 pages changed. No deadline, API
+  level or limit moved. The deadlines page now says that games need foldable screenshots too
+  and have their own quality guidelines.
+
 ## 0.6.3 - 2026-12-15
 
 ### Added
