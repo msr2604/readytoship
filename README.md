@@ -24,14 +24,7 @@ Google Play requires. [More real reports](docs/getting-started.md#more-real-repo
 uvx readytoship check app-release.aab    # or MyApp.ipa
 ```
 
-[uv](https://docs.astral.sh/uv/) fetches Python 3.12 for you if you don't have it. To keep the
-command installed, use `pipx install readytoship` (needs Python 3.12 or newer) or
-`uv tool install readytoship`. It has no other dependencies.
-
-```bash
-readytoship check app-release.aab
-readytoship explain 16kb-pages
-```
+uv fetches Python 3.12 if you don't have it. No other dependencies.
 
 [Other ways to install](docs/installation.md) · [Getting started](docs/getting-started.md) walks through a report.
 
@@ -64,14 +57,6 @@ that solves it.
 | ⚠️ `breaks` | Behaves differently under a new rule; test it |
 | 📝 `note` | Can't be judged from the build alone, or minor; review it once |
 
-```mermaid
-flowchart LR
-    A["Your build<br/>.aab .apk .ipa .app"] --> B["readytoship<br/>offline checks"]
-    B --> C["Findings<br/>blocker · due · breaks · note"]
-    C --> D["Text, JSON or SARIF"]
-    C --> E["CI: exit 1 on a blocker,<br/>GitHub code scanning"]
-```
-
 A clean report isn't an approval; `readytoship checklist` lists what review checks that no
 build shows ([review checklist](docs/checklist.md)).
 
@@ -83,35 +68,19 @@ build shows ([review checklist](docs/checklist.md)).
     app: app-release.aab
 ```
 
-[CI guide](docs/ci.md): code scanning, baselines, other CI systems. For coding agents there
-is an [Agent Skill](docs/agents.md).
+More in the [CI guide](docs/ci.md) and, for coding agents, the [Agent Skill](docs/agents.md).
 
 ## Next store changes
 
-Run `readytoship check --as-of <date>` to see your build's report on one of these dates.
-
 <!-- deadlines:start -->
-| When | Store | Change | Check |
-|---|---|---|---|
-| 2027-02-01 | Google Play | Updates without 16 KB page support are refused | [`16kb-pages`](docs/checks/16kb-pages.md) |
-| April 2027 | App Store | Uploads need the iOS 27 SDK (and the tvOS, visionOS and watchOS 27 SDKs) and a minimum iOS version of 15.0 or later | [`xcode-sdk`](docs/checks/xcode-sdk.md) |
-| April 2027 | Google Play | New apps and updates must meet adaptive quality Tier 3 on foldables (no letterboxing), with 3 foldable screenshots | [`large-screens`](docs/checks/large-screens.md) |
-| August 2027 | Google Play | New apps and updates must target API 37 | [`target-api`](docs/checks/target-api.md) |
-| August 2027 | Google Play | Games must meet the same quality bar on foldables | [`large-screens`](docs/checks/large-screens.md) |
-| Built with the iOS 27 SDK | App Store | `UIDesignRequiresCompatibility` is ignored; the app gets the new design | [`liquid-glass`](docs/checks/liquid-glass.md) |
-| Built with the iOS 27 SDK | App Store | `UIRequiresFullScreen` no longer opts the app out of resizing, on iPhone and iPad | [`ipad-multitasking`](docs/checks/ipad-multitasking.md) |
-| Built with the iOS 27 SDK | App Store | A launch screen is required for submission | [`upload-settings`](docs/checks/upload-settings.md) |
+**Next:** 1 February 2027, Google Play: Updates without 16 KB page support are refused ([`16kb-pages`](docs/checks/16kb-pages.md)).
 <!-- deadlines:end -->
 
-Every date and its source: [deadlines](docs/deadlines.md). The rules ship inside the package;
-upgrade to get new ones ([how rules stay current](docs/faq.md#how-current-are-the-rules)).
+[All upcoming changes and their sources](docs/deadlines.md). Upgrade to get new rules.
 
 ## How far to trust it
 
-In a [precision study](studies/precision/README.md) of 94 sampled findings from 3,264 F-Droid
-apps and 45 iOS apps, 85 were confirmed by tools that share no code with readytoship. A
-clean report isn't an approval, and a `blocker` is readytoship's reading of a published rule.
-[Limits, other studies and how it compares](docs/faq.md#how-far-can-i-trust-the-findings).
+85 of 94 sampled findings were confirmed by independent tools ([details and limits](docs/faq.md#how-far-can-i-trust-the-findings)).
 
 ## Contributing
 
