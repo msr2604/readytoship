@@ -88,7 +88,11 @@ def test_a_fully_baselined_check_is_not_shown_as_ok(
     out = _out(capsys)
     passed = out.split("PASSED:")[1].split("\n\n")[0]
     assert "target-api" not in passed and "target-api 1" in out.split("Hidden by the baseline")[1]
-    assert out.startswith("NO NEW BLOCKERS: The baseline hides 1 blocker.")
+    verdict = " ".join(out.split("\n")[:2])
+    assert verdict.startswith(
+        "NO NEW BLOCKERS: Nothing new to fix. Part of the app wasn't checked."
+    )
+    assert "The baseline hides 1 blocker and 5 other findings." in verdict
 
 
 def test_explain(capsys: pytest.CaptureFixture[str]) -> None:

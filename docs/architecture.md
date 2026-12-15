@@ -128,7 +128,7 @@ checked for more than 90 days are reported as stale.
   `UsageError`, and the CLI exits `2`.
 - The engine catches everything a check or enricher can do wrong: raising, returning a
   finding for another check, returning two findings with one id. The other checks still run,
-  the report shows the failure as `[ERROR]`, and the exit code is `3`.
+  the report shows the failure as `FAILED`, and the exit code is `3`.
 - A malformed privacy manifest or an unreadable resource table does not stop loading. The
   check that needs it reports a finding instead.
 - Anything else is a bug in readytoship: exit `4`, with a trace to report.

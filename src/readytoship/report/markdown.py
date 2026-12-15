@@ -12,11 +12,16 @@ from collections.abc import Sequence
 
 from readytoship.core import Finding, Level, Report
 from readytoship.report import layout
-from readytoship.report.text import MAX_TITLES, clean
+from readytoship.report.text import clean
 
 
-def render(report: Report, frameworks: Sequence[str] = (), partial: bool = False) -> str:
-    verdict = layout.verdict(report, partial)
+def render(
+    report: Report,
+    frameworks: Sequence[str] = (),
+    partial: bool = False,
+    fail_on: Level = Level.BLOCKER,
+) -> str:
+    verdict = layout.verdict(report, partial, fail_on)
     judged = ", judged as a new app" if report.ctx.new_app else ""
     built = f" Built with {escape(', '.join(frameworks))}." if frameworks else ""
     out = [
@@ -42,16 +47,19 @@ def render(report: Report, frameworks: Sequence[str] = (), partial: bool = False
     if report.suppressed:
         n = layout.plural(len(report.suppressed), "finding")
         out.append(f"Hidden by the baseline: {n} ({layout.per_check(report.suppressed)}).")
+    if warning := layout.stale(report):
+        out.append(warning)
     return "\n\n".join(out) + "\n"
 
 
 def _group(group: Sequence[Finding]) -> str:
     """One list item: the titles, then what they share."""
     first = group[0]
-    lines = [f"**{escape(layout.title(f))}**" for f in group[:MAX_TITLES]]
+    shown = layout.shown(group)
+    lines = [f"**{escape(layout.title(f))}**" for f in shown]
     lines[0] += f" `{first.check}`"
-    if len(group) > MAX_TITLES:
-        lines.append(f"… and {len(group) - MAX_TITLES} more")
+    if len(shown) < len(group):
+        lines.append(f"… and {len(group) - len(shown)} more (`readytoship check -v` lists them)")
     if first.detail:
         lines.append(escape(first.detail))
     if first.fix:
@@ -66,13 +74,17 @@ def _folded(summary: str, body: str) -> str:
     return f"<details><summary>{summary}</summary>\n\n{body}\n\n</details>"
 
 
-_SPECIAL = re.compile(r"[\\`*_{}\[\]()#~|!]")
-# What GitHub turns into a link or a mention on its own.
-_AUTOLINK = re.compile(r"://|www\.|@", re.IGNORECASE)
+_FORMATTING = re.compile(r"[\\`*_{}\[\]()~|!]")
+# What GitHub acts on by itself, escaped or not: mentions and addresses, issue numbers, maths,
+# :emoji: and links. An element of its own takes the character out of the surrounding word.
+_LIVE = re.compile(r"[@#$]|:(?=\S)|(?<=www)\.|(?<=GH)-", re.IGNORECASE)
+# What makes a line a list when it starts with it.
+_LIST = re.compile(r"^(\d*)([-+=.)])")
 
 
 def escape(text: str) -> str:
     """`text` as plain words in GitHub's Markdown: no formatting, HTML, links or mentions."""
-    text = html.escape(clean(text), quote=False)
-    text = _SPECIAL.sub(lambda m: "\\" + m.group(), text)
-    return _AUTOLINK.sub(lambda m: "".join(f"&#{ord(c)};" for c in m.group()), text)
+    text = clean(text).strip()
+    text = _FORMATTING.sub(lambda m: "\\" + m.group(), html.escape(text, quote=False))
+    text = _LIVE.sub(lambda m: f"<span>{m.group()}</span>", text)
+    return _LIST.sub(r"\1<span>\2</span>", text)

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import errno
+import io
 import os
 import re
 import sys
@@ -64,15 +65,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 COMMANDS = ("check", "checks", "explain", "rules", "checklist")
+_OWN_OPTIONS = ("--help", "--version")
 
 
 def _with_command(argv: Sequence[str]) -> list[str]:
     """`readytoship app.aab` means `readytoship check app.aab`. A word that is neither a command
     nor like a file is left alone, so that a misspelt command is still called one."""
     first = argv[0] if argv else "-h"
-    if first in COMMANDS or first in ("-h", "--help", "--version"):
+    # argparse takes a long option by any start of its name.
+    own = first == "-h" or len(first) > 2 and any(o.startswith(first) for o in _OWN_OPTIONS)
+    if own or first in COMMANDS or (first == "--" and argv[1:2] and argv[1] in COMMANDS):
         return list(argv)
-    is_app = first.startswith("-") or Path(first).suffix or Path(first).exists()
+    is_app = first.startswith("-") or Path(first).suffix or "/" in first or os.path.exists(first)
     return ["check", *argv] if is_app else list(argv)
 
 
@@ -115,12 +119,13 @@ def _check(args: argparse.Namespace) -> int:
     ctx = Context(today=args.as_of or _today(), rules=RuleBook.load(), new_app=args.new_app)
     report = run(app, checks, ctx, enrichers)
 
+    partial = len(checks) < len(support.checks)
     if args.format == "json":
         out = data.for_log(data.render(report, built_with))
     elif args.format == "sarif":
         out = data.for_log(sarif.render(report))
     elif args.format == "markdown":
-        out = markdown.render(report, built_with, partial=len(checks) < len(support.checks))
+        out = markdown.render(report, built_with, partial=partial, fail_on=args.fail_on)
     else:
         out = text.render(
             report,
@@ -130,8 +135,12 @@ def _check(args: argparse.Namespace) -> int:
             # When notes are what the user asked about, don't make them ask again.
             notes=args.notes or args.fail_on is Level.NOTE or bool(only),
             colour=_colour(),
-            partial=len(checks) < len(support.checks),
+            partial=partial,
+            fail_on=args.fail_on,
         )
+    if args.format == "markdown" and isinstance(sys.stdout, io.TextIOWrapper):
+        # It is for a web page, which expects UTF-8. Windows gives a file another encoding.
+        sys.stdout.reconfigure(encoding="utf-8")
     _write(out)
     if args.write_baseline:
         try:
@@ -150,7 +159,7 @@ def _colour() -> bool:
     that shows it. An old Windows console prints the codes instead of using them."""
     if os.environ.get("NO_COLOR"):
         return False
-    if os.environ.get("FORCE_COLOR"):
+    if os.environ.get("FORCE_COLOR", "0") not in ("", "0"):
         return True
     if sys.stdout is None or not sys.stdout.isatty() or os.environ.get("TERM") == "dumb":
         return False

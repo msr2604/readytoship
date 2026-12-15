@@ -6,7 +6,16 @@ FileProvider paths that share the device root or a whole storage area."""
 from __future__ import annotations
 
 from readytoship.android.model import AndroidApp
-from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
+from readytoship.core import (
+    UNCHECKED,
+    CheckDoc,
+    CheckInfo,
+    Context,
+    Evidence,
+    Finding,
+    Level,
+    Platform,
+)
 
 DOC = CheckDoc(
     reads=("Manifest", "Resources"),
@@ -107,6 +116,7 @@ class ReleaseBuild:
                     evidence=(Evidence("manifest", f"{name}=@...", "AndroidManifest.xml"),),
                     fix=f"Set android:{name} to true or false in the manifest or the build file.",
                     source=rule.source,
+                    tags=(UNCHECKED,),
                 )
             )
 

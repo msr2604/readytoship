@@ -6,7 +6,16 @@ import calendar
 from datetime import date
 
 from readytoship.android.model import AndroidApp
-from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
+from readytoship.core import (
+    UNCHECKED,
+    CheckDoc,
+    CheckInfo,
+    Context,
+    Evidence,
+    Finding,
+    Level,
+    Platform,
+)
 
 DOC = CheckDoc(
     reads=("Manifest",),
@@ -63,6 +72,7 @@ class TargetApi:
                     "the feature is required, the level of that form factor applies instead.",
                     fix="Set android:required to true or false in the manifest.",
                     source=ctx.rule("android.target_api").source,
+                    tags=(UNCHECKED,),
                 )
             )
         return findings
@@ -74,7 +84,9 @@ class TargetApi:
         target = app.manifest.target_sdk
         evidence = (Evidence("manifest", f"targetSdkVersion={target}", "AndroidManifest.xml"),)
 
-        def finding(level: Level, title: str, detail: str = "", fix: str = "") -> Finding:
+        def finding(
+            level: Level, title: str, detail: str = "", fix: str = "", tags: tuple[str, ...] = ()
+        ) -> Finding:
             return Finding(
                 self.info.id,
                 level,
@@ -84,6 +96,7 @@ class TargetApi:
                 evidence=evidence,
                 fix=fix,
                 source=rule.source,
+                tags=tags,
             )
 
         if target is None and app.manifest.target_sdk_is_reference:
@@ -94,6 +107,7 @@ class TargetApi:
                     "doesn't resolve.",
                     f"Check that it resolves to API {levels['level']} or higher.",
                     "Set targetSdkVersion as a number in the build file.",
+                    tags=(UNCHECKED,),
                 )
             ]
         codename = app.manifest.target_sdk_codename

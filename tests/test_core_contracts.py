@@ -40,7 +40,7 @@ from readytoship.core import (
     RuleBook,
     run,
 )
-from readytoship.report import baseline, data, markdown, policy, sarif, text
+from readytoship.report import baseline, data, layout, markdown, policy, sarif, text
 
 KNOWLEDGE = Path(cli.__file__).parent / "knowledge"
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -173,6 +173,17 @@ def test_summary_counts_failed_checks() -> None:
         ([Level.DUE, Level.DUE, Level.BREAKS], {}, "NO BLOCKERS: 2 due later, 1 to test."),
         ([Level.BLOCKER], {}, "NOT READY: 1 blocker to fix before you upload."),
         (
+            [Level.BLOCKER],
+            {"partial": True, "fail_on": Level.DUE},  # the blocker explains the failure
+            "NOT READY: 1 blocker to fix before you upload. Not every check ran.",
+        ),
+        (
+            [Level.DUE],
+            {"fail_on": Level.DUE},
+            "NO BLOCKERS: 1 due later. This run fails because of --fail-on due.",
+        ),
+        ([Level.NOTE], {"fail_on": Level.DUE}, "NO BLOCKERS: 1 note."),
+        (
             [Level.BLOCKER, Level.BLOCKER, Level.NOTE, Level.NOTE],
             {},
             "NOT READY: 2 blockers to fix before you upload. Also 2 notes.",
@@ -185,6 +196,79 @@ def test_the_verdict(levels: list[Level], options: dict[str, Any], first: str) -
     label, said = first.split(": ", 1)
     shown = markdown.render(report, **options)
     assert shown.startswith(f"## readytoship: {label}\n\n**{said}**\n")
+
+
+def _hide(*levels: Level) -> Any:
+    """An enricher that hides findings of these levels, as a baseline does."""
+
+    def enrich(f: Finding) -> Finding:
+        return f.with_(tags=(*f.tags, SUPPRESSED)) if f.level in levels else f
+
+    return enrich
+
+
+@pytest.mark.parametrize(
+    ("found", "hide", "first"),
+    [
+        (
+            [Level.BLOCKER, Level.BLOCKER, Level.DUE],
+            (Level.BLOCKER,),
+            "NO NEW BLOCKERS: 1 due later. The baseline hides 2 blockers.",
+        ),
+        (
+            [Level.BLOCKER, Level.DUE],
+            (Level.BLOCKER, Level.DUE),
+            "NO NEW BLOCKERS: Nothing new to fix. "
+            "The baseline hides 1 blocker and 1 other finding.",
+        ),
+        (
+            [Level.DUE, Level.DUE],
+            (Level.DUE,),
+            "NO BLOCKERS: Nothing new to fix. The baseline hides 2 findings.",
+        ),
+        (
+            [Level.BLOCKER, Level.DUE],
+            (Level.DUE,),
+            "NOT READY: 1 blocker to fix before you upload. The baseline hides 1 finding.",
+        ),
+    ],
+)
+def test_the_verdict_says_what_a_baseline_hides(
+    found: list[Level], hide: tuple[Level, ...], first: str
+) -> None:
+    report = _run(
+        *(_f("X.", level, subject=str(i)) for i, level in enumerate(found)),
+        enrichers=[_hide(*hide)],
+    )
+    verdict = layout.verdict(report)
+    assert f"{verdict.label}: {verdict.text}" == first
+    assert verdict.level is not Level.OK  # not shown in green
+    assert "Hidden by the baseline: " in markdown.render(report)
+
+
+def test_an_incomplete_report_still_says_what_was_found() -> None:
+    report = _run(
+        _f("X."),
+        _f("Y.", Level.BLOCKER, subject="y"),
+        enrichers=[_hide(Level.BLOCKER)],
+        checks=[_Boom()],
+    )
+    verdict = layout.verdict(report, partial=True)
+    assert (verdict.label, verdict.text) == (
+        "INCOMPLETE",
+        "1 check failed, so this build wasn't fully checked. Found 1 due later. "
+        "Not every check ran. The baseline hides 1 blocker.",
+    )
+    assert "**Failed:** boom: " in markdown.render(report)
+
+
+def test_only_a_complete_clean_run_is_green() -> None:
+    def level(*findings: Finding, partial: bool = False) -> Level:
+        return layout.verdict(_run(*findings), partial).level
+
+    assert level() is Level.OK and level(_f("X.", Level.NOTE)) is Level.OK
+    assert level(partial=True) is Level.DUE
+    assert level(_f("X.", Level.NOTE, tags=(UNCHECKED,))) is Level.DUE
 
 
 def test_a_failed_check_never_looks_like_a_pass() -> None:
@@ -208,8 +292,32 @@ def test_what_was_not_checked_is_always_shown() -> None:
         _f("Pass the ABI split too.", Level.NOTE, tags=(UNCHECKED,)), _f("X.", subject="x")
     )
     for out in (text.render(report), markdown.render(report)):
-        assert "1 not checked" in out and "Pass the ABI split too." in out
-        assert out.lower().index("not checked: part") < out.lower().index("due: the store")
+        assert "1 due later. Part of the app wasn't checked." in out
+        assert "Pass the ABI split too." in out and "Add --notes" not in out
+        assert out.lower().index("not checked: ready") < out.lower().index("due: the store")
+    hidden = _run(
+        _f("Pass the ABI split too.", Level.NOTE, tags=(UNCHECKED,)), enrichers=[_hide(Level.NOTE)]
+    )
+    assert "Part of the app wasn't checked." in text.render(hidden)
+
+
+def test_many_unread_parts_do_not_slow_the_report() -> None:
+    """Looking each finding up in a list of them made 6,000 unreadable files take 11 seconds."""
+    compared = 0
+
+    class Counted(str):
+        __slots__ = ()
+        __hash__ = str.__hash__
+
+        def __eq__(self, other: object) -> bool:
+            nonlocal compared
+            compared += 1
+            return str.__eq__(self, other)
+
+    n = 300
+    findings = [_f(Counted(f"File {i}."), Level.NOTE, str(i), tags=(UNCHECKED,)) for i in range(n)]
+    layout.sections(_run(*findings))
+    assert compared <= n * 2
 
 
 def test_long_groups_are_cut_without_verbose() -> None:
@@ -218,7 +326,9 @@ def test_long_groups_are_cut_without_verbose() -> None:
     assert "Screen 09." in out and "Screen 10." not in out and "… and 4 more (add -v" in out
     assert "For all 14: Same." in out
     assert "Screen 13." in text.render(report, verbose=True)
-    assert "… and 4 more" in markdown.render(report)
+    assert "… and 4 more (`readytoship check -v` lists them)" in markdown.render(report)
+    blockers = _run(*(_f(f"S{i:02}.", Level.BLOCKER, f"{i:02}", detail="Same.") for i in range(14)))
+    assert "S13." in text.render(blockers) and "S13." in markdown.render(blockers)
 
 
 def test_colour_is_only_on_readytoships_own_words() -> None:
@@ -230,18 +340,40 @@ def test_colour_is_only_on_readytoships_own_words() -> None:
     assert painted == ["NOT READY", "BLOCKER", "NOTE"]
 
 
-def test_markdown_shows_app_text_as_plain_words() -> None:
-    bad = "</details> <img src=x> [a](https://evil.test) `x` **b** @octocat www.evil.test | # ~~x~~"
+# GitHub turns each of these into a link, a mention, an emoji or maths, even with the special
+# character escaped. An element around that character is what stops it (tried on GitHub's API).
+LIVE = {
+    "@octocat": "<span>@</span>octocat",
+    "pat@example.com": "pat<span>@</span>example.com",
+    "cli/cli#1": "cli/cli<span>#</span>1",
+    "GH-1": "GH<span>-</span>1",
+    "$x$": "<span>$</span>x<span>$</span>",
+    ":tada:": "<span>:</span>tada:",
+    "https://evil.test": "https<span>:</span>//evil.test",
+    "www.evil.test": "www<span>.</span>evil.test",
+    "xmpp:a@b.c": "xmpp<span>:</span>a<span>@</span>b.c",
+    "::error::x": "<span>:</span><span>:</span>error<span>:</span><span>:</span>x",
+    "- item": "<span>-</span> item",
+    "1. item": "1<span>.</span> item",
+    "    code": "code",
+    "</details><img src=x>": "&lt;/details&gt;&lt;img src=x&gt;",
+    "[a](b) `c` **d** ~~e~~ _f_ | \\": (
+        r"\[a\]\(b\) \`c\` \*\*d\*\* \~\~e\~\~ \_f\_ \| " + "\\" * 2
+    ),
+}
+
+
+@pytest.mark.parametrize("bad", LIVE)
+def test_markdown_shows_app_text_as_plain_words(bad: str) -> None:
+    assert markdown.escape(bad) == LIVE[bad]
     report = run(
         _App(Identity(Platform.ANDROID, bad, "1", (Path("a.apk"),))),
-        [_Emits(_f(bad, detail=bad, fix=bad, owner=bad))],
+        [_Emits(_f(bad, detail=bad, fix=bad, owner=bad)), _Boom()],
         Context(date(2026, 12, 1), RuleBook.load()),
     )
     out = markdown.render(report, [bad])
-    assert "<img" not in out and out.count("</details>") == 0
-    for live in ("https://evil", "www.evil", "@octocat", "](", "**b**", "`x`"):
-        assert live not in out, live
-    assert "&lt;img src=x&gt;" in out and "\\[a\\]\\(https&#58;&#47;&#47;evil.test\\)" in out
+    assert bad not in out and out.count(LIVE[bad]) >= 6
+    assert not any(line.startswith(("::", "##[", "- item", "1. ")) for line in out.splitlines())
 
 
 def test_check_trace_is_shown_with_verbose_only() -> None:
@@ -263,6 +395,8 @@ def test_text_wording() -> None:
     assert "libfoo.so (arm64-v8a)" in lib  # a name is left as it is
     stale = text.render(replace(_run(_f("X.")), stale_rules=("a.b",)))
     assert f"over {STALE_AFTER_DAYS} days" in stale
+    page = markdown.render(replace(_run(_f("X.")), stale_rules=("a.b",)))
+    assert f"1 rule section not re-checked for over {STALE_AFTER_DAYS} days" in page
 
 
 # --- 3/4/5/6. The command line ----------------------------------------------------------
@@ -289,9 +423,40 @@ def test_the_check_command_can_be_left_out(
         assert capsys.readouterr().out == full
     assert main(["missing.aab"]) == policy.USAGE
     assert "cannot open missing.aab" in _err(capsys)
-    with pytest.raises(SystemExit):  # a misspelt command is still one
-        main(["chekc"])
-    assert "invalid choice: 'chekc'" in _err(capsys)
+    # A folder that can't be opened, and a name too long to look up, are bad input, not a crash.
+    (tmp_path / "folder").mkdir()
+    monkeypatch.chdir(tmp_path)
+    assert main(["folder"]) == main(["no/app"]) == policy.USAGE
+    assert "folder is a folder" in _err(capsys)
+    for word in ("chekc", "x" * 300):  # a misspelt command is still one
+        with pytest.raises(SystemExit) as stop:
+            main([word])
+        assert stop.value.code == policy.USAGE and "invalid choice" in _err(capsys)
+    for argv in (["--vers"], ["--version"], ["--help"]):  # readytoship's own options
+        with pytest.raises(SystemExit) as stop:
+            main(argv)
+        assert stop.value.code == 0
+    assert main(["--", "check", good, *options]) == policy.OK
+
+
+def test_the_report_says_when_fail_on_is_why_the_run_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    old = str(apk(tmp_path / "old.apk", manifest("limits")))
+    for fmt in ("text", "markdown"):
+        assert main([old, "--fail-on", "due", "--format", fmt, "--only", "large-screens"]) == 1
+        said = " ".join(capsys.readouterr().out.split())
+        assert "This run fails because of --fail-on due." in said
+
+
+def test_a_run_of_some_checks_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    good = str(apk(tmp_path / "good.apk", manifest("optout")))
+    for options in (["--only", "target-api"], ["--skip", "target-api"]):
+        for fmt in ("text", "markdown"):
+            main([good, *options, "--format", fmt])
+            assert "Not every check ran." in capsys.readouterr().out
+    main([good])
+    assert "Not every check ran." not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
@@ -301,11 +466,17 @@ def test_the_check_command_can_be_left_out(
         ({}, False, False),
         ({"NO_COLOR": "1", "FORCE_COLOR": "1"}, True, False),
         ({"FORCE_COLOR": "1"}, False, True),
+        ({"FORCE_COLOR": "0"}, False, False),
         ({"TERM": "dumb"}, True, False),
     ],
 )
 def test_colour_follows_the_terminal_and_the_environment(
-    monkeypatch: pytest.MonkeyPatch, env: dict[str, str], tty: bool, coloured: bool
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    env: dict[str, str],
+    tty: bool,
+    coloured: bool,
 ) -> None:
     for name in ("NO_COLOR", "FORCE_COLOR"):
         monkeypatch.delenv(name, raising=False)
@@ -314,6 +485,9 @@ def test_colour_follows_the_terminal_and_the_environment(
         monkeypatch.setenv(name, value)
     monkeypatch.setattr("sys.stdout.isatty", lambda: tty, raising=False)
     assert cli._colour() is coloured
+    monkeypatch.setattr(cli, "_colour", lambda: coloured)
+    main([str(apk(tmp_path / "a.apk", manifest("optout")))])
+    assert ("\x1b[" in capsys.readouterr().out) is coloured
 
 
 def test_notes_are_listed_when_they_are_what_was_asked_for(

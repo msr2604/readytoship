@@ -135,9 +135,10 @@ runs:
         fi
         # The same report on the run's page. It is an extra: a version without this format, or
         # a page over GitHub's 1 MiB limit, changes nothing else.
+        case "$SUMMARY" in "" | [Ff]alse | FALSE) SUMMARY=false ;; esac
         if [ "$SUMMARY" != false ] && { [ "$code" -le 1 ] || [ "$code" -eq 3 ]; }; then
           page="$RUNNER_TEMP/readytoship-summary.md"
-          "$readytoship" check $ARGS --fail-on blocker --format markdown -- "${apps[@]}" \
+          "$readytoship" check $ARGS --fail-on "$FAIL_ON" --format markdown -- "${apps[@]}" \
             > "$page" 2> /dev/null
           page_code=$?
           if { [ "$page_code" -le 1 ] || [ "$page_code" -eq 3 ]; } &&

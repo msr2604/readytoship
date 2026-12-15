@@ -6,7 +6,16 @@ import re
 from datetime import date
 
 from readytoship.android.model import AndroidApp
-from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
+from readytoship.core import (
+    UNCHECKED,
+    CheckDoc,
+    CheckInfo,
+    Context,
+    Evidence,
+    Finding,
+    Level,
+    Platform,
+)
 
 PERMISSION = "com.android.vending.BILLING"
 
@@ -57,7 +66,12 @@ class PlayBilling:
         )
 
         def finding(
-            level: Level, title: str, detail: str = "", fix: str = "", version: str = ""
+            level: Level,
+            title: str,
+            detail: str = "",
+            fix: str = "",
+            version: str = "",
+            tags: tuple[str, ...] = (),
         ) -> list[Finding]:
             evidence = Evidence(
                 "manifest", f"billingclient.version={version}", "AndroidManifest.xml"
@@ -72,6 +86,7 @@ class PlayBilling:
                     (evidence,) if version else (),
                     fix,
                     source=rule.source,
+                    tags=tags,
                 )
             ]
 
@@ -95,6 +110,7 @@ class PlayBilling:
                 "manifest merging may have changed or removed it.",
                 "Check which version of com.android.billingclient:billing the app uses.",
                 recorded,
+                tags=(UNCHECKED,),
             )
         major, version = min(readable)
         if major >= upcoming:

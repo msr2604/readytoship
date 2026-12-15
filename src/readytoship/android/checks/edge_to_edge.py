@@ -129,6 +129,7 @@ class EdgeToEdge:
                 ),
                 fix=FIX,
                 source=rule.source,
+                tags=(UNCHECKED,),
             )
             for style_id, name in sorted(maybe.items(), key=lambda kv: kv[1])
         ]

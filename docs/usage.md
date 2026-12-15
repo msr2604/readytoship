@@ -47,7 +47,7 @@ Android and iOS files can't be mixed in one run.
 ### Colour
 
 The text report is coloured in a terminal. Set [`NO_COLOR`](https://no-color.org) to turn colour
-off, or `FORCE_COLOR` to turn it on where readytoship doesn't see a terminal, such as a CI log.
+off, or `FORCE_COLOR=1` to turn it on where readytoship doesn't see a terminal, such as a CI log.
 
 ### Baselines
 

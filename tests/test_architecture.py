@@ -8,6 +8,7 @@ another check; platform-free modules never see a platform; only the CLI wires th
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -136,3 +137,30 @@ def test_every_check_is_registered_once_with_a_unique_id() -> None:
                 from readytoship.core import RuleBook
 
                 RuleBook.load().rule(rule)  # every rule a check names exists
+
+
+# How a check says that it couldn't look at something.
+UNREAD = re.compile(
+    r"couldn't (read|resolve)|doesn't (resolve|know)|can't read|(isn't|wasn't|weren't) "
+    r"(read|checked|given)",
+    re.IGNORECASE,
+)
+CHECKS = [*SRC.glob("*/checks/*.py"), SRC / "ios" / "unread.py"]
+
+
+@pytest.mark.parametrize("path", CHECKS, ids=lambda p: p.name)
+def test_a_finding_about_an_unread_part_is_tagged(path: Path) -> None:
+    """The report folds notes away, except those tagged UNCHECKED: without the tag, an app that
+    was only partly read looks fine."""
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+            continue
+        if node.func.id not in ("Finding", "finding"):
+            continue
+        inside = list(ast.walk(node))
+        said = "".join(
+            n.value for n in inside if isinstance(n, ast.Constant) and isinstance(n.value, str)
+        )
+        names = {n.id for n in inside if isinstance(n, ast.Name)}
+        where = f"{path.name}:{node.lineno}"
+        assert not UNREAD.search(said) or "UNCHECKED" in names, where

@@ -14,7 +14,16 @@ from readytoship.android.model import (
     AndroidApp,
     FormFactor,
 )
-from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
+from readytoship.core import (
+    UNCHECKED,
+    CheckDoc,
+    CheckInfo,
+    Context,
+    Evidence,
+    Finding,
+    Level,
+    Platform,
+)
 
 OPT_OUT = "PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
 FIX = (
@@ -217,6 +226,7 @@ class LargeScreen:
             evidence=(Evidence("manifest", "screenOrientation=@...", activity.name),),
             fix="Check the value the reference resolves to on large screens.",
             source=source,
+            tags=(UNCHECKED,),
         )
 
     def _unread(self, where: str, who: str, names: Sequence[str], source: str) -> Finding:
@@ -232,6 +242,7 @@ class LargeScreen:
             evidence=tuple(Evidence("manifest", f"{n}=@...", where) for n in names),
             fix="Check the value the reference resolves to, or set it in the manifest.",
             source=source,
+            tags=(UNCHECKED,),
         )
 
 

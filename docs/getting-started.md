@@ -67,13 +67,17 @@ The first line is the verdict:
 | `NO NEW BLOCKERS` | The only blockers are ones your [baseline](#5-use-the-exit-code) hides. |
 | `INCOMPLETE` | A check failed to run, so the build wasn't fully checked. |
 
+The same line says when the answer is less than complete: part of the app wasn't checked, not
+every check ran, or a baseline hides findings.
+
 The next lines name the app and version, the files read, the date the rules were applied, and the
 frameworks readytoship recognised. Findings follow, worst first. The name in brackets is the
 check, for `readytoship explain`. Findings that share an explanation and a fix are listed
 together and explained once.
 
 Notes are only counted; `--notes` lists them. `NOT CHECKED` appears when readytoship couldn't look
-at part of the app, for example when a split APK wasn't given, and says what to pass instead.
+at part of the app, for example when a split APK wasn't given or a value in the manifest is a
+resource reference, and says what to do about it.
 `PASSED` names the checks that found nothing.
 
 Every finding has a level that says what happens if you upload the build as it is:

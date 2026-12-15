@@ -8,6 +8,7 @@ from collections.abc import Sequence
 
 from readytoship.android.model import AndroidApp, Manifest, Service
 from readytoship.core import (
+    UNCHECKED,
     CheckDoc,
     CheckInfo,
     Context,
@@ -249,6 +250,7 @@ class ForegroundServices:
             detail="Its types and their permissions weren't checked.",
             fix="Set foregroundServiceType directly in the manifest.",
             source=r.source,
+            tags=(UNCHECKED,),
         )
 
     def _unknown_type(self, s: Service, r: Rule) -> Finding:
@@ -265,6 +267,7 @@ class ForegroundServices:
             ),
             fix="Check the type's permissions on Android's foreground service types page.",
             source=r.source,
+            tags=(UNCHECKED,),
         )
 
     def _ok(self, title: str, source: str) -> Finding:

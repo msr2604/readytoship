@@ -27,7 +27,8 @@ All notable changes to readytoship are listed here. The format follows
 
 - The text report starts with a verdict (`NOT READY` or `NO BLOCKERS`), lists findings worst
   first, and puts notes and passed checks in a line or two each. A part of the app that couldn't
-  be checked is always shown, as `NOT CHECKED`. It is coloured in a terminal; `NO_COLOR` turns
+  be checked is shown as `NOT CHECKED`. Below blockers, only the first 10 findings
+  that share a cause are listed; `-v` lists all. It is coloured in a terminal; `NO_COLOR` turns
   that off. Exit codes are unchanged, and baselines still match.
 - JSON report: a note about a part that couldn't be checked has the tag `unchecked`.
 - `privacy-manifest`: notes about several bundles that share a cause are explained once.

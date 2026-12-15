@@ -12,11 +12,10 @@ import re
 import textwrap
 from collections.abc import Sequence
 
-from readytoship.core import STALE_AFTER_DAYS, Finding, Level, Report
+from readytoship.core import Finding, Level, Report
 from readytoship.report import layout
 
 WIDTH = 100
-MAX_TITLES = 10  # findings listed in one group without --verbose
 _TITLE = " " * 2
 _INDENT = " " * 4
 # ANSI colours (SGR): bold red, yellow, cyan, blue and green.
@@ -37,9 +36,10 @@ def render(
     notes: bool = False,
     colour: bool = False,
     partial: bool = False,
+    fail_on: Level = Level.BLOCKER,
 ) -> str:
     """`notes` lists the notes instead of counting them, as `verbose` does. `partial` says that
-    not every check ran."""
+    not every check ran, `fail_on` which level makes the run fail."""
 
     def labelled(label: str, level: Level, text: str) -> list[str]:
         """ "LABEL: text", wrapped, with the label in the level's colour."""
@@ -48,7 +48,7 @@ def render(
             first = f"\x1b[{_COLOURS[level]}m{label}\x1b[0m{first[len(label) :]}"
         return [first, *more]
 
-    verdict = layout.verdict(report, partial)
+    verdict = layout.verdict(report, partial, fail_on)
     lines = labelled(verdict.label, verdict.level, verdict.text)
     judged = ", judged as a new app" if report.ctx.new_app else ""
     lines.append(
@@ -90,14 +90,10 @@ def render(
                 f"Hidden by the baseline: {n} ({per_check}). Add --show-suppressed to list them.",
                 "",
             )
-    if report.stale_rules:
-        n = layout.plural(len(report.stale_rules), "rule section")
-        names = f" ({', '.join(report.stale_rules)})" if verbose else ""
-        lines += _wrap(
-            f"Deadlines may have moved: {n} not re-checked for over {STALE_AFTER_DAYS} days"
-            f"{names}. A newer readytoship may have current ones.",
-            "",
-        )
+    if warning := layout.stale(report):
+        lines += _wrap(warning, "")
+        if verbose:
+            lines += _wrap(", ".join(report.stale_rules), _TITLE)
     return "\n".join(defuse(line) for line in lines).rstrip() + "\n"
 
 
@@ -111,7 +107,7 @@ def _trace(trace: str, verbose: bool) -> list[str]:
 
 def _group(group: Sequence[Finding], verbose: bool) -> list[str]:
     out: list[str] = []
-    shown = group if verbose else group[:MAX_TITLES]
+    shown = group if verbose else layout.shown(group)
     for i, f in enumerate(shown):
         check = f"  [{f.check}]" if i == 0 else ""
         out += _wrap(clean(layout.title(f)) + check, _TITLE)

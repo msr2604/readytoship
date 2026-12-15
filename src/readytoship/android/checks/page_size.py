@@ -214,6 +214,7 @@ class PageSize:
             fix="Build the native code for the 64-bit ABI too (abiFilters), and update "
             "prebuilt libraries that ship only 32-bit code.",
             source=rule.source,
+            tags=() if whole else (UNCHECKED,),
         )
 
     def _none(
