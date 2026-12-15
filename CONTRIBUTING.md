@@ -63,6 +63,10 @@ week, the workflow updates it. Pages that fail to load for other reasons are lis
 "Pages that could not be fetched" in the pull request, and the workflow run fails so that
 someone looks; they are tried again the next week. Nothing is merged automatically.
 
+Each comparison is with the page as it was when its fingerprint was last merged, however long
+the pull request stays open. A page whose "Last updated" date is all that moved doesn't count
+as changed.
+
 The repository keeps only fingerprints, never the pages, which belong to their publishers.
 The text needed for the diff is kept between runs in the workflow's Actions cache (and, when
 you run the script yourself, in the git-ignored `.rule-sources/` folder). If the cache has

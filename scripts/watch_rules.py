@@ -212,10 +212,14 @@ class _Text(HTMLParser):
             self.chunks = self._before_main
 
 
+# The last line of Google's developer pages. It moves when nothing else does.
+_PAGE_DATE = re.compile(r"Last updated \d{4}-\d{2}-\d{2} UTC\.")
+
+
 def _normal(text: str) -> str:
-    """One paragraph per line, spaces collapsed, no blank lines."""
+    """One paragraph per line, spaces collapsed, no blank lines and no page date."""
     lines = (re.sub(r"\s+", " ", line).strip() for line in text.splitlines())
-    text = "\n".join(line for line in lines if line)
+    text = "\n".join(line for line in lines if line and not _PAGE_DATE.fullmatch(line))
     if not text:
         raise ValueError("no text found on the page")
     return text + "\n"
@@ -237,8 +241,14 @@ class Result:
 
 
 def snapshot_path(url: str) -> Path:
+    """The copy of a page as last reviewed: the text the recorded fingerprint is of."""
     name = re.sub(r"[^A-Za-z0-9]+", "-", url.removeprefix("https://")).strip("-").lower()
     return SNAPSHOTS / f"{name[:150]}.txt"
+
+
+def latest_path(url: str) -> Path:
+    """The copy of a page that changed, until its new fingerprint is merged."""
+    return snapshot_path(url).with_suffix(".latest.txt")
 
 
 def fetch(url: str, attempts: int = 3) -> str:
@@ -277,19 +287,30 @@ def save_fingerprints(prints: Mapping[str, str]) -> None:
     FINGERPRINTS.write_text(text, encoding="utf-8")
 
 
+def _copy_of(url: str, recorded: str) -> str | None:
+    """The saved text with the recorded fingerprint. It is the reviewed copy while a pull
+    request is open, however many weekly runs that takes, and the latest one once merged."""
+    for path in (snapshot_path(url), latest_path(url)):
+        if path.exists():
+            text = _normal(path.read_text(encoding="utf-8"))
+            if fingerprint(text) == recorded:
+                return text
+    return None
+
+
 def compare(url: str, text: str, result: Result) -> None:
     if not text.strip():  # never replace a recorded page with nothing
         result.failed.append((url, "no text found on the page"))
         return
     prints = load_fingerprints()
-    path = snapshot_path(url)
     new = fingerprint(text)
     old = prints.get(url)
+    before = None
     if old is None:
         result.new.append(url)
     elif old != new:
-        before = path.read_text(encoding="utf-8") if path.exists() else None
-        if before is not None and fingerprint(before) == old:
+        before = _copy_of(url, old)
+        if before is not None:
             diff = "\n".join(
                 difflib.unified_diff(
                     before.splitlines(), text.splitlines(), "before", "now", n=1, lineterm=""
@@ -298,8 +319,14 @@ def compare(url: str, text: str, result: Result) -> None:
         else:
             diff = "(No copy of the earlier text to compare with; read the page.)"
         result.changed.append((url, diff))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    reviewed, latest = snapshot_path(url), latest_path(url)
+    reviewed.parent.mkdir(parents=True, exist_ok=True)
+    if before is None:
+        reviewed.write_text(text, encoding="utf-8")
+        latest.unlink(missing_ok=True)
+    else:  # next week's run still has to compare with the reviewed text
+        reviewed.write_text(before, encoding="utf-8")
+        latest.write_text(text, encoding="utf-8")
     if old != new:
         prints[url] = new
         save_fingerprints(prints)
@@ -368,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
     prints = load_fingerprints()
     if set(prints) - set(cited):
         save_fingerprints({url: h for url, h in prints.items() if url in cited})
-    keep = {snapshot_path(url) for url in cited}
+    keep = {path(url) for url in cited for path in (snapshot_path, latest_path)}
     for path in SNAPSHOTS.glob("*.txt"):
         if path not in keep:
             path.unlink()
