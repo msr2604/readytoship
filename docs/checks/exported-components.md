@@ -22,9 +22,10 @@ Android can't install such an app on Android 12 (API level 31) or higher when it
 ## Example
 
 ```text
-[BLOCKER] exported-components: Components with intent filters set android:exported
-  - (blocker) <receiver> com.acme.push.BootReceiver has an intent filter but doesn't set android:exported.
-      Apps that target API 31 or higher can't be installed on Android 12 and later like this.
+BLOCKER: the store refuses it now
+
+  <receiver> com.acme.push.BootReceiver has an intent filter but doesn't set android:exported.  [exported-components]
+    Apps that target API 31 or higher can't be installed on Android 12 and later like this.
 ```
 
 ## How to fix

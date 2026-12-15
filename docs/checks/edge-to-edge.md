@@ -22,9 +22,10 @@ Apps that target API 35 or higher are drawn edge to edge, under the status and n
 ## Example
 
 ```text
-[BREAKS] edge-to-edge: Screens handle being drawn edge to edge
-  - (breaks) Theme AppTheme opts out of edge-to-edge (used by MainActivity).
-      Works until the app targets API 36.
+BREAKS: works differently under a new rule; test it
+
+  Theme AppTheme opts out of edge-to-edge (used by MainActivity).  [edge-to-edge]
+    Works until the app targets API 36.
 ```
 
 ## How to fix

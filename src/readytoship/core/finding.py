@@ -29,6 +29,11 @@ class Level(IntEnum):
             raise ValueError(f"unknown level {text!r}; use one of {names}") from None
 
 
+# A note with this tag says that part of the build wasn't checked (a split APK that wasn't given,
+# a file that can't be read), so reports always show it.
+UNCHECKED = "unchecked"
+
+
 @dataclass(frozen=True)
 class Evidence:
     """One observation a finding rests on, shown with `--verbose`.

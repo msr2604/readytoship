@@ -24,9 +24,10 @@ DOC = CheckDoc(
     "a note: the build can't show whether the app is new or the SDK newly added. With "
     "`--new-app` it is a blocker.",
     fix="Update the SDK to a version that includes `PrivacyInfo.xcprivacy`.",
-    example="""[NOTE] sdk-manifests: Listed third-party SDKs ship privacy manifests
-  - (note) Kingfisher is on Apple's list but ships without a privacy manifest (Kingfisher_Kingfisher.bundle).
-      App Store Connect refuses this if the app is new or this update adds Kingfisher (ITMS-91061).""",
+    example="""NOTE: review once
+
+  Kingfisher is on Apple's list but ships without a privacy manifest (Kingfisher_Kingfisher.bundle).  [sdk-manifests]
+    App Store Connect refuses this if the app is new or this update adds Kingfisher (ITMS-91061).""",
     limitations=(
         "A static SDK is recognised only if it ships a resource bundle named after it. An SDK "
         "merged into another framework is not recognised.",

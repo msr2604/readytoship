@@ -5,28 +5,33 @@ current rules of Google Play and the App Store, and reports what the store will 
 will behave differently, with the rule's source and how to fix it.
 
 ```bash
-uvx readytoship check app-release.aab   # uv fetches Python 3.12 if needed
-pipx install readytoship                 # or keep it installed
-readytoship check MyApp.ipa
+uvx readytoship app-release.aab   # uv fetches Python 3.12 if needed
+pipx install readytoship           # or keep it installed
+readytoship MyApp.ipa
 ```
 
 ```text
-$ readytoship check Mattermost-unsigned.ipa --only liquid-glass
-com.mattermost.rnbeta 2.46.2 (Mattermost-unsigned.ipa)  — rules as of 2026-11-30 (UTC)
-Frameworks found: React Native
-Result: breaks 1.
+$ readytoship element.apk
+NOT READY: 1 blocker to fix before you upload. Also 15 notes.
+im.vector.app 1.6.62 (element.apk)  — rules as of 2026-12-15 (UTC)
+Built with React Native
 
-[BREAKS] liquid-glass: Works without UIDesignRequiresCompatibility
-  - (breaks) UIDesignRequiresCompatibility (Info.plist) keeps the old look only until you build with the iOS 27 SDK.
-      Apple ignores the key in apps built with the iOS 27 SDK or later.
-      Fix: Update custom bars, tab bars, sheets and colours for the new design, test them, then
-      remove UIDesignRequiresCompatibility from Info.plist.
+BLOCKER: the store refuses it now
+
+  Targets API 35; Google Play needs API 36.  [target-api]
+    Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).
+    Fix: Set targetSdk = 36 and test the behaviour changes of each level.
+
+NOTE: 15 to review once (foreground-services 9, play-permissions 3, release-build 2, large-screens
+1). Add --notes to show them.
+
+PASSED: 16kb-pages, edge-to-edge, exported-components, play-billing
 ```
 
 readytoship reads the build itself, with no SDK, Xcode or device, so native, Flutter, React
 Native and Kotlin Multiplatform apps are checked the same way. The known exception is an app
 whose own code runs in a JavaScript runtime that can call any platform API, as in NativeScript:
-there the binary doesn't show which APIs the app uses. Output is text, JSON or SARIF.
+there the binary doesn't show which APIs the app uses. Output is text, Markdown, JSON or SARIF.
 
 - [Documentation](https://github.com/msr2604/readytoship/tree/main/docs)
 - [Checks](https://github.com/msr2604/readytoship/blob/main/docs/checks/index.md) and

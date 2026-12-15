@@ -22,8 +22,9 @@ App Store Connect rejects apps with invalid privacy manifests (ITMS-91056).
 ## Example
 
 ```text
-[BLOCKER] privacy-reasons: Privacy manifests are valid and use approved reasons
-  - (blocker) PrivacyInfo.xcprivacy: UserDefaults reason 'C617.1' isn't approved
+BLOCKER: the store refuses it now
+
+  PrivacyInfo.xcprivacy: UserDefaults reason 'C617.1' isn't approved  [privacy-reasons]
 ```
 
 ## How to fix

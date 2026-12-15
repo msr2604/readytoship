@@ -18,6 +18,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from readytoship.core import (
+    UNCHECKED,
     CheckDoc,
     CheckInfo,
     Context,
@@ -45,8 +46,9 @@ DOC = CheckDoc(
     "uses.",
     fix="Add the purpose string with a sentence that explains why the app needs access, or "
     "remove the code, which is often an unused SDK feature.",
-    example="""[BLOCKER] usage-descriptions: Protected resources the code uses have purpose strings
-  - (blocker) Code uses the camera (Runner: AVCapturePhotoOutput) but Info.plist has no NSCameraUsageDescription.""",
+    example="""BLOCKER: the store refuses it now
+
+  Code uses the camera (Runner: AVCapturePhotoOutput) but Info.plist has no NSCameraUsageDescription.  [usage-descriptions]""",
     limitations=(
         "Only the resources listed above are checked. Other purpose strings (the local network, "
         "Siri and others) are not, so a pass doesn't mean every purpose string is there.",
@@ -452,6 +454,7 @@ def _javascript_runtimes(check: str, app: IosApp, source: str) -> list[Finding]:
             "calendars, tracking and others) that its binaries don't show. Check that every "
             "permission the JavaScript requests has its purpose string in Info.plist.",
             source=source,
+            tags=(UNCHECKED,),
         )
         for b in app.bundles
         if b.kind == "framework" and PurePosixPath(b.path).name in _JS_RUNTIMES

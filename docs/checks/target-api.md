@@ -22,10 +22,11 @@ Google Play refuses new apps and app updates below the required level. The level
 ## Example
 
 ```text
-[BLOCKER] target-api: Targets the API level Google Play requires
-  - (blocker) Targets API 35; Google Play needs API 36.
-      Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).
-      Fix: Set targetSdk = 36 and test the behaviour changes of each level.
+BLOCKER: the store refuses it now
+
+  Targets API 35; Google Play needs API 36.  [target-api]
+    Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).
+    Fix: Set targetSdk = 36 and test the behaviour changes of each level.
 ```
 
 ## How to fix

@@ -1,7 +1,7 @@
 # Command line
 
 ```text
-readytoship check APP... [options]
+readytoship APP... [options]            # short for: readytoship check APP...
 readytoship checks
 readytoship explain CHECK
 readytoship rules [--as-of YYYY-MM-DD]
@@ -30,7 +30,7 @@ Android and iOS files can't be mixed in one run.
 
 | Option | Default | Effect |
 |---|---|---|
-| `--format text\|json\|sarif` | `text` | Output format. See [Output formats](output-formats.md). |
+| `--format text\|json\|sarif\|markdown` | `text` | Output format. See [Output formats](output-formats.md). |
 | `--json` | | Same as `--format json`. |
 | `--fail-on LEVEL` | `blocker` | Exit `1` when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
 | `--as-of YYYY-MM-DD` | today (UTC) | Judge deadlines as of this day. The date must be written exactly as `YYYY-MM-DD`. |
@@ -40,8 +40,14 @@ Android and iOS files can't be mixed in one run.
 | `--skip CHECK[,CHECK]` | none | Skip these checks. Repeatable. |
 | `--write-baseline FILE` | | Save this run's findings, with their levels, as a baseline. The run then exits `0` (or `3` if a check failed), since the findings are now accepted. |
 | `--baseline FILE` | | Hide the findings saved in this baseline, unless they got worse. |
+| `--notes` | | List the notes, which the text report otherwise only counts. `--fail-on note`, `--only` and `--verbose` list them too. |
 | `--show-suppressed` | | List the findings the baseline hides. |
 | `-v`, `--verbose` | | Show the evidence, rule source and id of each finding. |
+
+### Colour
+
+The text report is coloured in a terminal. Set [`NO_COLOR`](https://no-color.org) to turn colour
+off, or `FORCE_COLOR=1` to turn it on where readytoship doesn't see a terminal, such as a CI log.
 
 ### Baselines
 

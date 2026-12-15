@@ -37,7 +37,7 @@ from readytoship.android.model import (
     Service,
 )
 from readytoship.cli import main
-from readytoship.core import Context, Finding, Level, LoadError
+from readytoship.core import UNCHECKED, Context, Finding, Level, LoadError
 
 Ctx = Callable[..., Context]
 KINDS = ("apk", "aab")
@@ -531,7 +531,8 @@ def test_the_64_bit_rule_is_a_note_where_it_may_not_hold(
 def test_the_64_bit_pair_may_be_in_a_split_that_was_not_given(tmp_path: Path, ctx: Ctx) -> None:
     app = _load(tmp_path, _tree(), abis=("armeabi-v7a",))
     with_split = replace(app, files=(*app.files, tmp_path / "split.apk"))
-    assert _found(PageSize().run(with_split, ctx()))["64-bit"] is Level.NOTE
+    (note,) = [f for f in PageSize().run(with_split, ctx()) if f.subject == "64-bit"]
+    assert note.level is Level.NOTE and UNCHECKED in note.tags
 
 
 @pytest.mark.parametrize(("max_sdk", "level"), [(27, Level.NOTE), (28, Level.BLOCKER)])
@@ -877,7 +878,7 @@ def test_a_billing_version_that_cannot_be_read_is_a_note(
     tmp_path: Path, ctx: Ctx, value: tuple[A, ...], says: str
 ) -> None:
     (f,) = PlayBilling().run(_load(tmp_path, _billing(*value)), ctx())
-    assert f.level is Level.NOTE and says in f.title
+    assert f.level is Level.NOTE and says in f.title and UNCHECKED in f.tags
 
 
 def test_the_oldest_billing_version_of_all_modules_decides(tmp_path: Path, ctx: Ctx) -> None:

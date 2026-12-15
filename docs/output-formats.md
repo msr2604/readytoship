@@ -4,13 +4,22 @@ Choose a format with `--format`. Every format describes the same findings.
 
 ## Text
 
-The default, for reading in a terminal. The header names the app, the frameworks readytoship
-recognised (`Frameworks found:`) and a count of findings by level. Then comes one block per
-check, worst first, with each finding's level, title, explanation and fix. `--verbose` adds
-the evidence, the rule's source and the finding id. See
-[Reading the report](getting-started.md#2-read-the-report).
+The default, for reading in a terminal. It starts with a verdict, then lists the findings worst
+first, each with its check, explanation and fix. Notes and passed checks take a line or two;
+`--notes` lists the notes, and `--verbose` adds the evidence, the rule's source and the finding
+id. See [Reading the report](getting-started.md#2-read-the-report).
 
 The text format may change in any release. Programs should read JSON or SARIF.
+
+## Markdown
+
+```bash
+readytoship check app.aab --format markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+The same report for a web page that shows Markdown, such as a GitHub run summary or a pull
+request comment. Notes and passed checks are folded. Names read from the app are escaped, so an
+app can't add links, images or mentions to the page. Like text, it may change in any release.
 
 ## JSON
 
@@ -66,6 +75,7 @@ added; see [Versioning](versioning.md).
 | `findings[].level` | `ok`, `note`, `breaks`, `due` or `blocker`. |
 | `findings[].owner` | Who has to act: `app`, `ndk`, or `sdk:<name>` when readytoship recognises the SDK. |
 | `findings[].source` | The official page the rule comes from. |
+| `findings[].tags` | Extra facts about the finding. `unchecked` marks a note about a part of the app that readytoship couldn't look at. |
 | `suppressed` | Findings hidden by `--baseline`, in the same form as `findings`. |
 | `errors` | Checks that failed. When this isn't empty, the exit code is `3`. |
 | `stale_rules` | Rule sections not checked against their source for over 90 days. |

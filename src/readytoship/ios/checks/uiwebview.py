@@ -16,8 +16,9 @@ DOC = CheckDoc(
     "and has said app updates that contain it will be refused once a new deadline is set.",
     fix="Move to WKWebView. When the use is in a framework, update the SDK it comes from; most "
     "removed UIWebView in 2020.",
-    example="""[DUE] uiwebview: No code uses UIWebView
-  - (due) Frameworks/OldAds.framework links UIWebView: refused for new apps, still accepted in updates until Apple sets a date.""",
+    example="""DUE: the store will refuse it later
+
+  Frameworks/OldAds.framework links UIWebView: refused for new apps, still accepted in updates until Apple sets a date.  [uiwebview]""",
     limitations=(
         "Use is found from the imported class symbol; code that looks the class up by name at "
         "run time (NSClassFromString) is not seen.",

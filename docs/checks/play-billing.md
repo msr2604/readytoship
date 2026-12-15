@@ -22,9 +22,10 @@ Each version of the library has a two-year cycle. Since 2026-08-31, Google Play 
 ## Example
 
 ```text
-[BLOCKER] play-billing: Play Billing Library is a supported version
-  - (blocker) Uses Play Billing Library 7.1.1; Google Play needs version 8 or later.
-      Required of new apps and updates since 2026-08-31; extensions ended 2026-11-01.
+BLOCKER: the store refuses it now
+
+  Uses Play Billing Library 7.1.1; Google Play needs version 8 or later.  [play-billing]
+    Required of new apps and updates since 2026-08-31; extensions ended 2026-11-01.
 ```
 
 ## How to fix

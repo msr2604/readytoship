@@ -22,8 +22,9 @@ Without a purpose string, attempts to access the resource fail and might crash t
 ## Example
 
 ```text
-[BLOCKER] usage-descriptions: Protected resources the code uses have purpose strings
-  - (blocker) Code uses the camera (Runner: AVCapturePhotoOutput) but Info.plist has no NSCameraUsageDescription.
+BLOCKER: the store refuses it now
+
+  Code uses the camera (Runner: AVCapturePhotoOutput) but Info.plist has no NSCameraUsageDescription.  [usage-descriptions]
 ```
 
 ## How to fix

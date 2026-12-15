@@ -35,8 +35,9 @@ DOC = CheckDoc(
     "resize ends. An app that has made its scenes resizable can keep the key for older "
     "versions by setting `UIRequiresFullScreenIgnoredStartingWithVersion`.",
     fix="Support any window size and every orientation, test resizing, then remove the key.",
-    example="""[BREAKS] ipad-multitasking: Works when iPhone and iPad windows are resized
-  - (breaks) UIRequiresFullScreen stops opting the app out of resizing on iPhone and iPad once it is built with the iOS 27 SDK.""",
+    example="""BREAKS: works differently under a new rule; test it
+
+  UIRequiresFullScreen stops opting the app out of resizing on iPhone and iPad once it is built with the iOS 27 SDK.  [ipad-multitasking]""",
     limitations=(
         "An app that runs on iPhone only is reported too: TN3192 says the change applies on "
         "both iOS and iPadOS.",

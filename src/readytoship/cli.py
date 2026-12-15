@@ -1,6 +1,6 @@
 """The command line, and the only module that wires the others together.
 
-    readytoship check APP... [--format text|json|sarif] [--fail-on LEVEL] [--baseline FILE]
+    readytoship APP... [--format text|json|sarif|markdown] [--fail-on LEVEL] [--baseline FILE]
     readytoship checks
     readytoship explain CHECK
     readytoship rules
@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import errno
+import io
 import os
 import re
 import sys
@@ -36,7 +37,7 @@ from readytoship.core import (
     load_checklist,
     run,
 )
-from readytoship.report import baseline, checklist, data, policy, sarif, text
+from readytoship.report import baseline, checklist, data, markdown, policy, sarif, text
 
 PLATFORMS: tuple[PlatformSupport, ...] = (android.SUPPORT, ios.SUPPORT)
 
@@ -47,7 +48,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
     parser = _parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(_with_command(sys.argv[1:] if argv is None else argv))
     if args.command is None:  # bare `readytoship`: show what it can do
         parser.print_help()
         return policy.OK
@@ -61,6 +62,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("readytoship: internal error; please report it with this trace:", file=sys.stderr)
         traceback.print_exc()
         return policy.INTERNAL
+
+
+COMMANDS = ("check", "checks", "explain", "rules", "checklist")
+_OWN_OPTIONS = ("--help", "--version")
+
+
+def _with_command(argv: Sequence[str]) -> list[str]:
+    """`readytoship app.aab` means `readytoship check app.aab`. A word that is neither a command
+    nor like a file is left alone, so that a misspelt command is still called one."""
+    first = argv[0] if argv else "-h"
+    # argparse takes a long option by any start of its name.
+    own = first == "-h" or len(first) > 2 and any(o.startswith(first) for o in _OWN_OPTIONS)
+    if own or first in COMMANDS or (first == "--" and argv[1:2] and argv[1] in COMMANDS):
+        return list(argv)
+    is_app = first.startswith("-") or Path(first).suffix or "/" in first or os.path.exists(first)
+    return ["check", *argv] if is_app else list(argv)
 
 
 # --- check -----------------------------------------------------------------------------
@@ -102,14 +119,28 @@ def _check(args: argparse.Namespace) -> int:
     ctx = Context(today=args.as_of or _today(), rules=RuleBook.load(), new_app=args.new_app)
     report = run(app, checks, ctx, enrichers)
 
+    partial = len(checks) < len(support.checks)
     if args.format == "json":
         out = data.for_log(data.render(report, built_with))
     elif args.format == "sarif":
         out = data.for_log(sarif.render(report))
+    elif args.format == "markdown":
+        out = markdown.render(report, built_with, partial=partial, fail_on=args.fail_on)
     else:
         out = text.render(
-            report, built_with, verbose=args.verbose, show_suppressed=args.show_suppressed
+            report,
+            built_with,
+            verbose=args.verbose,
+            show_suppressed=args.show_suppressed,
+            # When notes are what the user asked about, don't make them ask again.
+            notes=args.notes or args.fail_on is Level.NOTE or bool(only),
+            colour=_colour(),
+            partial=partial,
+            fail_on=args.fail_on,
         )
+    if args.format == "markdown" and isinstance(sys.stdout, io.TextIOWrapper):
+        # It is for a web page, which expects UTF-8. Windows gives a file another encoding.
+        sys.stdout.reconfigure(encoding="utf-8")
     _write(out)
     if args.write_baseline:
         try:
@@ -121,6 +152,18 @@ def _check(args: argparse.Namespace) -> int:
         # incomplete.
         return policy.CHECK_ERROR if report.errors else policy.OK
     return policy.exit_code(report, args.fail_on)
+
+
+def _colour() -> bool:
+    """Colour in a terminal, unless NO_COLOR is set (no-color.org). FORCE_COLOR is for a CI log
+    that shows it. An old Windows console prints the codes instead of using them."""
+    if os.environ.get("NO_COLOR"):
+        return False
+    if os.environ.get("FORCE_COLOR", "0") not in ("", "0"):
+        return True
+    if sys.stdout is None or not sys.stdout.isatty() or os.environ.get("TERM") == "dumb":
+        return False
+    return os.name != "nt" or bool(os.environ.get("WT_SESSION") or os.environ.get("TERM"))
 
 
 def _write(out: str) -> None:
@@ -272,6 +315,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="readytoship",
         description="Find what in your Android or iOS build the app stores will refuse, or "
         "what will break under their new rules.",
+        epilog="`readytoship APP` is short for `readytoship check APP`.",
     )
     p.add_argument("--version", action="version", version=f"readytoship {__version__}")
     sub = p.add_subparsers(dest="command", metavar="COMMAND")
@@ -284,7 +328,7 @@ def _parser() -> argparse.ArgumentParser:
         metavar="APP",
         help="an .apk (plus its split .apks) or an .aab; or an .ipa or a .app folder",
     )
-    c.add_argument("--format", choices=("text", "json", "sarif"), default="text")
+    c.add_argument("--format", choices=("text", "json", "sarif", "markdown"), default="text")
     c.add_argument(
         "--json", dest="format", action="store_const", const="json", help="same as --format json"
     )
@@ -325,6 +369,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     c.add_argument(
         "-v", "--verbose", action="store_true", help="show evidence, rule sources and finding ids"
+    )
+    c.add_argument(
+        "--notes", action="store_true", help="list the notes, which are only counted by default"
     )
     c.add_argument(
         "--show-suppressed", action="store_true", help="list findings hidden by the baseline"

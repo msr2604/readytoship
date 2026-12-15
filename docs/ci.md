@@ -55,13 +55,15 @@ The action is listed on the GitHub Marketplace as
 `msr2604/readytoship@v0.6.3` installs readytoship 0.6.3 from PyPI (the action and the tool
 share their version) in its own environment, so the job's Python is not changed. Referenced
 by a branch or a commit SHA instead, it installs readytoship from that same commit. It prints the report in
-the step's log, writes a SARIF file, and fails the step on blockers.
+the step's log, shows it on the run's summary page, writes a SARIF file, and fails the step on
+blockers.
 
 | Input | Default | Meaning |
 |---|---|---|
 | `app` | (required) | The build: an `.aab`, an `.apk` with its split APKs, an `.ipa` or a `.app` folder. Separate several paths with spaces, or put one per line when a path contains a space. Patterns such as `build/*.apk` are expanded. |
 | `fail-on` | `blocker` | Fail when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
 | `sarif` | `readytoship.sarif` | Where to write the SARIF report. Empty to skip. |
+| `summary` | `true` | Show the report on the run's summary page. `false` or empty to skip. |
 | `args` | | More options, such as `--only target-api,16kb-pages` or `--baseline readytoship-baseline.json`. Set the level with `fail-on`: a `--fail-on` here is overridden by that input. |
 | `version` | the action's version | A readytoship version to install from PyPI instead. |
 

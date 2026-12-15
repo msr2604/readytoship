@@ -32,43 +32,53 @@ readytoship check base.apk split_config.arm64_v8a.apk
 ## 2. Read the report
 
 ```text
-org.openfoodfacts.scanner 4.24.0 (base.apk, split_config.arm64_v8a.apk)  — rules as of 2026-11-30 (UTC)
-Frameworks found: Flutter
-Result: due 1, breaks 1, note 2.
+NO BLOCKERS: 2 due later, 2 notes.
+org.openfoodfacts.scanner 4.24.0 (base.apk, split_config.arm64_v8a.apk)  — rules as of 2026-12-15 (UTC)
+Built with Flutter
 
-[DUE] target-api: Targets the API level Google Play requires
-  - (due) Targets API 36; Google Play requires API 37 from August 2027.
-      Meets today's API 36 rule. Google gave the month, not the day.
-      Fix: Set targetSdk = 37.
+DUE: the store will refuse it later
 
-[BREAKS] large-screens: Screens work when large screens ignore orientation and size limits
-  - (breaks) MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
-      The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working
-      when it targets API 37. Google's pages disagree on whether it keeps orientation locks before
-      then. Google Play also requires apps to fill foldable displays without letterboxing from April
-      2027.
-      Fix: Make this screen work in landscape and in resized windows and keep its state across
-      configuration changes, then remove the limit. Test on a tablet or foldable emulator.
+  MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
+  [large-screens]
+    The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working when
+    it targets API 37. Google's pages disagree on whether it keeps orientation locks before then.
+    From April 2027 (Google gave the month, not the day), Google Play requires new apps and updates
+    to fill foldable displays without letterboxing or compatibility modes. A limit that still
+    applies usually shows as one of them on a foldable; the manifest can't confirm it.
+    Fix: Make this screen work in landscape and in resized windows and keep its state across
+    configuration changes, then remove the limit. Test on a tablet or foldable emulator.
 
-[NOTE] release-build: Release build is not debuggable and keeps safe defaults
-  - (note) FileProvider paths share a whole directory tree: <cache-path path=".">.
-  - (note) FileProvider paths share a whole directory tree: <external-path path=".">, <cache-path path=".">, <files-path path=".">.
-      For both above: An app that receives a content URI from this FileProvider can be granted any
-      file under these directories.
-      Fix: Share named subdirectories (for example path="images/") and don't use <root-path>.
+  Targets API 36; Google Play requires API 37 from August 2027.  [target-api]
+    Meets today's API 36 rule. Google gave the month, not the day.
+    Fix: Set targetSdk = 37.
 
-[OK] 16kb-pages: All 11 64-bit native libraries support 16 KB pages.
-[OK] edge-to-edge: No theme opts out of edge-to-edge.
-[OK] foreground-services: No service declares a foreground service type.
-[OK] play-permissions: Requests no permission that Google Play restricts.
+NOTE: 2 to review once (release-build 2). Add --notes to show them.
+
+PASSED: 16kb-pages, edge-to-edge, foreground-services, play-permissions, exported-components,
+play-billing
 ```
 
-The header names the app and version, the files read, and the date the rules were applied.
-`Frameworks found` appears when readytoship recognises a framework, and `Result` counts the
-findings by level. Below that, each check appears once, worst first. A check that passes is a
-single `[OK]` line. A check whose findings are all hidden by a baseline shows as one
-`[BASELINED]` line. When several findings share an explanation and fix, the report lists them
-and explains them once.
+The first line is the verdict:
+
+| Verdict | Meaning |
+|---|---|
+| `NOT READY` | At least one finding is a blocker: the store refuses this build now. |
+| `NO BLOCKERS` | Nothing found that the store refuses today. It isn't an approval: review also looks at what no build shows. |
+| `NO NEW BLOCKERS` | The only blockers are ones your [baseline](#5-use-the-exit-code) hides. |
+| `INCOMPLETE` | A check failed to run, so the build wasn't fully checked. |
+
+The same line says when the answer is less than complete: part of the app wasn't checked, not
+every check ran, or a baseline hides findings.
+
+The next lines name the app and version, the files read, the date the rules were applied, and the
+frameworks readytoship recognised. Findings follow, worst first. The name in brackets is the
+check, for `readytoship explain`. Findings that share an explanation and a fix are listed
+together and explained once.
+
+Notes are only counted; `--notes` lists them. `NOT CHECKED` appears when readytoship couldn't look
+at part of the app, for example when a split APK wasn't given or a value in the manifest is a
+resource reference, and says what to do about it.
+`PASSED` names the checks that found nothing.
 
 Every finding has a level that says what happens if you upload the build as it is:
 
@@ -149,17 +159,6 @@ built with it. Element's Play build may differ.
 <summary>Open Food Facts 4.24.0 (Android, Flutter, from F-Droid): the launcher screen is locked to portrait</summary>
 
 ![readytoship report for Open Food Facts 4.24.0](images/openfoodfacts.svg)
-
-</details>
-
-<details>
-<summary>DuckDuckGo 5.303.0 (Android, native, from F-Droid): 23 screens locked to portrait</summary>
-
-They rely on an opt-out property that stops working when the app targets API 37. This report was
-made with an earlier version; since 0.6.2 these findings are `due`, with Google Play's April 2027
-rule.
-
-![readytoship report for DuckDuckGo 5.303.0, trimmed](images/duckduckgo.svg)
 
 </details>
 

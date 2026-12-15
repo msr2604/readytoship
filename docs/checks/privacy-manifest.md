@@ -22,8 +22,9 @@ Since 2024-05-01, Apple's documentation requires apps whose code uses a required
 ## Example
 
 ```text
-[NOTE] privacy-manifest: Required-reason API use is declared
-  - (note) the app uses user defaults (NSUserDefaults); nothing in the app declares it.
+NOTE: review once
+
+  The app uses user defaults (NSUserDefaults); nothing in the app declares it.  [privacy-manifest]
 ```
 
 ## How to fix
