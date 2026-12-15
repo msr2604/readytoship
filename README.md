@@ -31,7 +31,7 @@ uv fetches Python 3.12 if you don't have it. No other dependencies.
 ## What it checks
 
 <!-- checks:start -->
-16 checks: 7 for Android, 9 for iOS.
+18 checks: 9 for Android, 9 for iOS.
 
 | Android | iOS |
 |---|---|
@@ -42,8 +42,8 @@ uv fetches Python 3.12 if you don't have it. No other dependencies.
 | [Foreground services have the permissions their types need](docs/checks/foreground-services.md) | [Privacy manifests are valid and use approved reasons](docs/checks/privacy-reasons.md) |
 | [Restricted permissions have a Play Console declaration](docs/checks/play-permissions.md) | [Listed third-party SDKs ship privacy manifests](docs/checks/sdk-manifests.md) |
 | [Release build is not debuggable and keeps safe defaults](docs/checks/release-build.md) | [Works without UIDesignRequiresCompatibility](docs/checks/liquid-glass.md) |
-|  | [Works when iPhone and iPad windows are resized](docs/checks/ipad-multitasking.md) |
-|  | [No code uses UIWebView](docs/checks/uiwebview.md) |
+| [Components with intent filters set android:exported](docs/checks/exported-components.md) | [Works when iPhone and iPad windows are resized](docs/checks/ipad-multitasking.md) |
+| [Play Billing Library is a supported version](docs/checks/play-billing.md) | [No code uses UIWebView](docs/checks/uiwebview.md) |
 <!-- checks:end -->
 
 Each check links to the Google or Apple page its rule comes from. When a problem comes from

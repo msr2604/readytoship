@@ -34,7 +34,7 @@ Move to WKWebView. When the use is in a framework, update the SDK it comes from;
 
 - Use is found from the imported class symbol; code that looks the class up by name at run time (NSClassFromString) is not seen.
 - UIWebView used only from a storyboard or nib is not seen.
-- readytoship can't tell a new app from an update, so the finding is due, not a blocker: a new app is refused today, an update is not, and Apple has set no date for updates.
+- A build doesn't show whether the app is new, so the finding is due: a new app is refused today, an update is not, and Apple has set no date for updates. With `--new-app` it is a blocker.
 
 ## References
 

@@ -62,6 +62,14 @@ class Service:
 
 
 @dataclass(frozen=True)
+class Component:
+    """An <activity>, <activity-alias>, <service> or <receiver>."""
+
+    kind: str  # the element's name
+    name: str
+
+
+@dataclass(frozen=True)
 class Provider:
     name: str
     exported: bool | None  # android:exported; None when not set
@@ -146,6 +154,10 @@ class Manifest:
     providers: tuple[Provider, ...] = ()
     test_only: bool | None = None  # <application android:testOnly>
     max_sdk: int | None = None  # <uses-sdk android:maxSdkVersion>: not installed above it
+    # Components that have an intent filter but don't set android:exported.
+    unexported: tuple[Component, ...] = ()
+    # The Play Billing Library versions the manifest and its feature modules record ("7.1.1").
+    billing_versions: tuple[str, ...] = ()
     # What is set through a resource reference the loader couldn't resolve, so its value isn't
     # known: an <application> attribute ("debuggable", "usesCleartextTraffic", "testOnly",
     # "resizeableActivity"), its RESIZE_OPT_OUT property, or "required" on the <uses-feature>
@@ -232,6 +244,27 @@ class NativeLib:
         return self.path.rsplit("/", 1)[-1]
 
 
+@dataclass(frozen=True)
+class MavenLibrary:
+    group: str
+    artifact: str
+    version: str
+
+    @property
+    def coordinate(self) -> str:
+        return f"{self.group}:{self.artifact}:{self.version}"
+
+
+@dataclass(frozen=True)
+class Dependencies:
+    """The app's Maven dependencies, as the Android Gradle Plugin records them in a bundle. The
+    other fields hold positions in `libraries`."""
+
+    libraries: tuple[MavenLibrary, ...]
+    uses: Mapping[int, tuple[int, ...]]  # what each library depends on
+    direct: frozenset[int]  # what the app's own modules depend on
+
+
 class PageAlignment(StrEnum):
     """How bundletool will align uncompressed native libraries when it builds APKs."""
 
@@ -258,6 +291,8 @@ class AndroidApp:
     edge_to_edge_opt_outs: Mapping[int, str] | None = field(default=None)
     # Styles that set it through a resource reference readytoship couldn't resolve.
     edge_to_edge_maybe: Mapping[int, str] = field(default_factory=dict)
+    # dependencies.pb as it is in a bundle that has one; read only to trace a library (origins).
+    dependencies: bytes | None = None
     split_names: tuple[str, ...] = ()  # android:split of each split APK given ("config.x86_64")
     network_configs: tuple[NetworkConfig, ...] = ()
     shared_paths: tuple[SharedPaths, ...] = ()

@@ -30,6 +30,7 @@ readytoship check app.aab --format json > readytoship.json
     "frameworks": ["Flutter"]
   },
   "as_of": "2026-11-30",
+  "new_app": false,
   "checks": [{ "id": "large-screens", "title": "…", "rules": ["android.large_screen"] }],
   "findings": [
     {

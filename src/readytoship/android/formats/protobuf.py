@@ -81,6 +81,15 @@ def first(data: Buffer, number: int) -> Field | None:
     return next((f for f in fields(data) if f.number == number), None)
 
 
+def varints(data: Buffer) -> Iterator[int]:
+    """The numbers of a packed repeated field."""
+    data = memoryview(data)
+    pos = 0
+    while pos < len(data):
+        value, pos = _varint(data, pos)
+        yield value
+
+
 def _varint(data: memoryview, pos: int) -> tuple[int, int]:
     result = shift = 0
     while True:

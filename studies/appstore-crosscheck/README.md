@@ -56,6 +56,25 @@ be the build on the store. This is the evidence that App Store Connect does not 
 undeclared required-reason API use, and that its ITMS-91053 email is a notice in practice.
 Since 0.5.1, readytoship reports it as a note, not a blocker.
 
+### Apps that were new after the rule
+
+Apple's rule began on 2024-05-01. The iTunes lookup API also gives the day an app was first
+released (`first-released.json`, read on 2026-12-15). Four of the apps above were first released
+after the rule and have no privacy manifest in their source, at the tag or on the default branch:
+
+| App | First released | Store version is the tag checked |
+|---|---|---|
+| SaxWeather | 2025-02-18 | no |
+| Beszel-Swift-App | 2025-07-01 | yes |
+| mhabit | 2025-11-10 | no |
+| slowth | 2026-04-28 | yes |
+
+This suggests the store also accepts new apps that don't declare this use, which is why
+`--new-app` (0.7.0) doesn't turn the finding into a blocker. It is little evidence: for two of the
+four the build checked isn't the one on the store, and the first builds they submitted weren't
+checked. Silverphase was also first released after the rule (2026-11-18), but declared its use
+before that, so it isn't counted.
+
 ## Missing purpose strings (`usage-descriptions`)
 
 6 apps were flagged.

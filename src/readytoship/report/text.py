@@ -31,7 +31,8 @@ def render(
     show_suppressed: bool = False,
 ) -> str:
     ident = report.app.identity
-    lines = [f"{clean(ident.label)}  — rules as of {report.ctx.today} (UTC)"]
+    judged = ", judged as a new app" if report.ctx.new_app else ""
+    lines = [f"{clean(ident.label)}  — rules as of {report.ctx.today} (UTC){judged}"]
     if frameworks:
         lines.append(f"Frameworks found: {clean(', '.join(frameworks))}")
     lines.append(_summary(report))

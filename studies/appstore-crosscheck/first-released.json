@@ -1,0 +1,22 @@
+{
+ "source": "https://itunes.apple.com/lookup?id=ID, field releaseDate",
+ "read": "2026-12-15",
+ "apps": {
+  "FriesI23/mhabit": {
+   "id": 6744886469,
+   "first_released": "2025-11-10"
+  },
+  "Loriage/Beszel-Swift-App": {
+   "id": 6747600765,
+   "first_released": "2025-07-01"
+  },
+  "saxobroko/SaxWeather": {
+   "id": 6742063425,
+   "first_released": "2025-02-18"
+  },
+  "skar404/slowth": {
+   "id": 6764140763,
+   "first_released": "2026-04-28"
+  }
+ }
+}

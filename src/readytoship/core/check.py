@@ -45,6 +45,9 @@ class CheckInfo:
 class Context:
     today: date
     rules: RuleBook
+    # The build is the app's first submission. A build can't show that, so the user says it; some
+    # rules bind new apps only.
+    new_app: bool = False
 
     def rule(self, key: str) -> Rule:
         return self.rules.rule(key)
