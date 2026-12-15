@@ -13,7 +13,7 @@ MAX_TITLES = 10  # findings listed in one group, unless all are asked for or the
 # Worst first; what each level means for the build being checked.
 LEVELS = {
     Level.BLOCKER: "the store refuses it now",
-    Level.DUE: "the store will refuse it later",
+    Level.DUE: "the store can refuse it later",
     Level.BREAKS: "works differently under a new rule; test it",
     Level.NOTE: "review once",
 }
@@ -76,7 +76,8 @@ def verdict(report: Report, partial: bool = False, fail_on: Level = Level.BLOCKE
         label = "NO NEW BLOCKERS" if hidden[Level.BLOCKER] else "NO BLOCKERS"
         clean = not (any(caveats) or counts[Level.DUE.name] or counts[Level.BREAKS.name])
         level = Level.OK if clean else Level.DUE
-        nothing = "Nothing new to fix." if hidden else "Nothing to fix." if not missed else ""
+        ran = plural(len(report.checks), "check")
+        nothing = f"{ran} found nothing {'new ' if hidden else ''}to fix."
         said = [f"{rest}." if rest else nothing]
     return Verdict(label, " ".join(filter(None, [*said, *caveats])), level)
 

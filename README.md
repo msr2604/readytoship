@@ -53,12 +53,13 @@ that solves it.
 | Level | Meaning |
 |---|---|
 | 🛑 `blocker` | The store refuses it now |
-| ⏳ `due` | The store refuses it later: from a known date, or one it has yet to set |
+| ⏳ `due` | The store can refuse it later: from a known date, or one it has yet to set |
 | ⚠️ `breaks` | Behaves differently under a new rule; test it |
 | 📝 `note` | Can't be judged from the build alone, or minor; review it once |
 
-A clean report isn't an approval; `readytoship checklist` lists what review checks that no
-build shows ([review checklist](docs/checklist.md)).
+A clean report isn't an approval. readytoship doesn't check signing, app icons, version and build
+numbers, private APIs or leftover simulator code, and `readytoship checklist` lists what review
+looks at that no build shows ([review checklist](docs/checklist.md)).
 
 ## In CI
 
@@ -73,15 +74,16 @@ The report appears on the run's summary page. More in the [CI guide](docs/ci.md)
 ## Next store changes
 
 <!-- deadlines:start -->
-**Next:** 1 February 2027, Google Play: Updates without 16 KB page support are refused ([`16kb-pages`](docs/checks/16kb-pages.md)).
+**Next:** 27 January 2027, Google Play: New limits on `ACCESS_FINE_LOCATION` and `READ_CONTACTS`: use the system's picker or button where it works, or complete a Play Console declaration ([`play-permissions`](docs/checks/play-permissions.md)).
 <!-- deadlines:end -->
 
 [All upcoming changes and their sources](docs/deadlines.md). Upgrade to get new rules.
 
 ## How far to trust it
 
-In a study of versions 0.5.1 and 0.5.2, independent tools confirmed 85 of 94 sampled findings,
-and a hand review 92. Problems it misses have not been measured
+In a study of versions 0.5.1 and 0.5.2, independent tools confirmed what 85 of 94 sampled
+findings say about the build, and a hand review 92. No build was uploaded to see whether the
+store refuses it, and problems it misses have not been measured
 ([details and limits](docs/faq.md#how-far-can-i-trust-the-findings)).
 
 ## Contributing

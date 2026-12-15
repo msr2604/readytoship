@@ -230,8 +230,10 @@ def read_string_pool(data: bytes, pos: int) -> list[str]:
     _kind, header_size, size, count, _styles, flags, strings_start, _ = struct.unpack_from(
         "<HHIIIIII", data, pos
     )
-    if pos + header_size + 4 * count > len(data):
-        raise AxmlError(f"string pool claims {count} strings, more than the data holds")
+    # The table of offsets lies in the pool's own chunk. Measured against the whole file instead,
+    # many tiny pools could each claim millions of strings.
+    if header_size + 4 * count > size or pos + size > len(data):
+        raise AxmlError(f"string pool claims {count} strings, more than it holds")
     offsets = struct.unpack_from(f"<{count}I", data, pos + header_size)
     base = pos + strings_start
     utf8 = bool(flags & _UTF8_FLAG)

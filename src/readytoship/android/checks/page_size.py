@@ -54,7 +54,7 @@ DOC = CheckDoc(
     fix="Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=16384`. "
     "Update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When "
     "readytoship recognises the library, the finding names the SDK version that fixes it.",
-    example="""DUE: the store will refuse it later
+    example="""DUE: the store can refuse it later
 
   libreactnativejni.so (arm64-v8a) doesn't support 16 KB pages.  [16kb-pages]
     Its LOAD segments are aligned to less than 16 KB. Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.

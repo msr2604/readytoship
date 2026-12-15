@@ -32,6 +32,8 @@ All notable changes to readytoship are listed here. The format follows
   that off. Exit codes are unchanged, and baselines still match.
 - JSON report: a note about a part that couldn't be checked has the tag `unchecked`.
 - `privacy-manifest`: notes about several bundles that share a cause are explained once.
+- The deadlines page lists Google Play's permission rules of 27 January and 25 August 2027, and
+  `play-permissions` says whether each already applies on the day judged.
 - `16kb-pages`: each finding says which condition failed (`LOAD` alignment, the end of the RELRO
   region, or the offset in the APK) and gives the fix for that one. Titles are unchanged, so
   baselines still match.
@@ -40,6 +42,11 @@ All notable changes to readytoship are listed here. The format follows
 - Rule data re-read against its sources on 2026-12-15 after 13 pages changed. No deadline, API
   level or limit moved. The deadlines page now says that games need foldable screenshots too
   and have their own quality guidelines.
+
+### Fixed
+
+- A crafted manifest or resource table of a few KB could use hundreds of MB of memory, because
+  each string pool's size was checked against the whole file.
 
 ## 0.6.3 - 2026-12-15
 

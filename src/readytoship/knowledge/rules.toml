@@ -200,8 +200,9 @@ source = "https://support.google.com/googleplay/android-developer/answer/9799150
 # "Effective January 27, 2027". The declaration has no target level; the location button does.
 id = "precise-location"
 permissions = ["android.permission.ACCESS_FINE_LOCATION"]
+effective = 2027-01-27
 from_target = 0
-need = "From 2027-01-27, Google Play requires a Play Console declaration to use ACCESS_FINE_LOCATION, saying why coarse location or the Android location button isn't enough. Apps that target API 37 or higher must use the location button for one-time or infrequent location requests."
+need = "{from} 2027-01-27, Google Play requires a Play Console declaration to use ACCESS_FINE_LOCATION, saying why coarse location or the Android location button isn't enough. Apps that target API 37 or higher must use the location button for one-time or infrequent location requests."
 fix = "Where the feature works with ACCESS_COARSE_LOCATION or the Android location button, use that and remove ACCESS_FINE_LOCATION. Otherwise complete the declaration in Play Console."
 source = "https://support.google.com/googleplay/android-developer/answer/9888170"
 
@@ -209,8 +210,9 @@ source = "https://support.google.com/googleplay/android-developer/answer/9888170
 # "Effective January 27, 2027"; the preview of the updated article names the permission and level.
 id = "contacts"
 permissions = ["android.permission.READ_CONTACTS"]
+effective = 2027-01-27
 from_target = 37
-need = "From 2027-01-27, Google Play allows READ_CONTACTS in apps that target API 37 or higher only when the Android Contact Picker can't provide the app's core feature, with a Play Console declaration."
+need = "{from} 2027-01-27, Google Play allows READ_CONTACTS in apps that target API 37 or higher only when the Android Contact Picker can't provide the app's core feature, with a Play Console declaration."
 fix = "Use the Android Contact Picker and remove READ_CONTACTS, or complete the declaration in Play Console."
 source = "https://support.google.com/googleplay/android-developer/answer/16909972"
 
@@ -218,8 +220,9 @@ source = "https://support.google.com/googleplay/android-developer/answer/1690997
 # "Effective August 25, 2027"; the preview names the permission and the intents.
 id = "manage-contacts"
 permissions = ["android.permission.MANAGE_CONTACTS"]
+effective = 2027-08-25
 from_target = 0
-need = "From 2027-08-25, Google Play allows MANAGE_CONTACTS only when the platform's contact intents (ACTION_INSERT, ACTION_EDIT) can't provide the app's core feature; apps that target API 38 or higher must submit a Play Console declaration to use it."
+need = "{from} 2027-08-25, Google Play allows MANAGE_CONTACTS only when the platform's contact intents (ACTION_INSERT, ACTION_EDIT) can't provide the app's core feature; apps that target API 38 or higher must submit a Play Console declaration to use it."
 fix = "Add and edit contacts through the platform intents and remove MANAGE_CONTACTS, or complete the declaration in Play Console."
 source = "https://support.google.com/googleplay/android-developer/answer/16909972"
 
@@ -227,8 +230,9 @@ source = "https://support.google.com/googleplay/android-developer/answer/1690997
 # "Effective August 25, 2027"; the preview names the permission.
 id = "local-network"
 permissions = ["android.permission.ACCESS_LOCAL_NETWORK"]
+effective = 2027-08-25
 from_target = 37
-need = "From 2027-08-25, Google Play allows ACCESS_LOCAL_NETWORK in apps that target API 37 or higher only when device pickers (such as NsdManager) can't provide the app's core feature, with a Play Console declaration."
+need = "{from} 2027-08-25, Google Play allows ACCESS_LOCAL_NETWORK in apps that target API 37 or higher only when device pickers (such as NsdManager) can't provide the app's core feature, with a Play Console declaration."
 fix = "Find devices with a device picker and remove ACCESS_LOCAL_NETWORK, or complete the declaration in Play Console."
 source = "https://support.google.com/googleplay/android-developer/answer/16909972"
 

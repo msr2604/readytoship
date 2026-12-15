@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Mapping
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -229,6 +230,21 @@ def _events(book: RuleBook) -> list[Event]:
             "large-screens",
             f"{screens['play_games_since']:%Y-%m}",
         ),
+    ]
+    dated: dict[date, list[str]] = {}
+    for entry in book.rule("android.play_permissions")["restricted"]:
+        if "effective" in entry:
+            names = [f"`{p.rsplit('.', 1)[-1]}`" for p in entry["permissions"]]
+            dated.setdefault(entry["effective"], []).extend(names)
+    events += [
+        (
+            day,
+            "Google Play",
+            f"New limits on {' and '.join(names)}: use the system's picker or button where it "
+            "works, or complete a Play Console declaration",
+            "play-permissions",
+        )
+        for day, names in dated.items()
     ]
     events.sort(key=lambda e: e[0])
     return events

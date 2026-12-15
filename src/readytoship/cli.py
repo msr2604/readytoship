@@ -230,7 +230,9 @@ def _unknown_check(name: str, known: list[str], platform: str | None = None) -> 
     ]
     if other:
         return f"{message} (it is an {other[0]} check)"
-    close = difflib.get_close_matches(name.lower(), known, n=1, cutoff=0.6)
+    close = difflib.get_close_matches(name.lower(), known, n=1, cutoff=0.6) or [
+        k for k in known if len(name) > 2 and name.lower() in k
+    ]
     return f"{message} (did you mean {close[0]}?)" if close else message
 
 

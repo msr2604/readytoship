@@ -24,7 +24,7 @@ Google Play also requires the 64-bit libraries of every 32-bit ABI an app ships.
 ## Example
 
 ```text
-DUE: the store will refuse it later
+DUE: the store can refuse it later
 
   libreactnativejni.so (arm64-v8a) doesn't support 16 KB pages.  [16kb-pages]
     Its LOAD segments are aligned to less than 16 KB. Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
