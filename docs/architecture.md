@@ -36,12 +36,13 @@ package may also import itself.
 | `knowledge` | Data only: rules with sources and check dates, known fixes, framework markers | nothing |
 | `android.model`, `ios.model` | The platform's app model | `core` |
 | `ios.privacy` | Apple's required-reason API categories and how their use shows in a binary, shared by the privacy checks | `ios.model`, `core` |
+| `ios.unread` | The notes about code the binary checks couldn't read (malformed or encrypted), shared by those checks | `ios.model`, `core` |
 | `android.formats` | Byte-level readers: binary XML, protobuf, resource tables, ELF | `android.model`, `core` |
 | `ios.formats` | Byte-level reader for Mach-O | `core` (only its shared malformed-input guard) |
 | `android` | The loader and the platform's `SUPPORT` | `android.formats`, `android.model`, `android.checks`, `core` |
 | `ios` | The loader and the platform's `SUPPORT` | `ios.formats`, `ios.model`, `ios.privacy`, `ios.checks`, `core` |
 | `android.checks` | One module per store rule | `android.model`, `android.formats`, `core` |
-| `ios.checks` | One module per store rule | `ios.model`, `ios.privacy`, `core` |
+| `ios.checks` | One module per store rule | `ios.model`, `ios.privacy`, `ios.unread`, `core` |
 | `advice` | Recognises frameworks and attaches known, sourced fixes | `core` |
 | `report` | Text, JSON, SARIF, baselines and exit codes | `core`, and the `readytoship` root for `__version__` |
 | `cli` | The composition root: the only module that wires the others | everything |

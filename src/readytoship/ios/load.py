@@ -266,8 +266,9 @@ def _binary(name: str, data: bytes) -> Binary:
         symbols, names, skipped = macho.read(data)
     except macho.MachOError as e:
         return Binary(name, frozenset(), Binary.names_in(data), error=str(e))
+    encrypted = macho.is_encrypted(data)
     if not skipped:
-        return Binary(name, frozenset(symbols), frozenset(names))
+        return Binary(name, frozenset(symbols), frozenset(names), encrypted=encrypted)
     # The selectors of the slices left out are unknown, so every selector-like string counts.
     return Binary(
         name,
@@ -275,6 +276,7 @@ def _binary(name: str, data: bytes) -> Binary:
         frozenset(names) | Binary.names_in(data),
         error="; ".join(skipped),
         partial=True,
+        encrypted=encrypted,
     )
 
 

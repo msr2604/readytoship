@@ -1,4 +1,4 @@
-"""Regression tests for the shared core: baselines, the text report, the command line, the rule
+"""Contracts of the shared core: baselines, the text report, the command line, the rule
 watcher, and validators for the rule data and the SARIF output."""
 
 from __future__ import annotations

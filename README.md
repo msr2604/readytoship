@@ -15,8 +15,8 @@ Android SDK, Xcode or device, and never runs your app.
 
 ![readytoship checking Element 1.6.62 in a terminal](docs/images/demo.svg)
 
-<sup>Element 1.6.62 from F-Droid, checked on 2026-11-30: it targets API 35, below the API 36
-Google Play requires. [More real reports](docs/getting-started.md#more-real-reports).</sup>
+<sup>Element 1.6.62 from F-Droid, checked on 2026-12-15 with three of the checks: it targets
+API 35, below the API 36 Google Play requires. [More real reports](docs/getting-started.md#more-real-reports).</sup>
 
 ## Try it
 
@@ -80,7 +80,9 @@ More in the [CI guide](docs/ci.md) and, for coding agents, the [Agent Skill](doc
 
 ## How far to trust it
 
-85 of 94 sampled findings were confirmed by independent tools ([details and limits](docs/faq.md#how-far-can-i-trust-the-findings)).
+In a study of versions 0.5.1 and 0.5.2, independent tools confirmed 85 of 94 sampled findings,
+and a hand review 92. Problems it misses have not been measured
+([details and limits](docs/faq.md#how-far-can-i-trust-the-findings)).
 
 ## Contributing
 
