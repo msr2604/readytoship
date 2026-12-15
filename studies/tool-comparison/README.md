@@ -38,7 +38,7 @@ levels. The other tools ran without a network, an account or source code, inside
 ## Files
 
 - `matrix.json`: what each tool found, missed or doesn't claim to check. "Found" means it reported
-  the affected file or setting, at any severity. `charts.py` draws the article's charts from it. Whether a tool claims a check was read from its code and documentation.
+  the affected file or setting, at any severity. Whether a tool claims a check was read from its code and documentation.
 - `raw.zip`: the unedited output of every run, apart from local paths, with exit codes and times.
 - `run_*` and `extract_*`: the scripts that ran the tools and pulled out the findings.
 
