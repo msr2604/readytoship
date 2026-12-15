@@ -3,6 +3,7 @@ comes from."""
 
 from __future__ import annotations
 
+import time
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -10,12 +11,13 @@ from pathlib import Path
 import pytest
 
 from helpers import PAGE, Lib, aab, apk, elf, fixture, manifest, pb
+from readytoship import advice
 from readytoship.android.checks import PageSize
 from readytoship.android.formats import bundle
 from readytoship.android.load import load
 from readytoship.android.origins import tracer
 from readytoship.cli import main
-from readytoship.core import Context, Finding, UsageError
+from readytoship.core import Context, Finding
 
 Ctx = Callable[..., Context]
 DEPENDENCIES = "BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb"
@@ -86,8 +88,13 @@ def test_a_file_in_two_dependencies_names_both(tmp_path: Path, ctx: Ctx) -> None
 
 def test_a_library_in_no_dependency_is_probably_the_apps_own(tmp_path: Path, ctx: Ctx) -> None:
     _cache(tmp_path / "gradle", "com.ads:core:1.2", "jni/arm64-v8a/libother.so")
+    _cache(tmp_path / "gradle", "com.util:log:3.0")
+    f = _trace(tmp_path, ctx)  # com.ads:sdk isn't in the cache, so nothing can be concluded
+    assert "wasn't found: 1 of the app's 3 dependencies aren't in this Gradle cache" in f.detail
+    # A multiplatform library has a folder with no library in it: that isn't a gap.
+    (tmp_path / "gradle/caches/modules-2/files-2.1/com.ads/sdk/1.0").mkdir(parents=True)
     f = _trace(tmp_path, ctx)
-    assert "None of the app's Maven dependencies" in f.detail and not f.owner
+    assert "probably built by the app" in f.detail and not f.owner
 
 
 @pytest.mark.parametrize("group", ["..", "../../secret", "/etc", "a b", ""])
@@ -100,7 +107,51 @@ def test_coordinates_from_the_bundle_never_leave_the_cache(
     with zipfile.ZipFile(outside / "x.aar", "w") as zf:
         zf.writestr("jni/arm64-v8a/libads.so", b"")
     f = _trace(tmp_path, ctx, _listed([f"{group}:x:1"], {}, [0]))
-    assert "None of the app's Maven dependencies" in f.detail
+    assert "1 of the app's 1 dependencies aren't in this Gradle cache" in f.detail
+
+
+@pytest.mark.parametrize(
+    ("name", "owner", "says"),
+    [
+        # Apps and SDKs all ship this one, so the copy in the bundle may be the app's own.
+        ("libc++_shared.so", "ndk", "A copy of this file is in com.ads:core:1.2"),
+        ("libreactnative.so", "sdk:React Native", "It comes from com.ads:core:1.2"),
+        ("libads.so", "sdk:com.ads:core", "It comes from com.ads:core:1.2"),
+    ],
+)
+def test_a_known_fix_is_kept_when_the_library_is_traced(
+    tmp_path: Path, ctx: Ctx, name: str, owner: str, says: str
+) -> None:
+    _cache(tmp_path / "gradle", "com.ads:core:1.2", f"jni/arm64-v8a/{name}")
+    path = aab(tmp_path / "a.aab", fixture("limits.pb"), {f"arm64-v8a/{name}": elf([4096])},
+               files={DEPENDENCIES: ADS})  # fmt: skip
+    app = load([path])
+    (finding,) = PageSize().run(app, ctx())
+    advised = advice.advisor([])(finding)
+    traced = tracer(app, tmp_path / "gradle")(advised)
+    assert traced.owner == owner and says in traced.detail
+    assert (traced.fix == advised.fix) is (name != "libads.so")
+
+
+def test_a_crafted_dependency_list_is_refused_fast(tmp_path: Path, ctx: Ctx) -> None:
+    started = time.perf_counter()
+    with pytest.raises(bundle.ProtoError, match="dependencies"):
+        bundle.dependencies(pb(1, b"") * 1_000_000)
+    with pytest.raises(bundle.ProtoError, match="links"):
+        bundle.dependencies(pb(1, b"") + pb(2, pb(2, bytes(1_000_000))))
+    assert time.perf_counter() - started < 2
+    # One coordinate listed many times is looked up once and named once.
+    _cache(tmp_path / "gradle", "com.ads:core:1.2", "jni/arm64-v8a/libads.so")
+    f = _trace(tmp_path, ctx, _listed(["com.ads:core:1.2"] * 5_000, {}, [0]))
+    assert f.detail.endswith("It comes from com.ads:core:1.2.")
+
+
+def test_a_file_in_many_dependencies_names_a_few(tmp_path: Path, ctx: Ctx) -> None:
+    many = [f"com.ads:part{i}:1" for i in range(9)]
+    for coordinate in many:
+        _cache(tmp_path / "gradle", coordinate, "jni/arm64-v8a/libads.so")
+    f = _trace(tmp_path, ctx, _listed(many, {}, [0]))
+    assert f.detail.endswith("com.ads:part4:1 and 4 more.")
 
 
 def test_dependency_lists_survive_loops_and_bad_positions(tmp_path: Path, ctx: Ctx) -> None:
@@ -123,8 +174,12 @@ def test_gradle_home_says_why_it_cannot_help(
     assert "needs an App Bundle" in capsys.readouterr().err
     assert main(["check", str(_bundle(tmp_path, None)), "--gradle-home", home]) == 2
     assert "doesn't list its dependencies" in capsys.readouterr().err
-    with pytest.raises(UsageError, match="no Gradle cache"):
-        tracer(load([_bundle(tmp_path)]), tmp_path)
+    good = str(_bundle(tmp_path))
+    for bad_home, says in ((str(tmp_path), "no Gradle cache"), ("~nosuchuser/x", "cannot read")):
+        assert main(["check", good, "--gradle-home", bad_home]) == 2
+        assert says in capsys.readouterr().err
+    assert main(["check", str(_bundle(tmp_path, ADS[:-1])), "--gradle-home", home]) == 2
+    assert "can't read the bundle's dependency list" in capsys.readouterr().err
 
 
 def test_each_16_kb_failure_names_its_own_cause_and_fix(tmp_path: Path, ctx: Ctx) -> None:
@@ -138,5 +193,10 @@ def test_each_16_kb_failure_names_its_own_cause_and_fix(tmp_path: Path, ctx: Ctx
     assert "NDK r28+" in load_only.fix and "zipalign" not in load_only.fix
     assert zip_only.detail.startswith("It is stored in the APK at an offset")
     assert "zipalign" in zip_only.fix and "NDK" not in zip_only.fix
+    # With two causes, a known fix replaces `fix` alone: the packaging step stays.
+    both = Lib("lib/arm64-v8a/libc++_shared.so", elf([4096]), aligned=False)
+    (f,) = PageSize().run(load([apk(tmp_path / "b.apk", manifest("optout"), (both,))]), ctx())
+    advised = advice.advisor([])(f)
+    assert advised.owner == "ndk" and "zipalign -P 16" in advised.detail
     # Baselines written before 0.7.0 match these titles.
     assert load_only.title == "libload.so (arm64-v8a) doesn't support 16 KB pages."

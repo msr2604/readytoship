@@ -11,14 +11,14 @@ DOC = CheckDoc(
     "`<intent-filter>` but no `android:exported`, including those that libraries add to the "
     "merged manifest.",
     why="Android can't install such an app on Android 12 (API level "
-    "{android.exported.applies_from_target}) or higher when it targets that level, and Google "
-    "Play refuses the upload for that reason.",
+    "{android.exported.applies_from_target}) or higher when it targets that level. Google Play "
+    "requires a higher target, so no phone with a current Android version could install it.",
     fix='Set `android:exported="true"` on a launcher activity or a component other apps start, '
     'and `"false"` on the rest. For a component from a library, update the library, or declare '
     'the component in your own manifest with the attribute and `tools:node="merge"`.',
     example="""[BLOCKER] exported-components: Components with intent filters set android:exported
   - (blocker) <receiver> com.acme.push.BootReceiver has an intent filter but doesn't set android:exported.
-      Apps that target API 31 or higher can't be installed on Android 12 and later like this, and Google Play refuses the upload.""",
+      Apps that target API 31 or higher can't be installed on Android 12 and later like this.""",
     limitations=(
         "Android Gradle Plugin 7.0 and newer stop such a build, so this mostly finds apps built "
         "with other tools or repackaged after the build.",
@@ -55,21 +55,28 @@ class ExportedComponents:
                     source=rule.source,
                 )
             ]
+        kinds: dict[str, list[str]] = {}  # one name can be declared twice, or as two kinds
+        for c in found:
+            kinds.setdefault(c.name, []).append(f"<{c.kind}>")
         return [
             Finding(
                 self.info.id,
                 Level.BLOCKER,
-                subject=c.name,
-                title=f"<{c.kind}> {c.name} has an intent filter but doesn't set android:exported.",
+                subject=name,
+                title=f"{' and '.join(dict.fromkeys(tags))} {name} has an intent filter but "
+                "doesn't set android:exported.",
                 detail=f"Apps that target API {applies} or higher can't be installed on Android 12 "
-                "and later like this, and Google Play refuses the upload.",
-                evidence=(Evidence("manifest", f"<{c.kind}> without android:exported", c.name),),
+                "and later like this.",
+                evidence=tuple(
+                    Evidence("manifest", f"{tag} without android:exported", name)
+                    for tag in dict.fromkeys(tags)
+                ),
                 fix='Set android:exported="true" if other apps or the launcher start it, and '
                 '"false" if not.'
-                if m.is_own_code(c.name)
+                if m.is_own_code(name)
                 else "It comes from a library: update the library, or declare the component in "
                 "your manifest with android:exported set.",
                 source=rule.source,
             )
-            for c in found
+            for name, tags in kinds.items()
         ]

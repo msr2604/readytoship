@@ -61,6 +61,7 @@ deadline = 2026-08-31
 extension_until = 2026-11-01
 next_version = 9
 next_deadline = 2027-08-31
+next_extension_until = 2027-11-01
 source = "https://developer.android.com/google/play/billing/deprecation-faq"
 checked = 2026-12-15
 

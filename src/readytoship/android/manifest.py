@@ -144,7 +144,7 @@ def from_tree(root: axml.Element) -> Manifest:
         max_sdk=_int(uses_sdk, "maxSdkVersion"),
         by_reference=by_reference,
         unexported=_unexported(app, package),
-        billing_version=_billing_version(app),
+        billing_versions=_billing_versions(app),
     )
 
 
@@ -153,23 +153,29 @@ BILLING_VERSION = "com.google.android.play.billingclient.version"
 
 
 def _unexported(app: axml.Element | None, package: str) -> tuple[Component, ...]:
-    """A value set through a resource reference still counts as set."""
+    """A value set through a resource reference still counts as set. Android ignores an intent
+    filter with no <action>, except on a service."""
     if app is None:
         return ()
     return tuple(
         Component(tag, _full(_str(el, "name") or "?", package))
         for tag in COMPONENTS
         for el in app.find_all(tag)
-        if "exported" not in el.attrs and el.find("intent-filter") is not None
+        if "exported" not in el.attrs
+        and any(
+            tag == "service" or intent.find("action") is not None
+            for intent in el.find_all("intent-filter")
+        )
     )
 
 
-def _billing_version(app: axml.Element | None) -> str | None:
+def _billing_versions(app: axml.Element | None) -> tuple[str, ...]:
+    found = []
     for el in app.find_all("meta-data") if app is not None else []:
         if _str(el, "name") == BILLING_VERSION:
-            value = _int(el, "value")
-            return _str(el, "value") or (str(value) if value is not None else "")
-    return None
+            number = _int(el, "value")
+            found.append(_str(el, "value") or ("" if number is None else str(number)))
+    return tuple(found)
 
 
 # FileProvider classes; apps may also subclass them under their own name.

@@ -36,6 +36,7 @@ from readytoship.android.model import (
     Permission,
     Service,
 )
+from readytoship.cli import main
 from readytoship.core import Context, Finding, Level, LoadError
 
 Ctx = Callable[..., Context]
@@ -786,6 +787,36 @@ def test_a_library_component_without_exported_says_so(tmp_path: Path, ctx: Ctx) 
     assert f.level is Level.BLOCKER and "comes from a library" in f.fix
 
 
+@pytest.mark.parametrize("kind", KINDS)
+def test_components_that_share_a_name_are_one_finding(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str
+) -> None:
+    """Two findings with one subject made the report incomplete (exit 3)."""
+    inside = (
+        _component("activity", ".X"),
+        _component("receiver", ".X"),
+        _component("receiver", ".X"),
+        N("receiver", (_ref("name"),), (N("intent-filter", (), (N("action"),)),)),
+        N("receiver", (_ref("name"),), (N("intent-filter", (), (N("action"),)),)),
+    )
+    _load(tmp_path, _tree(inside=inside), kind)
+    path = str(tmp_path / f"a.{kind}")
+    assert main(["check", path, "--only", "exported-components"]) == 1
+    out = capsys.readouterr().out
+    assert "<activity> and <receiver> com.acme.app.X has" in out and "ERROR" not in out
+
+
+def test_android_ignores_a_filter_without_an_action_except_on_a_service(
+    tmp_path: Path, ctx: Ctx
+) -> None:
+    empty = (N("intent-filter"),)
+    inside = tuple(
+        N(tag, (_text("name", f".{tag}"),), empty) for tag in ("activity", "receiver", "service")
+    )
+    (f,) = ExportedComponents().run(_load(tmp_path, _tree(inside=inside)), ctx())
+    assert f.subject == "com.acme.app.service"
+
+
 def test_exported_is_optional_below_api_31(tmp_path: Path, ctx: Ctx) -> None:
     tree = _tree(target=30, inside=(_component("receiver", ".Boot"),))
     (f,) = ExportedComponents().run(_load(tmp_path, tree), ctx())
@@ -812,7 +843,10 @@ def _billing(*value: A, permission: bool = True) -> N:
         ("7.1.1", date(2026, 11, 2), Level.BLOCKER),
         ("6.0.1", date(2026, 12, 15), Level.BLOCKER),
         ("8.0.0", date(2026, 12, 15), Level.DUE),
-        ("8.3.0", date(2027, 8, 31), Level.BLOCKER),
+        ("8.3.0", date(2027, 8, 31), Level.DUE),
+        ("8.3.0", date(2027, 11, 1), Level.DUE),
+        ("8.3.0", date(2027, 11, 2), Level.BLOCKER),
+        (" v7.1.1", date(2026, 12, 15), Level.BLOCKER),
         ("9.0.0", date(2026, 12, 15), Level.OK),
         ("10.2.0", date(2027, 12, 1), Level.OK),
     ],
@@ -831,12 +865,32 @@ def test_billing_is_judged_only_in_apps_that_ask_for_it(tmp_path: Path, ctx: Ctx
     assert f.level is Level.OK
 
 
-@pytest.mark.parametrize("value", [(), (_ref("value"),), (_text("value", "latest"),)])
+@pytest.mark.parametrize(
+    ("value", "says"),
+    [
+        ((), "doesn't record"),
+        ((_ref("value"),), "doesn't record"),
+        ((_text("value", "latest"),), "records the Play Billing Library version as 'latest'"),
+    ],
+)
 def test_a_billing_version_that_cannot_be_read_is_a_note(
-    tmp_path: Path, ctx: Ctx, value: tuple[A, ...]
+    tmp_path: Path, ctx: Ctx, value: tuple[A, ...], says: str
 ) -> None:
     (f,) = PlayBilling().run(_load(tmp_path, _billing(*value)), ctx())
-    assert f.level is Level.NOTE and "doesn't record" in f.title
+    assert f.level is Level.NOTE and says in f.title
+
+
+def test_the_oldest_billing_version_of_all_modules_decides(tmp_path: Path, ctx: Ctx) -> None:
+    app = _with(_load(tmp_path, _billing()), billing_versions=("", "9.0.0", "7.1.1", "10.0"))
+    (f,) = PlayBilling().run(app, ctx(date(2026, 12, 15)))
+    assert f.level is Level.BLOCKER and "Library 7.1.1;" in f.title
+
+
+def test_a_billing_permission_for_old_devices_only_does_not_count(tmp_path: Path, ctx: Ctx) -> None:
+    app = _load(tmp_path, _billing(_text("value", "6.0.0")))
+    app = _with(app, permissions=(Permission("com.android.vending.BILLING", 22),))
+    (f,) = PlayBilling().run(app, ctx())
+    assert f.level is Level.OK
 
 
 def test_a_billing_version_stored_as_a_number(tmp_path: Path, ctx: Ctx) -> None:

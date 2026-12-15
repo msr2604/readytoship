@@ -101,6 +101,9 @@ class PageSize:
             problems = _problems(lib, alignment)
             if problems:
                 causes = list(dict.fromkeys(cause for cause, _ in problems))
+                if OFFSET in causes and len(causes) > 1:
+                    # A known fix replaces `fix`, so this one goes with its cause instead.
+                    causes[causes.index(OFFSET)] = (" ".join(OFFSET), causes[0][1])
                 findings.append(
                     Finding(
                         self.info.id,

@@ -17,14 +17,14 @@ Looks for activities, activity aliases, services and broadcast receivers that ha
 
 ## Why it matters
 
-Android can't install such an app on Android 12 (API level 31) or higher when it targets that level, and Google Play refuses the upload for that reason.
+Android can't install such an app on Android 12 (API level 31) or higher when it targets that level. Google Play requires a higher target, so no phone with a current Android version could install it.
 
 ## Example
 
 ```text
 [BLOCKER] exported-components: Components with intent filters set android:exported
   - (blocker) <receiver> com.acme.push.BootReceiver has an intent filter but doesn't set android:exported.
-      Apps that target API 31 or higher can't be installed on Android 12 and later like this, and Google Play refuses the upload.
+      Apps that target API 31 or higher can't be installed on Android 12 and later like this.
 ```
 
 ## How to fix

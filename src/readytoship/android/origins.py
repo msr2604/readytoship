@@ -14,10 +14,12 @@ from collections import deque
 from collections.abc import Iterator
 from pathlib import Path
 
-from readytoship.android.model import AndroidApp, Dependencies
+from readytoship.android.formats import bundle
+from readytoship.android.model import AndroidApp, Dependencies, MavenLibrary
 from readytoship.core import Enricher, Evidence, Finding, Level, UsageError
 
 NATIVE_LIBRARY = "native-library"  # the tag of findings about one library (checks/page_size.py)
+_SHOWN = 5  # dependencies named in one finding
 _FILES = Path("caches/modules-2/files-2.1")
 _PART = re.compile(r"(?!\.+$)[A-Za-z0-9_.+-]{1,200}")
 _LIBRARY = re.compile(r"(?:jni|lib)/([^/]+)/([^/]+\.so)")  # in an .aar, or in a .jar
@@ -25,65 +27,119 @@ _LIBRARY = re.compile(r"(?:jni|lib)/([^/]+)/([^/]+\.so)")  # in an .aar, or in a
 
 def tracer(app: AndroidApp, gradle_home: Path) -> Enricher:
     if not app.is_bundle:
-        raise UsageError("--gradle-home needs an App Bundle (.aab); an APK doesn't list the app's "
-                         "dependencies")  # fmt: skip
+        raise UsageError(
+            "--gradle-home needs an App Bundle (.aab); an APK doesn't list the app's dependencies"
+        )
     if app.dependencies is None:
         raise UsageError(
             "--gradle-home: the bundle doesn't list its dependencies (the Android Gradle Plugin "
             "adds the list unless dependenciesInfo.includeInBundle is false)"
         )
-    files = gradle_home / _FILES
-    if not files.is_dir():
+    try:
+        listed = bundle.dependencies(app.dependencies)
+    except bundle.ProtoError as e:
+        raise UsageError(f"--gradle-home: can't read the bundle's dependency list ({e})") from e
+    try:
+        files = gradle_home.expanduser() / _FILES
+        found_cache = files.is_dir()
+    except (OSError, RuntimeError) as e:  # RuntimeError: ~user names no one
+        raise UsageError(f"--gradle-home: cannot read {gradle_home}: {e}") from e
+    if not found_cache:
         raise UsageError(f"--gradle-home: {gradle_home} has no Gradle cache ({_FILES})")
-    dependencies = app.dependencies
-    holders = _holders(dependencies, files)
+    origins = _Origins(listed, files)
+    return origins.trace
 
-    def trace(finding: Finding) -> Finding:
+
+class _Origins:
+    def __init__(self, dependencies: Dependencies, files: Path) -> None:
+        self._libraries = dependencies.libraries
+        self._came_from = _paths(dependencies)
+        self._holders: dict[tuple[str, str], list[int]] = {}  # (ABI, file) -> who contains it
+        self._total = self._absent = 0
+        seen: set[MavenLibrary] = set()
+        for i, library in enumerate(self._libraries):
+            if library in seen:
+                continue
+            seen.add(library)
+            self._total += 1
+            parts = (library.group, library.artifact, library.version)
+            if not all(_PART.fullmatch(p) for p in parts):
+                self._absent += 1
+                continue
+            version = files.joinpath(*parts)
+            # Some dependencies have a folder but no library in it: a multiplatform library
+            # only points at its Android one.
+            self._absent += not version.is_dir()
+            for key in {key for archive in _archives(version) for key in _names(archive)}:
+                self._holders.setdefault(key, []).append(i)
+
+    def trace(self, finding: Finding) -> Finding:
         if NATIVE_LIBRARY not in finding.tags or finding.level is Level.OK:
             return finding
         abi, name = finding.subject.split("/")[-2:]
-        found = holders.get((abi, name), [])
-        if not found:
-            return finding.with_(
-                detail=f"{finding.detail} None of the app's Maven dependencies in the Gradle cache "
-                "contains it, so it was probably built by the app or added as a local file."
-            )
-        if len(found) > 1:
-            names = ", ".join(dependencies.libraries[i].coordinate for i in found)
-            return finding.with_(
-                detail=f"{finding.detail} More than one dependency contains this file: {names}."
-            )
-        chain = [dependencies.libraries[i] for i in _chain(dependencies, found[0])]
+        holders = self._holders.get((abi, name), [])
+        if len(holders) != 1:
+            return finding.with_(detail=f"{finding.detail} {self._unclear(finding, holders)}")
+        chain = [self._libraries[i] for i in self._chain(holders[0])]
         library, root = chain[-1], chain[0]
         through = "" if root is library else f", which {root.coordinate} brings in"
+        # The build refuses the same library from two places unless it is told to pick one, as
+        # apps often do for libc++_shared.so. So one holder is the origin, except for that file,
+        # whose copy in the bundle may be the app's own: its NDK fix stays.
+        shared = finding.owner == "ndk"
+        origin = f"{library.coordinate}{through}"
         finding = finding.with_(
-            detail=f"{finding.detail} It comes from {library.coordinate}{through}.",
+            detail=f"{finding.detail} "
+            + (f"A copy of this file is in {origin}." if shared else f"It comes from {origin}."),
             evidence=(
                 *finding.evidence,
                 Evidence("dependency", " > ".join(c.coordinate for c in chain), finding.subject),
             ),
         )
-        if finding.owner.startswith("sdk:"):
-            return finding  # a known fix already names the version that solves it
+        if shared or finding.owner.startswith("sdk:"):
+            return finding  # the known fix is the better one
         return finding.with_(
             owner=f"sdk:{library.group}:{library.artifact}",
             fix=f"Update {root.group}:{root.artifact} to a release whose native code supports "
             "16 KB pages, or ask its maintainers for one.",
         )
 
-    return trace
+    def _unclear(self, finding: Finding, holders: list[int]) -> str:
+        if holders:
+            names = ", ".join(self._libraries[i].coordinate for i in holders[:_SHOWN])
+            more = f" and {len(holders) - _SHOWN} more" if len(holders) > _SHOWN else ""
+            return f"More than one dependency contains this file: {names}{more}."
+        if self._absent:
+            return (
+                f"The dependency it comes from wasn't found: {self._absent} of the app's "
+                f"{self._total} dependencies aren't in this Gradle cache."
+            )
+        if finding.owner not in ("", "app"):
+            return "None of the app's Maven dependencies contains it."
+        return (
+            "None of the app's Maven dependencies contains it, so it was probably built by the "
+            "app or added as a local file."
+        )
+
+    def _chain(self, target: int) -> list[int]:
+        """The shortest way from one of the app's direct dependencies to `target`."""
+        chain = [target]
+        while (before := self._came_from.get(chain[-1])) is not None:
+            chain.append(before)
+        return chain[::-1]
 
 
-def _holders(dependencies: Dependencies, files: Path) -> dict[tuple[str, str], list[int]]:
-    """(ABI, file name) -> the dependencies that contain such a library."""
-    found: dict[tuple[str, str], list[int]] = {}
-    for i, library in enumerate(dependencies.libraries):
-        parts = (library.group, library.artifact, library.version)
-        if not all(_PART.fullmatch(p) for p in parts):
-            continue
-        for key in {k for archive in _archives(files.joinpath(*parts)) for k in _names(archive)}:
-            found.setdefault(key, []).append(i)
-    return found
+def _paths(dependencies: Dependencies) -> dict[int, int | None]:
+    """For each library, the one before it on the shortest way from a direct dependency."""
+    came_from: dict[int, int | None] = dict.fromkeys(sorted(dependencies.direct))
+    todo = deque(came_from)
+    while todo:
+        at = todo.popleft()
+        for used in dependencies.uses.get(at, ()):
+            if used not in came_from:
+                came_from[used] = at
+                todo.append(used)
+    return came_from
 
 
 def _archives(version: Path) -> Iterator[Path]:
@@ -105,19 +161,3 @@ def _names(archive: Path) -> Iterator[tuple[str, str]]:
     for name in names:
         if m := _LIBRARY.fullmatch(name):
             yield m[1], m[2]
-
-
-def _chain(dependencies: Dependencies, target: int) -> list[int]:
-    """The shortest way from one of the app's direct dependencies to `target`."""
-    came_from: dict[int, int | None] = dict.fromkeys(sorted(dependencies.direct))
-    todo = deque(came_from)
-    while todo and target not in came_from:
-        at = todo.popleft()
-        for used in dependencies.uses.get(at, ()):
-            if used not in came_from:
-                came_from[used] = at
-                todo.append(used)
-    chain = [target]
-    while (before := came_from.get(chain[-1])) is not None:
-        chain.append(before)
-    return chain[::-1]

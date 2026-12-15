@@ -9,7 +9,7 @@ Play Billing Library is a supported version.
 | Platform | Android |
 | Reads | Manifest |
 | Since | 0.7.0 |
-| Rule data | `[android.play_billing]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
+| Rule data | `[android.play_billing]`, `[android.target_api]` in [`rules.toml`](../../src/readytoship/knowledge/rules.toml) |
 
 ## What it does
 
@@ -17,14 +17,14 @@ Reads the Play Billing Library version that the library records in the merged ma
 
 ## Why it matters
 
-Each version of the library has a two-year cycle. Since 2026-08-31, Google Play accepts new apps and updates only with version 8 or later, with extensions until 2026-11-01. Version 9 or later is needed from 2027-08-31.
+Each version of the library has a two-year cycle. Since 2026-08-31, Google Play accepts new apps and updates only with version 8 or later, with extensions until 2026-11-01. Version 9 or later is needed from 2027-08-31, with extensions until 2027-11-01.
 
 ## Example
 
 ```text
 [BLOCKER] play-billing: Play Billing Library is a supported version
   - (blocker) Uses Play Billing Library 7.1.1; Google Play needs version 8 or later.
-      Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).
+      Required of new apps and updates since 2026-08-31; extensions ended 2026-11-01.
 ```
 
 ## How to fix
@@ -39,5 +39,7 @@ Update `com.android.billingclient:billing`, or the SDK that brings it in, and fo
 ## References
 
 - <https://developer.android.com/google/play/billing/deprecation-faq> (checked 2026-12-15)
+- <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-12-03)
+- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-03)
 
 Also: `readytoship explain play-billing`.

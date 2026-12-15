@@ -20,9 +20,10 @@ to **blocker** when a date passes.
 | 2027-02-01 | Google Play | Updates without 16 KB page support are refused | [`16kb-pages`](checks/16kb-pages.md) |
 | 2027-04 | App Store | Uploads need the iOS 27 SDK (and the tvOS, visionOS and watchOS 27 SDKs) and a minimum iOS version of 15.0 or later | [`xcode-sdk`](checks/xcode-sdk.md) |
 | 2027-04 | Google Play | New apps and updates must meet adaptive quality Tier 3 on foldables (no letterboxing); apps and games need 3 foldable screenshots | [`large-screens`](checks/large-screens.md) |
-| 2027-08-31 | Google Play | Apps with Play Billing must use version 9 of the library or later | [`play-billing`](checks/play-billing.md) |
+| 2027-08-31 | Google Play | Apps with Play Billing must use version 9 of the library or later (extensions to 2027-11-01) | [`play-billing`](checks/play-billing.md) |
 | 2027-08 | Google Play | New apps and updates must target API 37 | [`target-api`](checks/target-api.md) |
 | 2027-08 | Google Play | Games must meet Tier 3 of the large-screen guidelines for games on foldables | [`large-screens`](checks/large-screens.md) |
+| 2027-11-01 | Google Play | Extensions for Play Billing Library 8 end | [`play-billing`](checks/play-billing.md) |
 
 ## Changes tied to an SDK or a target level
 

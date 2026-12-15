@@ -91,7 +91,7 @@ def _check(args: argparse.Namespace) -> int:
     if args.gradle_home is not None:
         if support.trace is None:
             raise UsageError("--gradle-home is for Android App Bundles")
-        enrichers.append(support.trace(app, args.gradle_home.expanduser()))
+        enrichers.append(support.trace(app, args.gradle_home))
     if accepted is not None:
         baseline_app, ids = accepted
         this_app = f"{app.identity.platform.value}:{app.identity.app_id}"

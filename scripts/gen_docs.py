@@ -177,7 +177,13 @@ def _events(book: RuleBook) -> list[Event]:
             billing["next_deadline"],
             "Google Play",
             f"Apps with Play Billing must use version {billing['next_version']} of the library or "
-            "later",
+            f"later (extensions to {billing['next_extension_until']})",
+            "play-billing",
+        ),
+        (
+            billing["next_extension_until"],
+            "Google Play",
+            f"Extensions for Play Billing Library {billing['min_version']} end",
             "play-billing",
         ),
         (

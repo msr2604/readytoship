@@ -771,7 +771,8 @@ def test_new_app_rules_block_only_when_the_user_says_the_app_is_new(
         (True, Level.BLOCKER, Level.BLOCKER),
     ):
         context = ctx(new_app=new_app)
-        assert _levels(UIWebViewUse().run(app, context)) == [web_view]
+        (shown,) = UIWebViewUse().run(app, context)
+        assert shown.level is web_view and ("can't tell a new app" in shown.detail) is not new_app
         (f,) = SdkManifests().run(app, context)
         assert f.level is sdk and "Libssl is on Apple's list as OpenSSL" in f.title
         # Apps first released after the rule were accepted without the declaration.

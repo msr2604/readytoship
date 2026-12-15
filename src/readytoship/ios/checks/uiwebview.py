@@ -55,7 +55,8 @@ class UIWebViewUse:
                     "accepted in updates until Apple sets a date.",
                     detail="The App Store no longer accepts new apps that contain UIWebView. "
                     "For app updates Apple extended its deadline beyond 2020 and has not "
-                    "announced a new one. readytoship can't tell a new app from an update.",
+                    "announced a new one."
+                    + ("" if ctx.new_app else " readytoship can't tell a new app from an update."),
                     evidence=tuple(Evidence("symbol", SYMBOL, b.path) for b in users),
                     fix="Move to WKWebView, or update the SDK that brings in this code."
                     if bundle.kind == "framework"

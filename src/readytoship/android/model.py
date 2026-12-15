@@ -156,8 +156,8 @@ class Manifest:
     max_sdk: int | None = None  # <uses-sdk android:maxSdkVersion>: not installed above it
     # Components that have an intent filter but don't set android:exported.
     unexported: tuple[Component, ...] = ()
-    # The Play Billing Library version its manifest records ("7.1.1"); None when there is none.
-    billing_version: str | None = None
+    # The Play Billing Library versions the manifest and its feature modules record ("7.1.1").
+    billing_versions: tuple[str, ...] = ()
     # What is set through a resource reference the loader couldn't resolve, so its value isn't
     # known: an <application> attribute ("debuggable", "usesCleartextTraffic", "testOnly",
     # "resizeableActivity"), its RESIZE_OPT_OUT property, or "required" on the <uses-feature>
@@ -291,7 +291,8 @@ class AndroidApp:
     edge_to_edge_opt_outs: Mapping[int, str] | None = field(default=None)
     # Styles that set it through a resource reference readytoship couldn't resolve.
     edge_to_edge_maybe: Mapping[int, str] = field(default_factory=dict)
-    dependencies: Dependencies | None = None  # bundles only, and only if they list them
+    # dependencies.pb as it is in a bundle that has one; read only to trace a library (origins).
+    dependencies: bytes | None = None
     split_names: tuple[str, ...] = ()  # android:split of each split APK given ("config.x86_64")
     network_configs: tuple[NetworkConfig, ...] = ()
     shared_paths: tuple[SharedPaths, ...] = ()

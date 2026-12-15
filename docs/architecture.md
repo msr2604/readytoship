@@ -39,7 +39,7 @@ package may also import itself.
 | `ios.unread` | The notes about code the binary checks couldn't read (malformed or encrypted), shared by those checks | `ios.model`, `core` |
 | `android.formats` | Byte-level readers: binary XML, protobuf, resource tables, ELF | `android.model`, `core` |
 | `ios.formats` | Byte-level reader for Mach-O | `core` (only its shared malformed-input guard) |
-| `android` | The loader and the platform's `SUPPORT` | `android.formats`, `android.model`, `android.checks`, `core` |
+| `android` | The loader, the tracer behind `--gradle-home` (`origins`) and the platform's `SUPPORT` | `android.formats`, `android.model`, `android.checks`, `core` |
 | `ios` | The loader and the platform's `SUPPORT` | `ios.formats`, `ios.model`, `ios.privacy`, `ios.checks`, `core` |
 | `android.checks` | One module per store rule | `android.model`, `android.formats`, `core` |
 | `ios.checks` | One module per store rule | `ios.model`, `ios.privacy`, `ios.unread`, `core` |

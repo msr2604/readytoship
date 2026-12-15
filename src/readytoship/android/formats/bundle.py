@@ -23,6 +23,8 @@ from readytoship.android.formats.protobuf import (
 from readytoship.android.model import Dependencies, MavenLibrary, PageAlignment
 from readytoship.core.guard import guarded
 
+MAX_LIBRARIES = 20_000
+MAX_LINKS = 200_000
 MAX_DEPTH = 256  # real manifests nest a few levels; this bounds recursion on crafted input
 
 __all__ = [
@@ -120,10 +122,12 @@ def _primitive(data: Buffer) -> tuple[int, int]:
 @guarded(ProtoError)
 def dependencies(data: bytes) -> Dependencies:
     """BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb (bundletool's
-    app_dependencies.proto). Positions that point outside the list are dropped."""
+    app_dependencies.proto). Positions that point outside the list are dropped. Real apps list a
+    few hundred libraries; a list past the limits is refused."""
     libraries: list[MavenLibrary] = []
     uses: dict[int, tuple[int, ...]] = {}
     direct: set[int] = set()
+    links = 0
     for f in fields(data):
         if f.number == 1:  # one that isn't from Maven keeps its place in the list, without a name
             maven = first(f.data, 1)
@@ -132,12 +136,18 @@ def dependencies(data: bytes) -> Dependencies:
                 if (maven is not None)
                 else {}
             )
+            if len(libraries) == MAX_LIBRARIES:
+                raise ProtoError(f"more than {MAX_LIBRARIES} dependencies")
             libraries.append(MavenLibrary(text.get(1, ""), text.get(2, ""), text.get(5, "")))
         elif f.number == 2:
             index = first(f.data, 1)  # left out when it is 0
-            uses[index.uint if index is not None else 0] = tuple(_indexes(f.data, 2))
+            at = index.uint if index is not None else 0
+            uses[at] = tuple(_indexes(f.data, 2, MAX_LINKS - links))
+            links += len(uses[at]) + 1
         elif f.number == 3:
-            direct.update(_indexes(f.data, 2))
+            found = tuple(_indexes(f.data, 2, MAX_LINKS - links))
+            direct.update(found)
+            links += len(found) + 1
     count = len(libraries)
     return Dependencies(
         tuple(libraries),
@@ -146,11 +156,15 @@ def dependencies(data: bytes) -> Dependencies:
     )
 
 
-def _indexes(data: Buffer, number: int) -> Iterator[int]:
-    """A repeated int32, packed or not."""
+def _indexes(data: Buffer, number: int, limit: int) -> Iterator[int]:
+    """A repeated int32, packed or not; more than `limit` of them is an error."""
     for f in fields(data):
         if f.number == number:
-            yield from varints(f.data) if f.wire == LEN else (f.uint,)
+            for value in varints(f.data) if f.wire == LEN else (f.uint,):
+                limit -= 1
+                if limit < 0:
+                    raise ProtoError(f"more than {MAX_LINKS} links between dependencies")
+                yield value
 
 
 # --- BundleConfig {bundletool=1, optimizations=2}; Bundletool {version=2};
