@@ -12,7 +12,9 @@ from watch_rules import (
     Result,
     compare,
     fetch_url,
+    latest_path,
     load_fingerprints,
+    save_fingerprints,
     snapshot_path,
     sources,
     text_of,
@@ -90,10 +92,66 @@ def test_a_changed_page_is_recorded_and_reported_with_a_diff(local: Path) -> Non
     compare(url, "Target API 37.\n", result)
     ((changed, diff),) = result.changed
     assert changed == url and "-Target API 36." in diff and "+Target API 37." in diff
-    assert snapshot_path(url).read_text(encoding="utf-8") == "Target API 37.\n"
+    assert snapshot_path(url).read_text(encoding="utf-8") == "Target API 36.\n"
+    assert latest_path(url).read_text(encoding="utf-8") == "Target API 37.\n"
     assert load_fingerprints()[url] == watch_rules.fingerprint("Target API 37.\n")
     report = watch_rules.report(result, {url: ["rules: android.target_api"]})
     assert "rules: android.target_api" in report and "+Target API 37." in report
+
+
+def test_an_open_pull_request_keeps_its_comparisons(local: Path) -> None:
+    """Each weekly run starts from main, whose fingerprints are the old ones until the pull
+    request is merged. The second run used to find only last week's text, not main's."""
+    url = "https://example.com/rules"
+    compare(url, "Due in August.\n", Result())
+    main = load_fingerprints()
+    for now in ("Due in May.\n", "Due in May.\n", "Due in April.\n"):  # three weeks, still open
+        save_fingerprints(main)
+        result = Result()
+        compare(url, now, result)
+        ((_, diff),) = result.changed
+        assert "-Due in August." in diff and f"+{now.strip()}" in diff
+
+    result = Result()  # merged: main now has the fingerprint of the third week
+    compare(url, "Due in April.\n", result)
+    assert not result.changed and not latest_path(url).exists()
+    compare(url, "Due in March.\n", result)
+    ((_, diff),) = result.changed
+    assert "-Due in April." in diff and "+Due in March." in diff
+
+
+def test_a_merged_change_is_the_text_to_compare_with_next(local: Path) -> None:
+    url = "https://example.com/rules"
+    compare(url, "Due in August.\n", Result())
+    compare(url, "Due in May.\n", Result())  # merged before the next run
+    result = Result()
+    compare(url, "Due in April.\n", result)
+    ((_, diff),) = result.changed
+    assert "-Due in May." in diff and "August" not in diff
+
+
+def test_a_new_page_date_alone_is_not_a_change(local: Path) -> None:
+    url = "https://example.com/rules"
+    page = "<main><p>Target API 36.</p><p>Last updated {} UTC.</p></main>"
+    result = Result()
+    for day in ("2026-11-19", "2026-12-04"):
+        compare(url, text_of(url, page.format(day).encode(), "text/html"), result)
+    assert not result.changed
+    kept = text_of(url, b"<main><p>Last updated 2026-12-04 UTC, with new dates.</p></main>", "")
+    assert "with new dates" in kept  # only the line that is nothing but the date is dropped
+
+
+def test_copies_saved_with_a_page_date_still_compare(local: Path) -> None:
+    """The weekly job's cache holds copies saved before page dates were dropped."""
+    url = "https://example.com/rules"
+    compare(url, "Target API 36.\n", Result())
+    snapshot_path(url).write_text(
+        "Target API 36.\nLast updated 2026-11-19 UTC.\n", encoding="utf-8"
+    )
+    result = Result()
+    compare(url, "Target API 37.\n", result)
+    ((_, diff),) = result.changed
+    assert "-Target API 36." in diff and "Last updated" not in diff
 
 
 def test_a_change_without_the_earlier_text_is_still_reported(local: Path) -> None:
