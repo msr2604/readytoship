@@ -1,5 +1,5 @@
-"""Regression tests for the fifth review of the command line, the reports and the GitHub
-Action: what a hostile file name, baseline or app text can do to a CI run."""
+"""What a hostile file name, baseline or app text can do to a CI run, through the command line,
+the reports and the GitHub Action."""
 
 from __future__ import annotations
 

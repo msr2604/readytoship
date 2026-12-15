@@ -33,6 +33,7 @@ Declare the category and an approved reason in the app's privacy manifest, or up
 ## Limitations
 
 - Use is found from imported symbols and selector names, so code that reaches an API another way, such as `dlsym`, is missed.
+- In an app downloaded from the App Store the selector names are encrypted, so use that shows only there (`systemUptime`, for example) can't be seen. A note says so. The `.ipa` you export for upload isn't encrypted.
 - Apple's documentation asks each framework to declare its own use, but App Store apps are accepted when the app's manifest covers it. Per-framework gaps are therefore notes.
 - Apple doesn't publish how its upload scan works. On the two SDK binaries named in public rejection emails, every category readytoship reported was also in Apple's email (3 of 3); Apple found 3 more in the apps' own code.
 

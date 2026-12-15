@@ -32,7 +32,8 @@ Before opening a pull request, run:
 .venv/bin/mypy src tests scripts
 ```
 
-All four must pass; CI runs them on Linux, macOS and Windows. The tests include
+All four must pass. CI runs them on Linux and Windows for every pull request; a separate macOS
+run after merging reports but does not block. The tests include
 `tests/test_architecture.py`, which enforces the module boundaries described in
 [docs/architecture.md](docs/architecture.md), and `tests/test_docs.py`, which checks that the
 generated documentation is current and that every link in the docs resolves.
@@ -126,6 +127,13 @@ the branch are blocked. A pull request can be merged once the CI checks pass.
 - Keep each pull request to one change, with tests.
 - Describe what changed and why; link the issue.
 - Add a line to the `Unreleased` section of the changelog for anything users will notice.
+
+## AI-assisted changes
+
+Much of readytoship was written with an AI coding assistant, and commits made that way carry a
+`Co-Authored-By` line. The same bar applies however a change was written: a primary source for
+every rule, a test that fails without the change, and an author who has read it and can explain
+it. Please say in the pull request if you used an assistant.
 
 ## Code of conduct
 

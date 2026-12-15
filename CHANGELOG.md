@@ -6,6 +6,22 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.6.3 - 2026-12-15
+
+### Added
+
+- `privacy-manifest`, `usage-descriptions`: a note when an app's code is encrypted, as in a
+  copy downloaded from the App Store. Encryption hides the method names the code calls, so these
+  checks used to pass without saying they had seen only part of it.
+
+### Changed
+
+- `large-screens`: after Google Play's date has passed, the finding says why it stays due
+  rather than a blocker.
+- Docs: the FAQ compares readytoship with APK Analyzer, `zipalign` and Xcode's privacy report;
+  the README names the versions its accuracy figure is for; CONTRIBUTING covers AI-assisted
+  changes.
+
 ## 0.6.2 - 2026-12-04
 
 ### Added

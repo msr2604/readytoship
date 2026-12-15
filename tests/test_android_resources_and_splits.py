@@ -1,4 +1,4 @@
-"""Regression tests for problems a review of the Android side found. Each test names the
+"""Android resource tables, themes, split APKs, bundles and ELF edge cases. Each test names the
 behaviour it pins down; inputs are built here in Python rather than compiled with the SDK."""
 
 from __future__ import annotations

@@ -27,6 +27,7 @@ class Binary:
     names: frozenset[bytes] = frozenset()  # Objective-C selectors (__objc_methname)
     error: str = ""  # why the binary couldn't be parsed; its symbols are then unknown
     partial: bool = False  # the error is about some architecture slices; the others were read
+    encrypted: bool = False  # by the App Store: its selectors can't be read, its symbols can
 
     @staticmethod
     def names_in(data: bytes) -> frozenset[bytes]:
@@ -121,6 +122,11 @@ class IosApp:
         """Binaries whose imports couldn't be read, in full or for some architecture slices;
         checks say they weren't checked."""
         return [b for bundle in self.bundles for b in bundle.binaries if b.error]
+
+    @property
+    def encrypted(self) -> list[Binary]:
+        """Binaries the App Store encrypted; checks say what they couldn't see."""
+        return [b for bundle in self.bundles for b in bundle.binaries if b.encrypted]
 
     @property
     def identity(self) -> Identity:

@@ -10,10 +10,16 @@ counts 2,093,244 rejected submissions.
 
 ## How does it compare with other tools?
 
-Android lint and Xcode check your source while you build, one platform each. Play Console and
-App Store Connect check after you upload. readytoship checks the finished build for both
-stores before you upload, including code that SDKs add, and it also reports rules that haven't
-started yet. Source-code scanners look for patterns in your code; readytoship reads the
+| Tool | Looks at | Good for |
+|---|---|---|
+| Android lint | Your source, as you build | Catching a low target API, and much else, while you code |
+| APK Analyzer, `zipalign -c -P 16`, Google's ELF alignment script | A built APK | Checking 16 KB alignment, with the Android SDK installed |
+| Xcode's privacy report | An archive | Seeing what the privacy manifests in your app declare |
+| Play Console, App Store Connect | The uploaded build | The stores' own verdict |
+
+They are worth using. readytoship adds one check of the finished build for both stores, before
+you upload and without an SDK: it covers code that SDKs add, names the version that fixes a
+known problem, and reports rules that haven't started yet. Source-code scanners look for patterns in your code; readytoship reads the
 compiled manifest, binaries and `Info.plist`, which is what the store sees. Each check's page
 lists what it can't see ([limitations](checks/index.md)).
 

@@ -1,4 +1,5 @@
-"""Regressions from the iOS review of 2026-12-01: each was confirmed with a synthetic app."""
+"""iOS verdicts that are easy to get wrong: which level a finding gets, and which Info.plist or
+SDK copy it is about. Each case was first reproduced with a synthetic app."""
 
 from __future__ import annotations
 

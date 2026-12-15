@@ -17,19 +17,26 @@ _N_SECT_EXT = 0x0F
 
 
 def macho(
-    imports: list[str], defines: tuple[str, ...] = (), extra: bytes = b"", data: bytes = b""
+    imports: list[str],
+    defines: tuple[str, ...] = (),
+    extra: bytes = b"",
+    data: bytes = b"",
+    cryptid: int | None = None,
 ) -> bytes:
     """A 64-bit Mach-O whose symbol table imports `imports` and defines `defines`.
 
     `extra` holds Objective-C selector names (NUL-separated) and is placed in a
     __TEXT,__objc_methname section, as a compiler does. `data` goes into a __DATA section
-    (for example framework metadata that merely contains selector-like strings)."""
+    (for example framework metadata that merely contains selector-like strings). `cryptid` adds
+    the encryption command Xcode writes with 0 and the App Store sets to 1; the caller scrambles
+    `extra` itself."""
     names = list(imports) + list(defines)
     strings = b"\0" + b"".join(n.encode() + b"\0" for n in names)
     sections = [(b"__objc_methname", b"__TEXT", extra), (b"__metadata", b"__DATA", data)]
     header_size, seg_size, sym_size = 32, 72 + 80, 24
-    ncmds = len(sections) + 1
-    sizeofcmds = seg_size * len(sections) + sym_size
+    crypt = b"" if cryptid is None else struct.pack("<6I", 0x2C, 24, 0, 0, cryptid, 0)
+    ncmds = len(sections) + 1 + bool(crypt)
+    sizeofcmds = seg_size * len(sections) + sym_size + len(crypt)
     symoff = header_size + sizeofcmds
     stroff = symoff + 16 * len(names)
     at = stroff + len(strings)
@@ -42,6 +49,7 @@ def macho(
         out += struct.pack("<16s16sQQIIIIIIII", sect, seg, 0, len(body), at, 0, 0, 0, 0, 0, 0, 0)
         at += len(body)
     out += struct.pack("<IIIIII", _LC_SYMTAB, sym_size, symoff, len(names), stroff, len(strings))
+    out += crypt
     strx = 1
     for i, name in enumerate(names):
         ntype = _N_UNDF_EXT if i < len(imports) else _N_SECT_EXT
