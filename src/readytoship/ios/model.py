@@ -52,6 +52,8 @@ class PrivacyManifest:
     path: str  # relative to the .app
     content: Mapping[str, Any] | None  # read-only; None when not a readable property list
     error: str = ""
+    # In the old NeXTSTEP text format, which Apple's tools read and this reader doesn't.
+    unknown_format: bool = False
 
     @property
     def declared(self) -> frozenset[str]:

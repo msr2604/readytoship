@@ -129,6 +129,7 @@ def _events(book: RuleBook) -> list[Event]:
         book.rule("ios.sdk"),
         book.rule("ios.privacy"),
     )
+    native = book.rule("android.native_64bit")
     events = [
         (
             privacy["since"],
@@ -186,6 +187,31 @@ def _events(book: RuleBook) -> list[Event]:
             "Google Play",
             f"Extensions for Play Billing Library {billing['min_version']} end",
             "play-billing",
+        ),
+        (
+            native["since"]["phone"],
+            "Google Play",
+            "32-bit native code needs its 64-bit version",
+            "16kb-pages",
+        ),
+        (
+            pages["new_apps_since"],
+            "Google Play",
+            "New apps must support 16 KB pages",
+            "16kb-pages",
+        ),
+        *(
+            (
+                day,
+                "Google Play",
+                f"{name} apps and updates must support 16 KB pages and ship a 64-bit version of "
+                "32-bit native code",
+                "16kb-pages",
+            )
+            for name, day in (
+                ("Android TV", native["since"]["tv"]),
+                ("Wear OS", native["since"]["wear"]),
+            )
         ),
         (
             pages["deadline"],

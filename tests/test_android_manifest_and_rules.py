@@ -5,12 +5,13 @@ aapt2's protobuf for an App Bundle, so each test can run on both."""
 from __future__ import annotations
 
 import struct
+import time
 import tracemalloc
 import warnings
 import zipfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -515,7 +516,7 @@ def test_32_bit_code_without_its_64_bit_pair_is_a_blocker(
 @pytest.mark.parametrize(
     "changes",
     [
-        {"form_factor": FormFactor.WEAR},
+        {"form_factor": FormFactor.AUTOMOTIVE},
         {"is_split_required": True},
         {"required_split_types": ("base__abi",)},
     ],
@@ -523,9 +524,69 @@ def test_32_bit_code_without_its_64_bit_pair_is_a_blocker(
 def test_the_64_bit_rule_is_a_note_where_it_may_not_hold(
     tmp_path: Path, ctx: Ctx, changes: dict[str, Any]
 ) -> None:
-    """Not a phone app, or a base whose 64-bit code may be in a split that wasn't given."""
+    """A form factor without a published date, or a base whose
+    64-bit code may be in a split that wasn't given."""
     app = _with(_load(tmp_path, _tree(), abis=("armeabi-v7a",)), **changes)
     assert _levels(PageSize().run(app, ctx())) == [Level.NOTE]
+
+
+TV_AND_WEAR = [(FormFactor.TV, date(2026, 8, 1)), (FormFactor.WEAR, date(2026, 9, 15))]
+
+
+@pytest.mark.parametrize(("form", "since"), TV_AND_WEAR)
+def test_tv_and_wear_need_64_bit_and_16_kb_from_their_own_dates(
+    tmp_path: Path, ctx: Ctx, form: FormFactor, since: date
+) -> None:
+    """Google Play refuses them already; both were a note or "due in 2027", and exit 0."""
+    only_32 = _with(_load(tmp_path, _tree(), "aab", abis=("armeabi-v7a",)), form_factor=form)
+    unaligned = load([aab(tmp_path / "u.aab", _proto(_tree()), {"arm64-v8a/x.so": elf([4096])})])
+    unaligned = _with(unaligned, form_factor=form)
+    for app, subject in ((only_32, "64-bit"), (unaligned, "lib/arm64-v8a/x.so")):
+        for today, level in ((since - timedelta(days=1), Level.DUE), (since, Level.BLOCKER)):
+            found = {f.subject.removeprefix("base/"): f for f in PageSize().run(app, ctx(today))}
+            assert found[subject].level is level
+            assert str(since) in found[subject].detail or level is Level.BLOCKER
+            assert found[subject].source.endswith("/17492799")
+
+
+def test_a_new_app_needs_16_kb_support_today(tmp_path: Path, ctx: Ctx) -> None:
+    """Only updates got until February 2027."""
+    path = aab(tmp_path / "a.aab", _proto(_tree()), {"arm64-v8a/x.so": elf([4096])})
+    for new_app, level in ((False, Level.DUE), (True, Level.BLOCKER)):
+        for f in PageSize().run(load([path]), ctx(new_app=new_app)):
+            assert f.level is level
+    below = aab(tmp_path / "b.aab", _proto(_tree(target=34)), {"arm64-v8a/x.so": elf([4096])})
+    assert Level.BLOCKER not in _levels(PageSize().run(load([below]), ctx(new_app=True)))
+
+
+def test_the_oldest_arm_abi_needs_its_64_bit_version_too(tmp_path: Path, ctx: Ctx) -> None:
+    app = _load(tmp_path, _tree(), "aab", abis=("armeabi",))
+    assert _found(PageSize().run(app, ctx())) == {"64-bit": Level.BLOCKER}
+
+
+def test_an_attribute_outside_the_android_namespace_does_nothing(tmp_path: Path, ctx: Ctx) -> None:
+    """Android finds these by resource id, so a plain debuggable="true" isn't one."""
+    plain = A("debuggable", 0, axml.TYPE_BOOLEAN, 1)
+    assert _load(tmp_path, _tree(app=(plain,))).manifest.debuggable is None
+    assert _load(tmp_path, _tree(app=(_flag("debuggable", True),))).manifest.debuggable is True
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_screen_declared_twice_is_reported_once(tmp_path: Path, ctx: Ctx, kind: str) -> None:
+    """Found in a published app: the whole check failed, with exit code 3."""
+    locked = N("activity", (_text("name", "com.acme.app.Main"), _int("screenOrientation", 1)))
+    app = _load(tmp_path, _tree(inside=(locked, locked)), kind)
+    assert _found(LargeScreen().run(app, ctx())).keys() == {"com.acme.app.Main"}
+    assert len(app.manifest.activities) == 1
+
+
+def test_many_permissions_are_looked_up_quickly(tmp_path: Path) -> None:
+    """Each lookup walked the whole list: 16,000 permissions took 25 seconds."""
+    many = tuple(Permission(f"p{i}", max_sdk=20 if i % 2 else None) for i in range(20_000))
+    m = _with(_load(tmp_path, _tree()), permissions=(*many, Permission("p1", 40))).manifest
+    start = time.monotonic()
+    assert sum(m.requests(p.name, 36) for p in many) == 10_001  # p1 is also there up to 40
+    assert time.monotonic() - start < 2
 
 
 def test_the_64_bit_pair_may_be_in_a_split_that_was_not_given(tmp_path: Path, ctx: Ctx) -> None:

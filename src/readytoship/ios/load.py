@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import plistlib
 import re
 import zipfile
@@ -287,7 +288,13 @@ def _require_executable(
     check that looks at code would otherwise call an app fine that nobody read. Other binaries
     that can't be read are left to the checks, which say so in a note."""
     name = info.get("CFBundleExecutable")
-    if not isinstance(name, str) or "/" in name or name not in layout.names:
+    if not isinstance(name, str) or not name:
+        raise LoadError(
+            f"{path}: Info.plist doesn't name the app's executable (CFBundleExecutable)"
+        )
+    if name not in layout.names:
+        raise LoadError(f"{path}: the app's executable {name} (CFBundleExecutable) isn't in it")
+    if "/" in name:
         return
     binary = next((b for b in app.binaries if b.path == name), None)
     if binary is None:
@@ -309,7 +316,9 @@ def _manifest(name: str, data: bytes) -> PrivacyManifest:
     try:
         return PrivacyManifest(name, _plist(data))
     except ValueError as e:
-        return PrivacyManifest(name, None, str(e))
+        # NeXTSTEP text, which Apple's tools read and plistlib doesn't.
+        old_style = _after_leading(data).startswith((b"{", b"/*", b"//"))
+        return PrivacyManifest(name, None, str(e), unknown_format=old_style)
 
 
 def _kind(prefix: str) -> str:
@@ -433,6 +442,32 @@ class _FirstWins(dict[str, Any]):
         self.setdefault(key, value)
 
 
+# What may come before the XML declaration or the root element. Each part starts with a different
+# character and a comment ends at its first "-->", so this takes linear time.
+_LEADING = re.compile(rb"(?:\s+|<!--.*?-->)+", re.DOTALL)
+
+
+def _after_leading(data: bytes) -> bytes:
+    text = data.removeprefix(codecs.BOM_UTF8)
+    lead = _LEADING.match(text)
+    return text[lead.end() :] if lead else text
+
+
+def _xml_plist(data: bytes) -> Any:
+    """An XML property list, read as leniently as Apple's parser does where that is known
+    (`plutil -lint` accepts each of these): space or a comment before the XML declaration, no
+    declaration at all, and bytes that aren't UTF-8, such as Latin-1 in a comment."""
+    try:
+        return plistlib.loads(data)
+    except Exception:
+        text = _after_leading(data)
+        if not text.startswith(b"<"):
+            raise
+        if b"encoding=" not in text[:200] or re.search(rb"encoding=.utf-8", text[:200], re.I):
+            text = text.decode("utf-8", errors="replace").encode()
+        return plistlib.loads(text, fmt=plistlib.FMT_XML)
+
+
 def _plist(data: bytes) -> Mapping[str, Any]:
     """A property list's top-level dictionary, read-only. Anything wrong is a ValueError."""
     try:
@@ -440,7 +475,7 @@ def _plist(data: bytes) -> Mapping[str, Any]:
         # and plistlib the last, so tell plistlib to keep the first. For a repeated key in an
         # XML property list both keep the last.
         binary = data.startswith(b"bplist00")
-        value = plistlib.loads(data, dict_type=_FirstWins if binary else dict)
+        value = plistlib.loads(data, dict_type=_FirstWins) if binary else _xml_plist(data)
         if not isinstance(value, dict):
             raise ValueError("the top level is not a dictionary")
         return freeze(value)  # type: ignore[no-any-return]

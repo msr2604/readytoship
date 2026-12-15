@@ -22,7 +22,8 @@ NATIVE_LIBRARY = "native-library"  # the tag of findings about one library (chec
 _SHOWN = 5  # dependencies named in one finding
 _FILES = Path("caches/modules-2/files-2.1")
 _PART = re.compile(r"(?!\.+$)[A-Za-z0-9_.+-]{1,200}")
-_LIBRARY = re.compile(r"(?:jni|lib)/([^/]+)/([^/]+\.so)")  # in an .aar, or in a .jar
+# In an .aar (the second form is for libraries that C++ code links to), or in a .jar.
+_LIBRARY = re.compile(r"(?:(?:jni|lib)/|prefab/modules/[^/]+/libs/android\.)([^/]+)/([^/]+\.so)")
 
 
 def tracer(app: AndroidApp, gradle_home: Path) -> Enricher:
@@ -67,10 +68,11 @@ class _Origins:
                 self._absent += 1
                 continue
             version = files.joinpath(*parts)
-            # Some dependencies have a folder but no library in it: a multiplatform library
-            # only points at its Android one.
-            self._absent += not version.is_dir()
-            for key in {key for archive in _archives(version) for key in _names(archive)}:
+            archives = list(_archives(version))
+            # A multiplatform library has a .module file that points at its Android one, and no
+            # archive of its own. With neither, Gradle fetched only its description.
+            self._absent += not archives and not _points_elsewhere(version)
+            for key in {key for archive in archives for key in _names(archive)}:
                 self._holders.setdefault(key, []).append(i)
 
     def trace(self, finding: Finding) -> Finding:
@@ -150,6 +152,13 @@ def _archives(version: Path) -> Iterator[Path]:
                 yield from (f for f in folder.iterdir() if f.suffix in (".aar", ".jar"))
     except OSError:
         return
+
+
+def _points_elsewhere(version: Path) -> bool:
+    try:
+        return any(version.glob("*/*.module"))
+    except OSError:
+        return False
 
 
 def _names(archive: Path) -> Iterator[tuple[str, str]]:

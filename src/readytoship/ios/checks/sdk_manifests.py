@@ -72,6 +72,9 @@ class SdkManifests:
                 container = _container(resources.path, hosts)
                 where, had = found.get((container, sdk), (resources.path, False))
                 found[(container, sdk)] = (where, had or resources.has_manifest)
+        # A framework is the SDK. A resource bundle only has its name: Charts.bundle can be the
+        # app's own folder.
+        certain = {(b.host, b.name) for b in app.bundles if b.kind == "framework"}
         if not found:
             return [
                 Finding(
@@ -96,7 +99,7 @@ class SdkManifests:
         return [
             Finding(
                 self.info.id,
-                Level.BLOCKER if ctx.new_app else Level.NOTE,
+                Level.BLOCKER if ctx.new_app and (container, sdk) in certain else Level.NOTE,
                 subject=f"sdk:{sdk}" if not container else f"{container}:sdk:{sdk}",
                 title=f"{sdk} is on Apple's list{_as(sdk, listed)} but ships without a privacy "
                 f"manifest ({where}).",
