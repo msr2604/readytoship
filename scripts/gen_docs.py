@@ -357,29 +357,19 @@ def readme_checks(infos: list[CheckInfo]) -> list[str]:
 
 
 def readme(book: RuleBook, infos: list[CheckInfo]) -> str:
-    """README.md with its list of checks and its "Next store changes" table refreshed: the
-    rules dated after the rule data was last checked against its sources."""
+    """README.md with its list of checks and its next store change refreshed: the first rule
+    dated after the rule data was last checked against its sources."""
     checked = max(c for k in book.sections() if (c := book.rule(k).checked) is not None)
     upcoming = [e for e in _events(book) if e[0] > checked]
-    # Both stores: Google's dated rules, then Apple's changes that come with its next SDK.
-    rows = [
-        "| When | Store | Change | Check |",
-        "|---|---|---|---|",
-        *(
-            f"| {e[0]:%B %Y} | {e[1]} | {e[2]} | [`{e[3]}`](docs/checks/{e[3]}.md) |"
-            if len(e) > 4
-            else f"| {e[0]} | {e[1]} | {e[2]} | [`{e[3]}`](docs/checks/{e[3]}.md) |"
-            for e in upcoming
-        ),
-        *(
-            f"| {when} | {store} | {change} | [`{check}`](docs/checks/{check}.md) |"
-            for when, store, change, check in _sdk_changes(book)
-            if store == "App Store"
-        ),
-    ]
+    if upcoming:
+        e = upcoming[0]
+        when = f"{e[0]:%B %Y}" if len(e) > 4 else f"{e[0].day} {e[0]:%B %Y}"
+        line = f"**Next:** {when}, {e[1]}: {e[2]} ([`{e[3]}`](docs/checks/{e[3]}.md))."
+    else:
+        line = "**Next:** no dated store change is known yet."
     text = README.read_text(encoding="utf-8")
     text = _between(text, _CHECKS_START, _CHECKS_END, readme_checks(infos))
-    return _between(text, _START, _END, rows)
+    return _between(text, _START, _END, [line])
 
 
 def render() -> dict[Path, str]:
