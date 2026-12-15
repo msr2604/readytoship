@@ -100,6 +100,9 @@ The `Fix` line names the owner, for example `Fix [sdk:React Native]:`, and, when
 knows it, the SDK version that fixes the problem. Upgrade the SDK, or ask its maintainers.
 Until then, a baseline keeps the finding from failing your builds.
 
+For a native library in an App Bundle, `--gradle-home ~/.gradle` also names the Maven dependency
+it comes from and the one that brings it in ([example](ci.md#which-dependency-ships-a-library)).
+
 ## How current are the rules?
 
 readytoship doesn't update itself, and never connects to the network. The rules are data in

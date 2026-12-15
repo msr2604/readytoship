@@ -122,6 +122,7 @@ def _events(book: RuleBook) -> list[Event]:
     t = book.rule("android.target_api")
     phone, wear, auto, tv, xr = t["phone"], t["wear"], t["automotive"], t["tv"], t["xr"]
     screens = book.rule("android.large_screen")
+    billing = book.rule("android.play_billing")
     pages, sdk, privacy = (
         book.rule("android.page_size"),
         book.rule("ios.sdk"),
@@ -164,6 +165,20 @@ def _events(book: RuleBook) -> list[Event]:
             "Google Play",
             f"Extensions to the API {phone['level']} requirement end",
             "target-api",
+        ),
+        (
+            billing["deadline"],
+            "Google Play",
+            f"Apps with Play Billing must use version {billing['min_version']} of the library or "
+            f"later (extensions to {billing['extension_until']})",
+            "play-billing",
+        ),
+        (
+            billing["next_deadline"],
+            "Google Play",
+            f"Apps with Play Billing must use version {billing['next_version']} of the library or "
+            "later",
+            "play-billing",
         ),
         (
             pages["deadline"],

@@ -8,11 +8,24 @@ All notable changes to readytoship are listed here. The format follows
 
 ### Added
 
+- `play-billing` (Android): a Play Billing Library version that Google Play no longer accepts, or
+  stops accepting on a known date.
+- `exported-components` (Android): a component with an intent filter and no `android:exported`,
+  which can't be installed on Android 12 and later.
+- `--new-app`: for an app's first submission. `uiwebview` and `sdk-manifests` findings become
+  blockers, because those rules bind new apps.
+- `--gradle-home DIR`: for an App Bundle, names the Maven dependency a failing native library
+  comes from and the dependency that brings it in.
 - `readytoship checklist`: the 3 foldable screenshots Google Play requires of apps and games
   from April 2027.
 
 ### Changed
 
+- `16kb-pages`: each finding says which condition failed (`LOAD` alignment, the end of the RELRO
+  region, or the offset in the APK) and gives the fix for that one. Titles are unchanged, so
+  baselines still match.
+- `sdk-manifests`: OpenSSL is recognised when it ships as `Libssl` and `Libcrypto`.
+- JSON report: `new_app` says whether `--new-app` was given.
 - Rule data re-read against its sources on 2026-12-15 after 13 pages changed. No deadline, API
   level or limit moved. The deadlines page now says that games need foldable screenshots too
   and have their own quality guidelines.

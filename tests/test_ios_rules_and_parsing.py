@@ -3,6 +3,7 @@ within bounds. Each case was first reproduced with a synthetic app."""
 
 from __future__ import annotations
 
+import json
 import plistlib
 import random
 import struct
@@ -15,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from ios_helpers import app_files, fat, info, macho, manifest, write_app, write_ipa
+from readytoship.cli import main
 from readytoship.core import Context, Finding, Level, LoadError, RuleBook
 from readytoship.ios.checks import (
     IpadMultitasking,
@@ -295,6 +297,8 @@ def test_sdk_aliases_point_at_names_on_apples_list() -> None:
         "absl": "Abseil",
         "path_provider_foundation": "path_provider_ios",
         "sqflite_darwin": "sqflite",
+        "Libssl": "OpenSSL",
+        "Libcrypto": "OpenSSL",
     }
     assert set(aliases.values()) <= listed and not set(aliases) & listed
 
@@ -749,3 +753,37 @@ def test_a_build_for_upload_is_not_encrypted(tmp_path: Path, ctx: Ctx, cryptid: 
 def test_encryption_of_one_slice_counts_and_bad_slices_do_not() -> None:
     assert macho_mod.is_encrypted(fat(macho([]), macho([], cryptid=1)))
     assert not macho_mod.is_encrypted(fat(macho([], cryptid=0), b"not a slice"))
+
+
+# --- a first submission -------------------------------------------------------------------
+
+
+def test_new_app_rules_block_only_when_the_user_says_the_app_is_new(
+    tmp_path: Path, ctx: Ctx
+) -> None:
+    files = {
+        "Example": macho([WEB_VIEW, *_classes("NSUserDefaults")]),
+        "Frameworks/Libssl.framework/Libssl": macho([]),
+    }
+    app = _app(tmp_path, files)
+    for new_app, web_view, sdk in (
+        (False, Level.DUE, Level.NOTE),
+        (True, Level.BLOCKER, Level.BLOCKER),
+    ):
+        context = ctx(new_app=new_app)
+        assert _levels(UIWebViewUse().run(app, context)) == [web_view]
+        (f,) = SdkManifests().run(app, context)
+        assert f.level is sdk and "Libssl is on Apple's list as OpenSSL" in f.title
+        # Apps first released after the rule were accepted without the declaration.
+        assert Level.BLOCKER not in _levels(PrivacyManifest().run(app, context))
+
+
+def test_the_report_says_it_judged_a_new_app(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _app(tmp_path, {"Example": macho([WEB_VIEW])})
+    path = str(tmp_path / "Example.app")
+    assert main(["check", path, "--new-app", "--only", "uiwebview"]) == 1
+    assert "judged as a new app" in capsys.readouterr().out
+    assert main(["check", path, "--only", "uiwebview", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["new_app"] is False

@@ -88,6 +88,10 @@ def _check(args: argparse.Namespace) -> int:
 
     built_with = advice.frameworks(support.platform, app.facts())
     enrichers: list[Enricher] = [advice.advisor(built_with)]
+    if args.gradle_home is not None:
+        if support.trace is None:
+            raise UsageError("--gradle-home is for Android App Bundles")
+        enrichers.append(support.trace(app, args.gradle_home.expanduser()))
     if accepted is not None:
         baseline_app, ids = accepted
         this_app = f"{app.identity.platform.value}:{app.identity.app_id}"
@@ -95,7 +99,7 @@ def _check(args: argparse.Namespace) -> int:
             raise UsageError(f"{args.baseline} is a baseline for {baseline_app}, not {this_app}")
         enrichers.append(baseline.suppressor(ids))
 
-    ctx = Context(today=args.as_of or _today(), rules=RuleBook.load())
+    ctx = Context(today=args.as_of or _today(), rules=RuleBook.load(), new_app=args.new_app)
     report = run(app, checks, ctx, enrichers)
 
     if args.format == "json":
@@ -296,6 +300,18 @@ def _parser() -> argparse.ArgumentParser:
         type=_date,
         metavar="YYYY-MM-DD",
         help="judge deadlines as of this day (default: today, in UTC)",
+    )
+    c.add_argument(
+        "--new-app",
+        action="store_true",
+        help="this is the app's first submission: apply the rules that bind new apps only",
+    )
+    c.add_argument(
+        "--gradle-home",
+        type=Path,
+        metavar="DIR",
+        help="name the dependency each failing native library comes from, using the Gradle cache "
+        "in DIR (usually ~/.gradle); needs an .aab",
     )
     c.add_argument("--only", action="append", metavar="CHECK[,CHECK]", help="run only these checks")
     c.add_argument("--skip", action="append", metavar="CHECK[,CHECK]", help="skip these checks")

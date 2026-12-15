@@ -45,6 +45,7 @@ def to_dict(report: Report, frameworks: Sequence[str] = ()) -> dict[str, Any]:
             "frameworks": list(frameworks),
         },
         "as_of": report.ctx.today.isoformat(),
+        "new_app": report.ctx.new_app,
         "checks": [{"id": i.id, "title": i.title, "rules": list(i.rules)} for i in report.checks],
         "findings": [finding_dict(f) for f in report.findings],
         "suppressed": [finding_dict(f) for f in report.suppressed],

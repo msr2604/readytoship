@@ -167,6 +167,25 @@ For example, Google Play's 16 KB page deadline of 2027-02-01:
 readytoship check app-release.aab --as-of 2027-02-01 --fail-on due
 ```
 
+## Which dependency ships a library
+
+When a native library from an SDK fails the 16 KB check, `--gradle-home` names the dependency
+it is in and the one that brings that in. Run it in the job that built the bundle, where the
+Gradle cache is:
+
+```bash
+readytoship check app-release.aab --gradle-home ~/.gradle
+```
+
+```text
+It comes from com.ads:core:1.2, which com.ads:sdk:1.0 brings in.
+```
+
+## First submission
+
+Some rules bind new apps only, and a build can't show whether the app is new. Add `--new-app`
+until the app's first version is on the store.
+
 ## Reproducible results
 
 readytoship reads only the files it is given and keeps no history, so the same build checked

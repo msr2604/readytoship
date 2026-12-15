@@ -21,7 +21,8 @@ DOC = CheckDoc(
     why="Apple requires a listed SDK's privacy manifest (and a signature for binary SDKs) in "
     "new apps and in updates that add the SDK; App Store Connect refuses those uploads "
     "(ITMS-91061). An update to an app that already shipped the SDK is not refused, so this is "
-    "a note: the build can't show whether the app is new or the SDK newly added.",
+    "a note: the build can't show whether the app is new or the SDK newly added. With "
+    "`--new-app` it is a blocker.",
     fix="Update the SDK to a version that includes `PrivacyInfo.xcprivacy`.",
     example="""[NOTE] sdk-manifests: Listed third-party SDKs ship privacy manifests
   - (note) Kingfisher is on Apple's list but ships without a privacy manifest (Kingfisher_Kingfisher.bundle).
@@ -94,7 +95,7 @@ class SdkManifests:
         return [
             Finding(
                 self.info.id,
-                Level.NOTE,
+                Level.BLOCKER if ctx.new_app else Level.NOTE,
                 subject=f"sdk:{sdk}" if not container else f"{container}:sdk:{sdk}",
                 title=f"{sdk} is on Apple's list{_as(sdk, listed)} but ships without a privacy "
                 f"manifest ({where}).",

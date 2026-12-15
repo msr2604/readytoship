@@ -34,6 +34,8 @@ Android and iOS files can't be mixed in one run.
 | `--json` | | Same as `--format json`. |
 | `--fail-on LEVEL` | `blocker` | Exit `1` when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
 | `--as-of YYYY-MM-DD` | today (UTC) | Judge deadlines as of this day. The date must be written exactly as `YYYY-MM-DD`. |
+| `--new-app` | | This is the app's first submission: rules that bind new apps only (`uiwebview`, `sdk-manifests`) become blockers. A build can't show whether the app is new. |
+| `--gradle-home DIR` | | Name the dependency each failing native library comes from, and the one that brings it in. Needs an `.aab` and the Gradle cache that built it, usually `~/.gradle`. |
 | `--only CHECK[,CHECK]` | all | Run only these checks. Repeatable. |
 | `--skip CHECK[,CHECK]` | none | Skip these checks. Repeatable. |
 | `--write-baseline FILE` | | Save this run's findings, with their levels, as a baseline. The run then exits `0` (or `3` if a check failed), since the findings are now accepted. |
@@ -106,6 +108,7 @@ The code is the same when nothing reads the report to its end, as in
 
 ## Files and network
 
-readytoship reads only the files you pass. It writes only the report (to standard output) and,
+readytoship reads only the files you pass and, with `--gradle-home`, the names of the files
+inside the libraries in that Gradle cache. It writes only the report (to standard output) and,
 with `--write-baseline`, the baseline file. It never connects to the network and keeps no
 history or settings.

@@ -1,10 +1,12 @@
 {
+ "https://developer.android.com/about/versions/12/behavior-changes-12": "1b4950d16b823be53fe986a5f2d4dacf29f2233d15f591a1c319b2fcc0a3bf52",
  "https://developer.android.com/about/versions/16/behavior-changes-16": "7613a3054b81f87aa9a3dd8c953af4767002677695b7428945a7c686edb80dc9",
  "https://developer.android.com/blog/posts/elevating-game-quality-foldables-large-screens-google-play": "388db7ce0b992f72e95d11752416bb7afa4f9dfc3d1dd90fb01d1272fb58a0a1",
  "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards": "e3432cf756e835533969a2e52b92a703d4d2bda83db998fed1f41d7a0d171015",
  "https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability": "46876a29939c933dc14fe63b41a3eb490288f7eab4c52742e29765eb866be703",
  "https://developer.android.com/develop/background-work/services/fgs/service-types": "31cb1fa72425dda2e8d9fee5eb79d86680faa8744d27a3693e10d80de6c5650d",
  "https://developer.android.com/develop/background-work/services/fgs/timeout": "35ba09925bc839f961b56e8d544110ae425c438ef5c7e9aa5fe479eb4e5b3fda",
+ "https://developer.android.com/google/play/billing/deprecation-faq": "2fcd03dd8c732e99166f7092d055c37c3a5851b1a1cb9cc84bde41a2da7731cf",
  "https://developer.android.com/google/play/requirements/64-bit": "32cb789f4962640db69b7dfc58ece6198be27a9d1713821825c26e7ba64fb576",
  "https://developer.android.com/guide/practices/page-sizes": "af27204ce0fad409822b8a2eb4056ee5eb0748cb91e33ddc2b9c83fb3fe440d6",
  "https://developer.android.com/guide/topics/manifest/application-element": "7d3ef345804af6aa11855001d75f37e58b08eadc790457fddd87ad112eab27ff",

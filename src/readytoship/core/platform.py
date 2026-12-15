@@ -10,6 +10,7 @@ from typing import Any
 
 from readytoship.core.artifact import Artifact, Platform
 from readytoship.core.check import Check
+from readytoship.core.engine import Enricher
 
 
 class LoadError(ValueError):
@@ -27,6 +28,8 @@ class PlatformSupport:
     suffixes: frozenset[str]  # lower-case, e.g. {".apk", ".aab"}
     load: Callable[[Sequence[Path]], Artifact]
     checks: tuple[Check[Any], ...]
+    # Names the dependency behind a finding, given the app and a Gradle user home (Android only).
+    trace: Callable[[Any, Path], Enricher] | None = None
 
     def accepts(self, path: Path) -> bool:
         return path.suffix.lower() in self.suffixes

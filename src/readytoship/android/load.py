@@ -38,6 +38,8 @@ LIB_MAX = 1024 * 1024  # real libraries put program headers at byte 64
 LIBS_BUDGET = 64 * 1024 * 1024
 MANIFEST_MAX = 16 * 1024 * 1024
 RESOURCES_MAX = 64 * 1024 * 1024
+DEPENDENCIES_MAX = 16 * 1024 * 1024
+_DEPENDENCIES = "BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb"
 
 
 def load(paths: Sequence[Path]) -> AndroidApp:
@@ -149,6 +151,10 @@ def load_bundle(path: Path) -> AndroidApp:
             version: str | None = bundle.bundletool_version(config) or None
         except (LoadError, bundle.ProtoError):
             alignment, version = None, None
+        try:
+            listed = bundle.dependencies(_read(zf, _DEPENDENCIES, DEPENDENCIES_MAX))
+        except (LoadError, bundle.ProtoError):
+            listed = None
         split_styles = [t for module, t in tables.items() if module != "base" and t is not None]
         opt_outs, maybe = _opt_outs(tables.get("base"), split_styles)
         configs = _XmlConfigs()
@@ -160,6 +166,7 @@ def load_bundle(path: Path) -> AndroidApp:
         is_bundle=True,
         bundle_alignment=alignment,
         bundletool_version=version,
+        dependencies=listed,
         edge_to_edge_opt_outs=opt_outs,
         edge_to_edge_maybe=maybe,
         network_configs=tuple(configs.network),
@@ -320,6 +327,12 @@ def _with_features(
         )
         if permissions
         else base.permissions,
+        unexported=merged(
+            [*base.unexported, *(c for m in features for c in m.unexported)], by_name
+        ),
+        billing_version=next(
+            (m.billing_version for m in (base, *features) if m.billing_version is not None), None
+        ),
     )
 
 

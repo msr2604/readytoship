@@ -8,6 +8,7 @@ from readytoship.android.model import (
     REFERENCE,
     RESIZE_OPT_OUT,
     Activity,
+    Component,
     FormFactor,
     Manifest,
     Permission,
@@ -142,7 +143,33 @@ def from_tree(root: axml.Element) -> Manifest:
         test_only=_bool(app, "testOnly"),
         max_sdk=_int(uses_sdk, "maxSdkVersion"),
         by_reference=by_reference,
+        unexported=_unexported(app, package),
+        billing_version=_billing_version(app),
     )
+
+
+COMPONENTS = ("activity", "activity-alias", "service", "receiver")
+BILLING_VERSION = "com.google.android.play.billingclient.version"
+
+
+def _unexported(app: axml.Element | None, package: str) -> tuple[Component, ...]:
+    """A value set through a resource reference still counts as set."""
+    if app is None:
+        return ()
+    return tuple(
+        Component(tag, _full(_str(el, "name") or "?", package))
+        for tag in COMPONENTS
+        for el in app.find_all(tag)
+        if "exported" not in el.attrs and el.find("intent-filter") is not None
+    )
+
+
+def _billing_version(app: axml.Element | None) -> str | None:
+    for el in app.find_all("meta-data") if app is not None else []:
+        if _str(el, "name") == BILLING_VERSION:
+            value = _int(el, "value")
+            return _str(el, "value") or (str(value) if value is not None else "")
+    return None
 
 
 # FileProvider classes; apps may also subclass them under their own name.

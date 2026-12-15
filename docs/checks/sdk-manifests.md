@@ -17,7 +17,7 @@ Recognises the SDKs on Apple's list of commonly used third-party SDKs, as embedd
 
 ## Why it matters
 
-Apple requires a listed SDK's privacy manifest (and a signature for binary SDKs) in new apps and in updates that add the SDK; App Store Connect refuses those uploads (ITMS-91061). An update to an app that already shipped the SDK is not refused, so this is a note: the build can't show whether the app is new or the SDK newly added.
+Apple requires a listed SDK's privacy manifest (and a signature for binary SDKs) in new apps and in updates that add the SDK; App Store Connect refuses those uploads (ITMS-91061). An update to an app that already shipped the SDK is not refused, so this is a note: the build can't show whether the app is new or the SDK newly added. With `--new-app` it is a blocker.
 
 ## Example
 

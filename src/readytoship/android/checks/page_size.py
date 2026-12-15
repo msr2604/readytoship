@@ -9,10 +9,20 @@ from readytoship.android.formats import elf
 from readytoship.android.model import AndroidApp, FormFactor, NativeLib, PageAlignment
 from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
 
-FIX = (
-    "Rebuild with NDK r28+ (or link with -Wl,-z,max-page-size=16384), update prebuilt "
-    "libraries from SDKs, and package with AGP 8.5.1+."
+REBUILD = (
+    "Rebuild with NDK r28+ (or link with -Wl,-z,max-page-size=16384), or update the SDK that "
+    "ships the library."
 )
+REPACKAGE = "Package with AGP 8.5.1+, or run zipalign -P 16 before signing."
+# What can be wrong with a library, worst first: the sentence that explains it, and its fix.
+UNREADABLE = ("Its ELF headers can't be read.", REBUILD)
+LOAD = ("Its LOAD segments are aligned to less than 16 KB.", REBUILD)
+RELRO = (
+    "Its RELRO region ends inside a 16 KB page, so the linker makes the data after it read-only "
+    "too, and the first write to that data crashes the app.",
+    REBUILD,
+)
+OFFSET = ("It is stored in the APK at an offset that isn't a multiple of 16 KB.", REPACKAGE)
 
 
 DOC = CheckDoc(
@@ -37,7 +47,7 @@ DOC = CheckDoc(
     "readytoship recognises the library, the finding names the SDK version that fixes it.",
     example="""[DUE] 16kb-pages: Native code supports 16 KB memory pages
   - (due) libreactnativejni.so (arm64-v8a) doesn't support 16 KB pages.
-      Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
+      Its LOAD segments are aligned to less than 16 KB. Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
       Fix [sdk:React Native]: Upgrade to React Native 0.77 or newer, which ships 16 KB page support.""",
     limitations=(
         "When only some of an app's split APKs are given and none holds native code for a "
@@ -88,17 +98,19 @@ class PageSize:
 
         findings = []
         for lib in libs:
-            evidence = _problems(lib, alignment)
-            if evidence:
+            problems = _problems(lib, alignment)
+            if problems:
+                causes = list(dict.fromkeys(cause for cause, _ in problems))
                 findings.append(
                     Finding(
                         self.info.id,
                         level,
                         subject=lib.path,
                         title=f"{lib.name} ({lib.abi}) doesn't support 16 KB pages.",
-                        detail=when,
-                        evidence=evidence,
-                        fix=FIX,
+                        # The title stays as it was before 0.7.0: baselines match it.
+                        detail=" ".join([*(text for text, _ in causes), when]),
+                        evidence=tuple(evidence for _, evidence in problems),
+                        fix=" ".join(dict.fromkeys(fix for _, fix in causes)),
                         source=rule.source,
                         tags=("native-library",),
                     )
@@ -236,29 +248,27 @@ class PageSize:
         )
 
 
-def _problems(lib: NativeLib, alignment: int) -> tuple[Evidence, ...]:
+Cause = tuple[str, str]
+
+
+def _problems(lib: NativeLib, alignment: int) -> list[tuple[Cause, Evidence]]:
     if not lib.data.startswith(b"\x7fELF"):
-        return ()  # a script or archive named .so so Android unpacks it; never loaded
+        return []  # a script or archive named .so so Android unpacks it; never loaded
     try:
         parsed = elf.parse(lib.data)
     except elf.ElfError as e:
-        return (Evidence("elf", f"unreadable ELF headers ({e})", lib.path),)
-    found = []
+        return [(UNREADABLE, Evidence("elf", f"unreadable ELF headers ({e})", lib.path))]
+    found: list[tuple[Cause, Evidence]] = []
     low = [s.align for s in parsed.load_segments if s.align < alignment]
     if low:
-        found.append(
-            Evidence("elf", f"LOAD segment aligned to {min(low)} bytes, need {alignment}", lib.path)
-        )
-    found += [Evidence("elf", text, lib.path) for text in _relro_problems(parsed, alignment)]
+        text = f"LOAD segment aligned to {min(low)} bytes, need {alignment}"
+        found.append((LOAD, Evidence("elf", text, lib.path)))
+    for text in _relro_problems(parsed, alignment):
+        found.append((RELRO, Evidence("elf", text, lib.path)))
     if not lib.compressed and lib.data_offset is not None and lib.data_offset % alignment:
-        found.append(
-            Evidence(
-                "zip",
-                f"stored uncompressed at offset {lib.data_offset}, not a multiple of {alignment}",
-                lib.path,
-            )
-        )
-    return tuple(found)
+        text = f"stored uncompressed at offset {lib.data_offset}, not a multiple of {alignment}"
+        found.append((OFFSET, Evidence("zip", text, lib.path)))
+    return found
 
 
 _ABI_NAMES = {"armeabi-v7a", "armeabi", "x86", "x86_64", "arm64-v8a", "riscv64"}

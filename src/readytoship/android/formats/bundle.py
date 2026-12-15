@@ -8,10 +8,19 @@ used below names its fields so the mapping can be checked against those files.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 from readytoship.android.formats import arsc, axml
-from readytoship.android.formats.protobuf import Buffer, Field, ProtoError, fields, first
-from readytoship.android.model import PageAlignment
+from readytoship.android.formats.protobuf import (
+    LEN,
+    Buffer,
+    Field,
+    ProtoError,
+    fields,
+    first,
+    varints,
+)
+from readytoship.android.model import Dependencies, MavenLibrary, PageAlignment
 from readytoship.core.guard import guarded
 
 MAX_DEPTH = 256  # real manifests nest a few levels; this bounds recursion on crafted input
@@ -19,6 +28,7 @@ MAX_DEPTH = 256  # real manifests nest a few levels; this bounds recursion on cr
 __all__ = [
     "ProtoError",
     "bundletool_version",
+    "dependencies",
     "page_alignment",
     "read_styles",
     "read_xml",
@@ -99,6 +109,48 @@ def _primitive(data: Buffer) -> tuple[int, int]:
         if f.number == 8:
             return axml.TYPE_BOOLEAN, 1 if f.uint else 0
     return axml.TYPE_INT_DEC, 0
+
+
+# --- AppDependencies {library=1, library_dependencies=2, module_dependencies=3};
+# --- Library {maven_library=1}; MavenLibrary {group_id=1, artifact_id=2, version=5};
+# --- LibraryDependencies {library_index=1, library_dep_index=2};
+# --- ModuleDependencies {module_name=1, dependency_index=2}
+
+
+@guarded(ProtoError)
+def dependencies(data: bytes) -> Dependencies:
+    """BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb (bundletool's
+    app_dependencies.proto). Positions that point outside the list are dropped."""
+    libraries: list[MavenLibrary] = []
+    uses: dict[int, tuple[int, ...]] = {}
+    direct: set[int] = set()
+    for f in fields(data):
+        if f.number == 1:  # one that isn't from Maven keeps its place in the list, without a name
+            maven = first(f.data, 1)
+            text = (
+                {g.number: g.text for g in fields(maven.data) if g.number in (1, 2, 5)}
+                if (maven is not None)
+                else {}
+            )
+            libraries.append(MavenLibrary(text.get(1, ""), text.get(2, ""), text.get(5, "")))
+        elif f.number == 2:
+            index = first(f.data, 1)  # left out when it is 0
+            uses[index.uint if index is not None else 0] = tuple(_indexes(f.data, 2))
+        elif f.number == 3:
+            direct.update(_indexes(f.data, 2))
+    count = len(libraries)
+    return Dependencies(
+        tuple(libraries),
+        {i: tuple(d for d in deps if d < count) for i, deps in uses.items() if i < count},
+        frozenset(d for d in direct if d < count),
+    )
+
+
+def _indexes(data: Buffer, number: int) -> Iterator[int]:
+    """A repeated int32, packed or not."""
+    for f in fields(data):
+        if f.number == number:
+            yield from varints(f.data) if f.wire == LEN else (f.uint,)
 
 
 # --- BundleConfig {bundletool=1, optimizations=2}; Bundletool {version=2};

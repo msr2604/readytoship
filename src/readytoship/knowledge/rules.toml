@@ -53,6 +53,24 @@ exempt_max_sdk = 27
 source = "https://developer.android.com/google/play/requirements/64-bit"
 checked = 2026-12-15
 
+[android.play_billing]
+# "All new apps and updates to existing apps must use Billing Library version 8 or later", with
+# extensions on request. Each version has a two-year cycle, so the next one is already dated.
+min_version = 8
+deadline = 2026-08-31
+extension_until = 2026-11-01
+next_version = 9
+next_deadline = 2027-08-31
+source = "https://developer.android.com/google/play/billing/deprecation-faq"
+checked = 2026-12-15
+
+[android.exported]
+# An activity, service or receiver with an intent filter must set android:exported in apps that
+# target API 31+, or the app can't be installed on Android 12 and later.
+applies_from_target = 31
+source = "https://developer.android.com/about/versions/12/behavior-changes-12"
+checked = 2026-12-15
+
 [android.edge_to_edge]
 # Apps targeting API 35+ are drawn edge to edge. The theme attribute
 # android:windowOptOutEdgeToEdgeEnforcement opts out; for apps that target API 36 it is
@@ -371,6 +389,10 @@ path_provider_foundation = "path_provider_ios"
 # sqflite 2.4.0 changelog: "Make sqflite a federated plugin including sqflite_android and
 # sqflite_darwin (iOS/macOS) plugins" (github.com/tekartik/sqflite/blob/master/sqflite/CHANGELOG.md).
 sqflite_darwin = "sqflite"
+# MPVKit ships OpenSSL as two frameworks: the package "openssl" has the binary targets Libssl
+# and Libcrypto (github.com/mpvkit/openssl-build/blob/main/Package.swift).
+Libssl = "OpenSSL"
+Libcrypto = "OpenSSL"
 
 [ios.privacy.reasons]
 # Approved reason codes per category (NSPrivacyAccessedAPIType, Apple's possible values).
