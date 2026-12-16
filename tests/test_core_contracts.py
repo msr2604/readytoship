@@ -344,6 +344,12 @@ def test_colour_is_only_on_readytoships_own_words() -> None:
     assert painted == ["NOT READY", "BLOCKER", "NOTE"]
 
 
+def test_a_markdown_finding_is_one_line() -> None:
+    """A GitHub run summary turns each line break into a <br>, which doubled the gaps."""
+    out = markdown.render(_run(_f("X.", detail="Why.", fix="Do this.", source="https://a.test")))
+    assert "- **X.** `demo`<br>Why.<br>Fix: Do this.<br>[Rule](https://a.test)" in out.splitlines()
+
+
 # GitHub turns each of these into a link, a mention, an emoji or maths, even with the special
 # character escaped. An element around that character is what stops it (tried on GitHub's API).
 LIVE = {

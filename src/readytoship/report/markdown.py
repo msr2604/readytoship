@@ -67,7 +67,8 @@ def _group(group: Sequence[Finding]) -> str:
         lines.append(f"Fix{f' ({escape(owner)})' if owner else ''}: {escape(first.fix)}")
     if first.source:
         lines.append(f"[Rule]({first.source})")
-    return "- " + "<br>\n  ".join(lines)
+    # All on one line: a run summary turns a line break into one more <br>.
+    return "- " + "<br>".join(lines)
 
 
 def _folded(summary: str, body: str) -> str:
