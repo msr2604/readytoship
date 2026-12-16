@@ -5,7 +5,7 @@ Google Play's level, native code that isn't ready for 16 KB pages, or large-scre
 
 There are two runs over the same 3,264 apps, and their numbers differ a little:
 
-| Run | What it counts | Results | Data in the [study dataset](https://doi.org/10.5281/zenodo.24734295) |
+| Run | What it counts | Results | Data in the [study dataset](https://doi.org/10.5281/zenodo.24734294) |
 |---|---|---|---|
 | Original, 2026-11-30 | Facts the first scanner recorded for each APK, counted with the definitions in `summarize.py`. These are not the verdicts of readytoship's current checks. | [RESULTS-2026-11-30.md](RESULTS-2026-11-30.md) | `data/fdroid/scan.jsonl` |
 | Re-run, 2026-12-01 | Verdicts of the six Android checks in readytoship 0.5.1: `target-api`, `16kb-pages`, `large-screens`, `edge-to-edge`, `foreground-services`, `play-permissions`. | `data/fdroid/v0.5.1/RESULTS.md` in the dataset; it is not in this repository | `data/fdroid/v0.5.1/scan.jsonl` |
@@ -88,4 +88,4 @@ What changed in the scanner:
 Run of 2026-12-01: all 3,264 APKs were still served by f-droid.org; none returned 404 and no
 app failed to scan. One `resources.arsc` above the loader's 64 MB limit could not be read
 (edge-to-edge reports that, as the CLI does). Results: `data/fdroid/v0.5.1/RESULTS.md` in the
-study dataset ([DOI 10.5281/zenodo.24734295](https://doi.org/10.5281/zenodo.24734295)).
+study dataset ([DOI 10.5281/zenodo.24734294](https://doi.org/10.5281/zenodo.24734294)).
