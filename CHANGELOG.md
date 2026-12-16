@@ -56,8 +56,6 @@ All notable changes to readytoship are listed here. The format follows
 - `upload-settings`: the iPhone part of a watch-only app was a blocker for having no launch screen.
 - Android attributes written without the `android:` namespace, which Android ignores, no longer
   count.
-- `--gradle-home` no longer says the app built a library when the cache holds only a dependency's
-  description, and finds libraries in an AAR's prefab folder.
 - `large-screens` failed when a manifest declares the same activity twice.
 - A manifest with many thousands of permissions took up to 25 seconds.
 - A crafted manifest or resource table of a few KB could use hundreds of MB of memory, because
