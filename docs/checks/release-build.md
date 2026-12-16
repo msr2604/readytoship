@@ -22,9 +22,10 @@ App stores don't accept apps marked debuggable, and a build marked `testOnly` (w
 ## Example
 
 ```text
-[BLOCKER] release-build: Release build is not debuggable and keeps safe defaults
-  - (blocker) The manifest sets android:debuggable="true".
-      App stores don't accept apps marked debuggable.
+BLOCKER: the store refuses it now
+
+  The manifest sets android:debuggable="true".  [release-build]
+    App stores don't accept apps marked debuggable.
 ```
 
 ## How to fix

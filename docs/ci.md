@@ -33,7 +33,7 @@ jobs:
       - name: Build
         run: ./gradlew bundleRelease
       - name: Check
-        uses: msr2604/readytoship@v0.6.3
+        uses: msr2604/readytoship@v0.7.0
         with:
           app: app/build/outputs/bundle/release/app-release.aab
       - name: Upload findings
@@ -52,16 +52,18 @@ without it, drop the upload step and keep the SARIF file as a build artifact.
 The action is listed on the GitHub Marketplace as
 [readytoship check](https://github.com/marketplace/actions/readytoship-check).
 
-`msr2604/readytoship@v0.6.3` installs readytoship 0.6.3 from PyPI (the action and the tool
+`msr2604/readytoship@v0.7.0` installs readytoship 0.7.0 from PyPI (the action and the tool
 share their version) in its own environment, so the job's Python is not changed. Referenced
 by a branch or a commit SHA instead, it installs readytoship from that same commit. It prints the report in
-the step's log, writes a SARIF file, and fails the step on blockers.
+the step's log, shows it on the run's summary page, writes a SARIF file, and fails the step on
+blockers.
 
 | Input | Default | Meaning |
 |---|---|---|
 | `app` | (required) | The build: an `.aab`, an `.apk` with its split APKs, an `.ipa` or a `.app` folder. Separate several paths with spaces, or put one per line when a path contains a space. Patterns such as `build/*.apk` are expanded. |
 | `fail-on` | `blocker` | Fail when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
 | `sarif` | `readytoship.sarif` | Where to write the SARIF report. Empty to skip. |
+| `summary` | `true` | Show the report on the run's summary page. `false` or empty to skip. |
 | `args` | | More options, such as `--only target-api,16kb-pages` or `--baseline readytoship-baseline.json`. Set the level with `fail-on`: a `--fail-on` here is overridden by that input. |
 | `version` | the action's version | A readytoship version to install from PyPI instead. |
 
@@ -156,7 +158,7 @@ key appears twice, so the file a reviewer reads is the one that applies.
 | Goal | Option |
 |---|---|
 | Fail on what the store refuses today (default) | `--fail-on blocker` |
-| Also fail on what it will refuse later | `--fail-on due` |
+| Also fail on what it can refuse later, up to a year ahead | `--fail-on due` |
 | Also fail on behaviour changes to test | `--fail-on breaks` |
 | Report only | Mark the step `continue-on-error: true` (GitHub) or `allow_failure: true` (GitLab). Exit codes `2` to `4` still mean the run is broken. |
 
@@ -164,8 +166,31 @@ To see a deadline before it arrives, add a second step that judges the app as of
 For example, Google Play's 16 KB page deadline of 2027-02-01:
 
 ```bash
-readytoship check app-release.aab --as-of 2027-02-01 --fail-on due
+readytoship check app-release.aab --as-of 2027-02-01
 ```
+
+From that day the 16 KB finding is a blocker, so the step fails. Leave out `--fail-on due` here:
+`due` also covers rules a year away, such as next year's target API level, and nearly every app
+has one of those.
+
+## Which dependency ships a library
+
+When a native library from an SDK fails the 16 KB check, `--gradle-home` names the dependency
+it is in and the one that brings that in. Run it in the job that built the bundle, where the
+Gradle cache is:
+
+```bash
+readytoship check app-release.aab --gradle-home ~/.gradle
+```
+
+```text
+It comes from com.ads:core:1.2, which com.ads:sdk:1.0 brings in.
+```
+
+## First submission
+
+Some rules bind new apps only, and a build can't show whether the app is new. Add `--new-app`
+until the app's first version is on the store.
 
 ## Reproducible results
 

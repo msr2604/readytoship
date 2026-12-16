@@ -22,8 +22,9 @@ DOC = CheckDoc(
     why="Apple ignores the key in apps built with the iOS {ios.liquid_glass.ignored_from_sdk} "
     "SDK or later, so those builds always get the new design.",
     fix=FIX,
-    example="""[BREAKS] liquid-glass: Works without UIDesignRequiresCompatibility
-  - (breaks) UIDesignRequiresCompatibility (Info.plist) keeps the old look only until you build with the iOS 27 SDK.""",
+    example="""BREAKS: works differently under a new rule; test it
+
+  UIDesignRequiresCompatibility (Info.plist) keeps the old look only until you build with the iOS 27 SDK.  [liquid-glass]""",
     limitations=(
         "Checked for the platforms Apple documents the key for: iPhone, iPad, Mac and Apple TV "
         "builds, or a build that doesn't name its SDK. visionOS and watchOS builds, and Watch "

@@ -52,7 +52,14 @@ def _step(name: str) -> str:
     return "\n".join(line[8:] for line in body[:end]) + "\n"
 
 
-def _check_step(ws: Path, app: str, sarif_path: str = "", args: str = "") -> tuple[int, str]:
+def _check_step(
+    ws: Path,
+    app: str,
+    sarif_path: str = "",
+    args: str = "",
+    summary: str = "true",
+    page_limit: str = "1000000",
+) -> tuple[int, str]:
     """Runs the step in `ws` with the real readytoship; its exit code and its outputs."""
     tool = ws.parent / "readytoship"
     tool.write_text(f'#!/bin/sh\nexec "{sys.executable}" -m readytoship "$@"\n', encoding="utf-8")
@@ -67,10 +74,14 @@ def _check_step(ws: Path, app: str, sarif_path: str = "", args: str = "") -> tup
         "ARGS": f"{args} --as-of 2026-12-01",
         "READYTOSHIP": str(tool),
         "GITHUB_OUTPUT": str(outputs),
+        "GITHUB_STEP_SUMMARY": str(ws.parent / "summary.md"),
+        "RUNNER_TEMP": str(ws.parent),
+        "SUMMARY": summary,
     }
-    done = subprocess.run(
-        ["bash", "-c", _step("Check the build")], cwd=ws, env=env, capture_output=True, check=False
-    )
+    script = _step("Check the build")
+    assert script.count("-lt 1000000 ") == 1
+    script = script.replace("-lt 1000000 ", f"-lt {page_limit} ")
+    done = subprocess.run(["bash", "-c", script], cwd=ws, env=env, capture_output=True, check=False)
     return done.returncode, outputs.read_text(encoding="utf-8")
 
 
@@ -81,6 +92,35 @@ def ws(tmp_path: Path) -> Path:
     folder.mkdir()
     apk(folder / "old.apk", manifest("limits"))
     return folder
+
+
+def test_markdown_is_utf8_whatever_the_console_uses(tmp_path: Path) -> None:
+    """GitHub reads the summary page as UTF-8; Windows gives a redirected file another encoding."""
+    app = apk(tmp_path / "caf\u00e9.apk", manifest("optout"))
+    command = [sys.executable, "-m", "readytoship", str(app), "--format", "markdown"]
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+    done = subprocess.run(command, env=env, capture_output=True, check=True)
+    assert "caf\u00e9.apk" in done.stdout.decode("utf-8")
+
+
+def test_action_log_is_coloured() -> None:
+    assert 'FORCE_COLOR: "1"' in (ROOT / "action.yml").read_text(encoding="utf-8")
+
+
+@posix
+def test_action_shows_the_report_on_the_summary_page(ws: Path) -> None:
+    page = ws.parent / "summary.md"
+    for off in ("false", "False", ""):
+        code, outputs = _check_step(ws, "old.apk", summary=off)
+        assert code == 1 and not page.exists()
+    code, outputs = _check_step(ws, "old.apk")
+    assert code == 1 and "exit-code=1" in outputs
+    assert page.read_text(encoding="utf-8").startswith("## readytoship: NOT READY\n")
+    page.unlink()
+    code, outputs = _check_step(ws, "missing.apk")  # no report: nothing to show
+    assert code == 2 and "exit-code=2" in outputs and not page.exists()
+    code, outputs = _check_step(ws, "old.apk", page_limit="10")  # too big for GitHub
+    assert code == 1 and "exit-code=1" in outputs and not page.exists()
 
 
 @posix
@@ -304,7 +344,7 @@ def _cli(*args: str) -> list[str]:
 
 
 @posix
-@pytest.mark.parametrize("fmt", ["text", "json", "sarif"])
+@pytest.mark.parametrize("fmt", ["text", "json", "sarif", "markdown"])
 def test_exit_code_holds_when_nothing_reads_stdout(tmp_path: Path, fmt: str) -> None:
     old = apk(tmp_path / "old.apk", manifest("limits"))
     check = _cli("check", str(old), *DAY, "--format", fmt)

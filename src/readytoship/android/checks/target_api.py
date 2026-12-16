@@ -6,7 +6,16 @@ import calendar
 from datetime import date
 
 from readytoship.android.model import AndroidApp
-from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
+from readytoship.core import (
+    UNCHECKED,
+    CheckDoc,
+    CheckInfo,
+    Context,
+    Evidence,
+    Finding,
+    Level,
+    Platform,
+)
 
 DOC = CheckDoc(
     reads=("Manifest",),
@@ -24,11 +33,14 @@ DOC = CheckDoc(
     "**blocker** after it, unless Google grants an extension. A `targetSdkVersion` that is a "
     "preview SDK's codename is a blocker: Google Play doesn't accept builds against a preview "
     "SDK.",
-    example="""[BLOCKER] target-api: Targets the API level Google Play requires
-  - (blocker) Targets API 35; Google Play needs API 36.
-      Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).
-      Fix: Set targetSdk = 36 and test the behaviour changes of each level.""",
+    example="""BLOCKER: the store refuses it now
+
+  Targets API 35; Google Play needs API 36.  [target-api]
+    Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).
+    Fix: Set targetSdk = 36 and test the behaviour changes of each level.""",
     limitations=(
+        "Apps that are permanently private to one organization are exempt from Google Play's "
+        "rule, which a build can't show. Accept the finding with a baseline.",
         "An app counts as an Android XR app when it requires `android.software.xr.api.spatial` "
         "or `android.software.xr.api.openxr`, as apps on the Android XR track do. A phone app "
         "that also runs on XR devices is held to the phone level.",
@@ -62,6 +74,7 @@ class TargetApi:
                     "the feature is required, the level of that form factor applies instead.",
                     fix="Set android:required to true or false in the manifest.",
                     source=ctx.rule("android.target_api").source,
+                    tags=(UNCHECKED,),
                 )
             )
         return findings
@@ -73,7 +86,9 @@ class TargetApi:
         target = app.manifest.target_sdk
         evidence = (Evidence("manifest", f"targetSdkVersion={target}", "AndroidManifest.xml"),)
 
-        def finding(level: Level, title: str, detail: str = "", fix: str = "") -> Finding:
+        def finding(
+            level: Level, title: str, detail: str = "", fix: str = "", tags: tuple[str, ...] = ()
+        ) -> Finding:
             return Finding(
                 self.info.id,
                 level,
@@ -83,6 +98,7 @@ class TargetApi:
                 evidence=evidence,
                 fix=fix,
                 source=rule.source,
+                tags=tags,
             )
 
         if target is None and app.manifest.target_sdk_is_reference:
@@ -93,6 +109,7 @@ class TargetApi:
                     "doesn't resolve.",
                     f"Check that it resolves to API {levels['level']} or higher.",
                     "Set targetSdkVersion as a number in the build file.",
+                    tags=(UNCHECKED,),
                 )
             ]
         codename = app.manifest.target_sdk_codename

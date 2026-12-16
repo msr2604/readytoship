@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Mapping
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -122,11 +123,13 @@ def _events(book: RuleBook) -> list[Event]:
     t = book.rule("android.target_api")
     phone, wear, auto, tv, xr = t["phone"], t["wear"], t["automotive"], t["tv"], t["xr"]
     screens = book.rule("android.large_screen")
+    billing = book.rule("android.play_billing")
     pages, sdk, privacy = (
         book.rule("android.page_size"),
         book.rule("ios.sdk"),
         book.rule("ios.privacy"),
     )
+    native = book.rule("android.native_64bit")
     events = [
         (
             privacy["since"],
@@ -164,6 +167,51 @@ def _events(book: RuleBook) -> list[Event]:
             "Google Play",
             f"Extensions to the API {phone['level']} requirement end",
             "target-api",
+        ),
+        (
+            billing["deadline"],
+            "Google Play",
+            f"Apps with Play Billing must use version {billing['min_version']} of the library or "
+            f"later (extensions to {billing['extension_until']})",
+            "play-billing",
+        ),
+        (
+            billing["next_deadline"],
+            "Google Play",
+            f"Apps with Play Billing must use version {billing['next_version']} of the library or "
+            f"later (extensions to {billing['next_extension_until']})",
+            "play-billing",
+        ),
+        (
+            billing["next_extension_until"],
+            "Google Play",
+            f"Extensions for Play Billing Library {billing['min_version']} end",
+            "play-billing",
+        ),
+        (
+            native["since"]["phone"],
+            "Google Play",
+            "32-bit native code needs its 64-bit version",
+            "16kb-pages",
+        ),
+        (
+            pages["new_apps_since"],
+            "Google Play",
+            "New apps that target API 35 or higher must support 16 KB pages",
+            "16kb-pages",
+        ),
+        *(
+            (
+                day,
+                "Google Play",
+                f"{name} apps and updates must ship a 64-bit version of 32-bit native code and, "
+                "if they target API 35 or higher, support 16 KB pages",
+                "16kb-pages",
+            )
+            for name, day in (
+                ("Android TV", native["since"]["tv"]),
+                ("Wear OS", native["since"]["wear"]),
+            )
         ),
         (
             pages["deadline"],
@@ -208,6 +256,21 @@ def _events(book: RuleBook) -> list[Event]:
             "large-screens",
             f"{screens['play_games_since']:%Y-%m}",
         ),
+    ]
+    dated: dict[date, list[str]] = {}
+    for entry in book.rule("android.play_permissions")["restricted"]:
+        if "effective" in entry:
+            names = [f"`{p.rsplit('.', 1)[-1]}`" for p in entry["permissions"]]
+            dated.setdefault(entry["effective"], []).extend(names)
+    events += [
+        (
+            day,
+            "Google Play",
+            f"New limits on {' and '.join(names)}: use the system's picker or button where it "
+            "works, or complete a Play Console declaration",
+            "play-permissions",
+        )
+        for day, names in dated.items()
     ]
     events.sort(key=lambda e: e[0])
     return events

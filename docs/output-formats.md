@@ -4,13 +4,22 @@ Choose a format with `--format`. Every format describes the same findings.
 
 ## Text
 
-The default, for reading in a terminal. The header names the app, the frameworks readytoship
-recognised (`Frameworks found:`) and a count of findings by level. Then comes one block per
-check, worst first, with each finding's level, title, explanation and fix. `--verbose` adds
-the evidence, the rule's source and the finding id. See
-[Reading the report](getting-started.md#2-read-the-report).
+The default, for reading in a terminal. It starts with a verdict, then lists the findings worst
+first, each with its check, explanation and fix. Notes and passed checks take a line or two;
+`--notes` lists the notes, and `--verbose` adds the evidence, the rule's source and the finding
+id. See [Reading the report](getting-started.md#2-read-the-report).
 
 The text format may change in any release. Programs should read JSON or SARIF.
+
+## Markdown
+
+```bash
+readytoship check app.aab --format markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+The same report for a web page that shows Markdown, such as a GitHub run summary or a pull
+request comment. Notes and passed checks are folded. Names read from the app are escaped, so an
+app can't add links, images or mentions to the page. Like text, it may change in any release.
 
 ## JSON
 
@@ -21,7 +30,7 @@ readytoship check app.aab --format json > readytoship.json
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/msr2604/readytoship/main/docs/schemas/report-v1.schema.json",
-  "tool": { "name": "readytoship", "version": "0.6.3" },
+  "tool": { "name": "readytoship", "version": "0.7.0" },
   "app": {
     "platform": "android",
     "id": "org.openfoodfacts.scanner",
@@ -29,19 +38,20 @@ readytoship check app.aab --format json > readytoship.json
     "files": ["base.apk", "split_config.arm64_v8a.apk"],
     "frameworks": ["Flutter"]
   },
-  "as_of": "2026-11-30",
+  "as_of": "2026-12-15",
+  "new_app": false,
   "checks": [{ "id": "large-screens", "title": "…", "rules": ["android.large_screen"] }],
   "findings": [
     {
       "id": "large-screens:59c2d1867d",
       "check": "large-screens",
-      "level": "breaks",
+      "level": "due",
       "subject": "org.openfoodfacts.app.MainActivity",
       "title": "MainActivity (launcher) sets screenOrientation=\"portrait\", resizeableActivity=\"false\".",
       "detail": "The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working when it targets API 37. …",
       "fix": "Make this screen work in landscape and in resized windows and keep its state across configuration changes, then remove the limit. …",
       "owner": "app",
-      "source": "https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability",
+      "source": "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards",
       "evidence": [
         { "kind": "manifest", "detail": "screenOrientation=\"portrait\"", "location": "org.openfoodfacts.app.MainActivity" }
       ],
@@ -65,6 +75,7 @@ added; see [Versioning](versioning.md).
 | `findings[].level` | `ok`, `note`, `breaks`, `due` or `blocker`. |
 | `findings[].owner` | Who has to act: `app`, `ndk`, or `sdk:<name>` when readytoship recognises the SDK. |
 | `findings[].source` | The official page the rule comes from. |
+| `findings[].tags` | Extra facts about the finding. `unchecked` marks a note about a part of the app that readytoship couldn't look at. |
 | `suppressed` | Findings hidden by `--baseline`, in the same form as `findings`. |
 | `errors` | Checks that failed. When this isn't empty, the exit code is `3`. |
 | `stale_rules` | Rule sections not checked against their source for over 90 days. |

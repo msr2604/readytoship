@@ -15,13 +15,13 @@ Android SDK, Xcode or device, and never runs your app.
 
 ![readytoship checking Element 1.6.62 in a terminal](docs/images/demo.svg)
 
-<sup>Element 1.6.62 from F-Droid, checked on 2026-12-15 with three of the checks: it targets
+<sup>Element 1.6.62 from F-Droid, checked on 2026-12-15: it targets
 API 35, below the API 36 Google Play requires. [More real reports](docs/getting-started.md#more-real-reports).</sup>
 
 ## Try it
 
 ```bash
-uvx readytoship check app-release.aab    # or MyApp.ipa
+uvx readytoship app-release.aab    # or MyApp.ipa
 ```
 
 uv fetches Python 3.12 if you don't have it. No other dependencies.
@@ -31,7 +31,7 @@ uv fetches Python 3.12 if you don't have it. No other dependencies.
 ## What it checks
 
 <!-- checks:start -->
-16 checks: 7 for Android, 9 for iOS.
+18 checks: 9 for Android, 9 for iOS.
 
 | Android | iOS |
 |---|---|
@@ -42,8 +42,8 @@ uv fetches Python 3.12 if you don't have it. No other dependencies.
 | [Foreground services have the permissions their types need](docs/checks/foreground-services.md) | [Privacy manifests are valid and use approved reasons](docs/checks/privacy-reasons.md) |
 | [Restricted permissions have a Play Console declaration](docs/checks/play-permissions.md) | [Listed third-party SDKs ship privacy manifests](docs/checks/sdk-manifests.md) |
 | [Release build is not debuggable and keeps safe defaults](docs/checks/release-build.md) | [Works without UIDesignRequiresCompatibility](docs/checks/liquid-glass.md) |
-|  | [Works when iPhone and iPad windows are resized](docs/checks/ipad-multitasking.md) |
-|  | [No code uses UIWebView](docs/checks/uiwebview.md) |
+| [Components with intent filters set android:exported](docs/checks/exported-components.md) | [Works when iPhone and iPad windows are resized](docs/checks/ipad-multitasking.md) |
+| [Play Billing Library is a supported version](docs/checks/play-billing.md) | [No code uses UIWebView](docs/checks/uiwebview.md) |
 <!-- checks:end -->
 
 Each check links to the Google or Apple page its rule comes from. When a problem comes from
@@ -53,35 +53,37 @@ that solves it.
 | Level | Meaning |
 |---|---|
 | 🛑 `blocker` | The store refuses it now |
-| ⏳ `due` | The store refuses it later: from a known date, or one it has yet to set |
+| ⏳ `due` | The store can refuse it later: from a known date, or one it has yet to set |
 | ⚠️ `breaks` | Behaves differently under a new rule; test it |
 | 📝 `note` | Can't be judged from the build alone, or minor; review it once |
 
-A clean report isn't an approval; `readytoship checklist` lists what review checks that no
-build shows ([review checklist](docs/checklist.md)).
+A clean report isn't an approval. readytoship doesn't check signing, app icons, version and build
+numbers, private APIs or leftover simulator code, and `readytoship checklist` lists what review
+looks at that no build shows ([review checklist](docs/checklist.md)).
 
 ## In CI
 
 ```yaml
-- uses: msr2604/readytoship@v0.6.3
+- uses: msr2604/readytoship@v0.7.0
   with:
     app: app-release.aab
 ```
 
-More in the [CI guide](docs/ci.md) and, for coding agents, the [Agent Skill](docs/agents.md).
+The report appears on the run's summary page. More in the [CI guide](docs/ci.md) and, for coding agents, the [Agent Skill](docs/agents.md).
 
 ## Next store changes
 
 <!-- deadlines:start -->
-**Next:** 1 February 2027, Google Play: Updates without 16 KB page support are refused ([`16kb-pages`](docs/checks/16kb-pages.md)).
+**Next:** 27 January 2027, Google Play: New limits on `ACCESS_FINE_LOCATION` and `READ_CONTACTS`: use the system's picker or button where it works, or complete a Play Console declaration ([`play-permissions`](docs/checks/play-permissions.md)).
 <!-- deadlines:end -->
 
 [All upcoming changes and their sources](docs/deadlines.md). Upgrade to get new rules.
 
 ## How far to trust it
 
-In a study of versions 0.5.1 and 0.5.2, independent tools confirmed 85 of 94 sampled findings,
-and a hand review 92. Problems it misses have not been measured
+In a study of versions 0.5.1 and 0.5.2, independent tools confirmed what 85 of 94 sampled
+findings say about the build, and a hand review 92. No build was uploaded to see whether the
+store refuses it, and problems it misses have not been measured
 ([details and limits](docs/faq.md#how-far-can-i-trust-the-findings)).
 
 ## Contributing

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import cached_property
 from pathlib import Path
 
 from readytoship.core import Facts, Identity, Platform
@@ -59,6 +61,14 @@ class Service:
     types_by_reference: bool = False  # foregroundServiceType set through a resource reference
     permission: str | None = None  # android:permission: what a caller must hold to bind it
     unknown_types: int = 0  # the foregroundServiceType bits readytoship has no name for
+
+
+@dataclass(frozen=True)
+class Component:
+    """An <activity>, <activity-alias>, <service> or <receiver>."""
+
+    kind: str  # the element's name
+    name: str
 
 
 @dataclass(frozen=True)
@@ -146,6 +156,10 @@ class Manifest:
     providers: tuple[Provider, ...] = ()
     test_only: bool | None = None  # <application android:testOnly>
     max_sdk: int | None = None  # <uses-sdk android:maxSdkVersion>: not installed above it
+    # Components that have an intent filter but don't set android:exported.
+    unexported: tuple[Component, ...] = ()
+    # The Play Billing Library versions the manifest and its feature modules record ("7.1.1").
+    billing_versions: tuple[str, ...] = ()
     # What is set through a resource reference the loader couldn't resolve, so its value isn't
     # known: an <application> attribute ("debuggable", "usesCleartextTraffic", "testOnly",
     # "resizeableActivity"), its RESIZE_OPT_OUT property, or "required" on the <uses-feature>
@@ -157,10 +171,16 @@ class Manifest:
         level Google Play requires apps to target. One capped with maxSdkVersion below that
         is granted only on older devices (Google documents the pattern, for example
         SCHEDULE_EXACT_ALARM with maxSdkVersion="32"), so it doesn't count."""
-        return any(
-            p.name == permission and (p.max_sdk is None or p.max_sdk >= current)
-            for p in self.permissions
-        )
+        return self._highest_level.get(permission, -1) >= current
+
+    @cached_property
+    def _highest_level(self) -> Mapping[str, float]:
+        """The last API level on which each permission is requested."""
+        highest: dict[str, float] = {}
+        for p in self.permissions:
+            level = math.inf if p.max_sdk is None else p.max_sdk
+            highest[p.name] = max(level, highest.get(p.name, level))
+        return highest
 
     def is_own_code(self, class_name: str) -> bool:
         """Whether a class is the app's own rather than a library's. Class names use the code
@@ -232,6 +252,27 @@ class NativeLib:
         return self.path.rsplit("/", 1)[-1]
 
 
+@dataclass(frozen=True)
+class MavenLibrary:
+    group: str
+    artifact: str
+    version: str
+
+    @property
+    def coordinate(self) -> str:
+        return f"{self.group}:{self.artifact}:{self.version}"
+
+
+@dataclass(frozen=True)
+class Dependencies:
+    """The app's Maven dependencies, as the Android Gradle Plugin records them in a bundle. The
+    other fields hold positions in `libraries`."""
+
+    libraries: tuple[MavenLibrary, ...]
+    uses: Mapping[int, tuple[int, ...]]  # what each library depends on
+    direct: frozenset[int]  # what the app's own modules depend on
+
+
 class PageAlignment(StrEnum):
     """How bundletool will align uncompressed native libraries when it builds APKs."""
 
@@ -258,6 +299,8 @@ class AndroidApp:
     edge_to_edge_opt_outs: Mapping[int, str] | None = field(default=None)
     # Styles that set it through a resource reference readytoship couldn't resolve.
     edge_to_edge_maybe: Mapping[int, str] = field(default_factory=dict)
+    # dependencies.pb as it is in a bundle that has one; read only to trace a library (origins).
+    dependencies: bytes | None = None
     split_names: tuple[str, ...] = ()  # android:split of each split APK given ("config.x86_64")
     network_configs: tuple[NetworkConfig, ...] = ()
     shared_paths: tuple[SharedPaths, ...] = ()

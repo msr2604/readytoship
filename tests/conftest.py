@@ -13,7 +13,7 @@ RULES = RuleBook.load()
 
 @pytest.fixture
 def ctx() -> Callable[..., Context]:
-    def make(today: date = TODAY) -> Context:
-        return Context(today=today, rules=RULES)
+    def make(today: date = TODAY, new_app: bool = False) -> Context:
+        return Context(today=today, rules=RULES, new_app=new_app)
 
     return make

@@ -21,11 +21,13 @@ DOC = CheckDoc(
     why="Apple requires a listed SDK's privacy manifest (and a signature for binary SDKs) in "
     "new apps and in updates that add the SDK; App Store Connect refuses those uploads "
     "(ITMS-91061). An update to an app that already shipped the SDK is not refused, so this is "
-    "a note: the build can't show whether the app is new or the SDK newly added.",
+    "a note: the build can't show whether the app is new or the SDK newly added. With "
+    "`--new-app` it is a blocker.",
     fix="Update the SDK to a version that includes `PrivacyInfo.xcprivacy`.",
-    example="""[NOTE] sdk-manifests: Listed third-party SDKs ship privacy manifests
-  - (note) Kingfisher is on Apple's list but ships without a privacy manifest (Kingfisher_Kingfisher.bundle).
-      App Store Connect refuses this if the app is new or this update adds Kingfisher (ITMS-91061).""",
+    example="""NOTE: review once
+
+  Kingfisher is on Apple's list but ships without a privacy manifest (Kingfisher_Kingfisher.bundle).  [sdk-manifests]
+    App Store Connect refuses this if the app is new or this update adds Kingfisher (ITMS-91061).""",
     limitations=(
         "A static SDK is recognised only if it ships a resource bundle named after it. An SDK "
         "merged into another framework is not recognised.",
@@ -70,6 +72,13 @@ class SdkManifests:
                 container = _container(resources.path, hosts)
                 where, had = found.get((container, sdk), (resources.path, False))
                 found[(container, sdk)] = (where, had or resources.has_manifest)
+        # A framework is the SDK, and so is a Swift package's bundle (Kingfisher_Kingfisher).
+        # Another resource bundle only has a similar name: Charts.bundle can be the app's own.
+        certain = {(b.host, b.name) for b in app.bundles if b.kind == "framework"} | {
+            (_container(r.path, hosts), sdk)
+            for r in app.resource_bundles
+            if (sdk := r.sdk_name(known)) is not None and r.name == f"{sdk}_{sdk}.bundle"
+        }
         if not found:
             return [
                 Finding(
@@ -94,7 +103,7 @@ class SdkManifests:
         return [
             Finding(
                 self.info.id,
-                Level.NOTE,
+                Level.BLOCKER if ctx.new_app and (container, sdk) in certain else Level.NOTE,
                 subject=f"sdk:{sdk}" if not container else f"{container}:sdk:{sdk}",
                 title=f"{sdk} is on Apple's list{_as(sdk, listed)} but ships without a privacy "
                 f"manifest ({where}).",

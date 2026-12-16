@@ -17,14 +17,15 @@ Recognises the SDKs on Apple's list of commonly used third-party SDKs, as embedd
 
 ## Why it matters
 
-Apple requires a listed SDK's privacy manifest (and a signature for binary SDKs) in new apps and in updates that add the SDK; App Store Connect refuses those uploads (ITMS-91061). An update to an app that already shipped the SDK is not refused, so this is a note: the build can't show whether the app is new or the SDK newly added.
+Apple requires a listed SDK's privacy manifest (and a signature for binary SDKs) in new apps and in updates that add the SDK; App Store Connect refuses those uploads (ITMS-91061). An update to an app that already shipped the SDK is not refused, so this is a note: the build can't show whether the app is new or the SDK newly added. With `--new-app` it is a blocker.
 
 ## Example
 
 ```text
-[NOTE] sdk-manifests: Listed third-party SDKs ship privacy manifests
-  - (note) Kingfisher is on Apple's list but ships without a privacy manifest (Kingfisher_Kingfisher.bundle).
-      App Store Connect refuses this if the app is new or this update adds Kingfisher (ITMS-91061).
+NOTE: review once
+
+  Kingfisher is on Apple's list but ships without a privacy manifest (Kingfisher_Kingfisher.bundle).  [sdk-manifests]
+    App Store Connect refuses this if the app is new or this update adds Kingfisher (ITMS-91061).
 ```
 
 ## How to fix

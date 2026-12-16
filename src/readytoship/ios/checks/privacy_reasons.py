@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from readytoship.core import (
+    UNCHECKED,
     CheckDoc,
     CheckInfo,
     Context,
@@ -51,8 +52,9 @@ DOC = CheckDoc(
     "and that every reason code is one Apple approves for its category.",
     why="App Store Connect rejects apps with invalid privacy manifests (ITMS-91056).",
     fix="Correct the file using Apple's reason codes, then check it with `plutil -lint`.",
-    example="""[BLOCKER] privacy-reasons: Privacy manifests are valid and use approved reasons
-  - (blocker) PrivacyInfo.xcprivacy: UserDefaults reason 'C617.1' isn't approved""",
+    example="""BLOCKER: the store refuses it now
+
+  PrivacyInfo.xcprivacy: UserDefaults reason 'C617.1' isn't approved  [privacy-reasons]""",
     limitations=(
         "Some rules in Apple's TN3181 are broken by accepted App Store apps, such as an empty "
         "`NSPrivacyAccessedAPITypes` array and some tracking-domain combinations. Those are "
@@ -71,6 +73,7 @@ class Problem:
     fix: str
     enforced: bool = True  # False: documented by Apple but seen in accepted apps
     detail: str = DOCUMENTED_ONLY  # why a problem that isn't enforced is still reported
+    tags: tuple[str, ...] = ()
 
 
 class PrivacyReasons:
@@ -113,6 +116,7 @@ def _finding(check: str, m: PrivacyManifest, p: Problem, source: str) -> Finding
         evidence=(Evidence("manifest", p.what, m.path),),
         fix=p.fix,
         source=source,
+        tags=p.tags,
     )
 
 
@@ -122,6 +126,17 @@ def _unique(found: Iterator[Problem]) -> list[Problem]:
 
 
 def problems(m: PrivacyManifest, approved: Mapping[str, Sequence[str]]) -> Iterator[Problem]:
+    if m.content is None and m.unknown_format:
+        yield Problem(
+            "unreadable",
+            "couldn't read this property list format",
+            "Check it with `plutil -lint`, and convert it with `plutil -convert xml1`.",
+            enforced=False,
+            detail="It looks like the old text format, which Apple's tools also read, so it may "
+            "be fine, but the reasons in it weren't checked.",
+            tags=(UNCHECKED,),
+        )
+        return
     if m.content is None:
         yield Problem(
             "unreadable",

@@ -386,6 +386,21 @@ def test_lists_permissions_google_play_restricts(tmp_path: Path, ctx: Ctx) -> No
     assert _levels(PlayPermissions().run(_apk(tmp_path, "limits"), ctx())) == [Level.OK]
 
 
+@pytest.mark.parametrize(("day", "says"), [(26, "From 2027-01-27,"), (27, "Since 2027-01-27,")])
+def test_a_dated_permission_rule_says_whether_it_applies(
+    tmp_path: Path, ctx: Ctx, day: int, says: str
+) -> None:
+    fine = Permission("android.permission.ACCESS_FINE_LOCATION")
+    app = _with(_apk(tmp_path, "limits"), permissions=(fine,))
+    (f,) = PlayPermissions().run(app, ctx(date(2027, 1, day)))
+    assert f.detail.startswith(says)
+
+
+def test_no_rule_text_keeps_a_placeholder(ctx: Ctx) -> None:
+    for entry in ctx().rule("android.play_permissions")["restricted"]:
+        assert ("{from}" in entry["need"]) is ("effective" in entry), entry["id"]
+
+
 def test_every_restricted_permission_rule_cites_a_source(ctx: Ctx) -> None:
     for entry in ctx().rule("android.play_permissions")["restricted"]:
         assert entry["source"].startswith("https://") and entry["need"] and entry["fix"]

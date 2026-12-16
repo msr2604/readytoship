@@ -22,8 +22,9 @@ Apple ignores the key in apps built with the iOS 27 SDK or later, so those build
 ## Example
 
 ```text
-[BREAKS] liquid-glass: Works without UIDesignRequiresCompatibility
-  - (breaks) UIDesignRequiresCompatibility (Info.plist) keeps the old look only until you build with the iOS 27 SDK.
+BREAKS: works differently under a new rule; test it
+
+  UIDesignRequiresCompatibility (Info.plist) keeps the old look only until you build with the iOS 27 SDK.  [liquid-glass]
 ```
 
 ## How to fix

@@ -15,7 +15,7 @@ flowchart LR
     findings --> enrich["Enrichers<br/>advice, baseline"]
     fixes[("fixes.toml<br/>frameworks.toml")] --> enrich
     enrich --> report["Report"]
-    report --> out["Text, JSON or SARIF<br/>and an exit code"]
+    report --> out["Text, Markdown, JSON or SARIF<br/>and an exit code"]
 ```
 
 1. A platform's loader reads the files into an immutable model (`AndroidApp`, `IosApp`), using
@@ -39,7 +39,7 @@ package may also import itself.
 | `ios.unread` | The notes about code the binary checks couldn't read (malformed or encrypted), shared by those checks | `ios.model`, `core` |
 | `android.formats` | Byte-level readers: binary XML, protobuf, resource tables, ELF | `android.model`, `core` |
 | `ios.formats` | Byte-level reader for Mach-O | `core` (only its shared malformed-input guard) |
-| `android` | The loader and the platform's `SUPPORT` | `android.formats`, `android.model`, `android.checks`, `core` |
+| `android` | The loader, the tracer behind `--gradle-home` (`origins`) and the platform's `SUPPORT` | `android.formats`, `android.model`, `android.checks`, `core` |
 | `ios` | The loader and the platform's `SUPPORT` | `ios.formats`, `ios.model`, `ios.privacy`, `ios.checks`, `core` |
 | `android.checks` | One module per store rule | `android.model`, `android.formats`, `core` |
 | `ios.checks` | One module per store rule | `ios.model`, `ios.privacy`, `ios.unread`, `core` |
@@ -128,7 +128,7 @@ checked for more than 90 days are reported as stale.
   `UsageError`, and the CLI exits `2`.
 - The engine catches everything a check or enricher can do wrong: raising, returning a
   finding for another check, returning two findings with one id. The other checks still run,
-  the report shows the failure as `[ERROR]`, and the exit code is `3`.
+  the report shows the failure as `FAILED`, and the exit code is `3`.
 - A malformed privacy manifest or an unreadable resource table does not stop loading. The
   check that needs it reports a finding instead.
 - Anything else is a bug in readytoship: exit `4`, with a trace to report.

@@ -5,12 +5,13 @@ aapt2's protobuf for an App Bundle, so each test can run on both."""
 from __future__ import annotations
 
 import struct
+import time
 import tracemalloc
 import warnings
 import zipfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,9 +19,11 @@ import pytest
 
 from helpers import PAGE, Lib, aab, apk, bundle_config, elf, manifest, pb
 from readytoship.android.checks import (
+    ExportedComponents,
     ForegroundServices,
     LargeScreen,
     PageSize,
+    PlayBilling,
     PlayPermissions,
     ReleaseBuild,
     TargetApi,
@@ -34,7 +37,8 @@ from readytoship.android.model import (
     Permission,
     Service,
 )
-from readytoship.core import Context, Finding, Level, LoadError
+from readytoship.cli import main
+from readytoship.core import UNCHECKED, Context, Finding, Level, LoadError
 
 Ctx = Callable[..., Context]
 KINDS = ("apk", "aab")
@@ -512,7 +516,7 @@ def test_32_bit_code_without_its_64_bit_pair_is_a_blocker(
 @pytest.mark.parametrize(
     "changes",
     [
-        {"form_factor": FormFactor.WEAR},
+        {"form_factor": FormFactor.AUTOMOTIVE},
         {"is_split_required": True},
         {"required_split_types": ("base__abi",)},
     ],
@@ -520,15 +524,83 @@ def test_32_bit_code_without_its_64_bit_pair_is_a_blocker(
 def test_the_64_bit_rule_is_a_note_where_it_may_not_hold(
     tmp_path: Path, ctx: Ctx, changes: dict[str, Any]
 ) -> None:
-    """Not a phone app, or a base whose 64-bit code may be in a split that wasn't given."""
+    """A form factor without a published date, or a base whose
+    64-bit code may be in a split that wasn't given."""
     app = _with(_load(tmp_path, _tree(), abis=("armeabi-v7a",)), **changes)
     assert _levels(PageSize().run(app, ctx())) == [Level.NOTE]
+
+
+TV_AND_WEAR = [(FormFactor.TV, date(2026, 8, 1)), (FormFactor.WEAR, date(2026, 9, 15))]
+
+
+@pytest.mark.parametrize(("form", "since"), TV_AND_WEAR)
+def test_tv_and_wear_need_64_bit_and_16_kb_from_their_own_dates(
+    tmp_path: Path, ctx: Ctx, form: FormFactor, since: date
+) -> None:
+    """Google Play refuses them already; both were a note or "due in 2027", and exit 0."""
+    only_32 = _with(_load(tmp_path, _tree(), "aab", abis=("armeabi-v7a",)), form_factor=form)
+    unaligned = load([aab(tmp_path / "u.aab", _proto(_tree()), {"arm64-v8a/x.so": elf([4096])})])
+    unaligned = _with(unaligned, form_factor=form)
+    for app, subject in ((only_32, "64-bit"), (unaligned, "lib/arm64-v8a/x.so")):
+        for today, level in ((since - timedelta(days=1), Level.DUE), (since, Level.BLOCKER)):
+            found = {f.subject.removeprefix("base/"): f for f in PageSize().run(app, ctx(today))}
+            assert found[subject].level is level
+            assert str(since) in found[subject].detail or level is Level.BLOCKER
+            # A first submission doesn't move a form factor's own date.
+            new = {f.subject: f.level for f in PageSize().run(app, ctx(today, new_app=True))}
+            assert set(new.values()) == {level}
+            assert found[subject].source.endswith("/17492799")
+
+
+def test_a_new_app_needs_16_kb_support_today(tmp_path: Path, ctx: Ctx) -> None:
+    """Only updates got until February 2027."""
+    path = aab(tmp_path / "a.aab", _proto(_tree()), {"arm64-v8a/x.so": elf([4096])})
+    for new_app, level in ((False, Level.DUE), (True, Level.BLOCKER)):
+        for f in PageSize().run(load([path]), ctx(new_app=new_app)):
+            assert f.level is level
+    below = aab(tmp_path / "b.aab", _proto(_tree(target=34)), {"arm64-v8a/x.so": elf([4096])})
+    found = PageSize().run(load([below]), ctx(new_app=True))
+    assert Level.BLOCKER not in _levels(found)
+    assert "For apps that target API 35 or higher, Google Play" in found[0].detail
+
+
+def test_the_oldest_arm_abi_needs_its_64_bit_version_too(tmp_path: Path, ctx: Ctx) -> None:
+    app = _load(tmp_path, _tree(), "aab", abis=("armeabi",))
+    assert _found(PageSize().run(app, ctx())) == {"64-bit": Level.BLOCKER}
+
+
+def test_an_attribute_outside_the_android_namespace_does_nothing(tmp_path: Path, ctx: Ctx) -> None:
+    """Android finds these by resource id, so a plain debuggable="true" isn't one."""
+    plain = A("debuggable", 0, axml.TYPE_BOOLEAN, 1)
+    assert _load(tmp_path, _tree(app=(plain,))).manifest.debuggable is None
+    assert _load(tmp_path, _tree(app=(_flag("debuggable", True),))).manifest.debuggable is True
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_screen_declared_twice_is_reported_once(tmp_path: Path, ctx: Ctx, kind: str) -> None:
+    """Found in a published app: the whole check failed, with exit code 3. Android keeps the
+    last declaration."""
+    free = N("activity", (_text("name", "com.acme.app.Main"),))
+    locked = N("activity", (_text("name", "com.acme.app.Main"), _int("screenOrientation", 1)))
+    app = _load(tmp_path, _tree(inside=(free, locked)), kind)
+    assert _found(LargeScreen().run(app, ctx())).keys() == {"com.acme.app.Main"}
+    assert len(app.manifest.activities) == 1
+
+
+def test_many_permissions_are_looked_up_quickly(tmp_path: Path) -> None:
+    """Each lookup walked the whole list: 16,000 permissions took 25 seconds."""
+    many = tuple(Permission(f"p{i}", max_sdk=20 if i % 2 else None) for i in range(20_000))
+    m = _with(_load(tmp_path, _tree()), permissions=(*many, Permission("p1", 40))).manifest
+    start = time.monotonic()
+    assert sum(m.requests(p.name, 36) for p in many) == 10_001  # p1 is also there up to 40
+    assert time.monotonic() - start < 2
 
 
 def test_the_64_bit_pair_may_be_in_a_split_that_was_not_given(tmp_path: Path, ctx: Ctx) -> None:
     app = _load(tmp_path, _tree(), abis=("armeabi-v7a",))
     with_split = replace(app, files=(*app.files, tmp_path / "split.apk"))
-    assert _found(PageSize().run(with_split, ctx()))["64-bit"] is Level.NOTE
+    (note,) = [f for f in PageSize().run(with_split, ctx()) if f.subject == "64-bit"]
+    assert note.level is Level.NOTE and UNCHECKED in note.tags
 
 
 @pytest.mark.parametrize(("max_sdk", "level"), [(27, Level.NOTE), (28, Level.BLOCKER)])
@@ -750,3 +822,146 @@ def test_a_repeated_entry_the_loader_never_reads_is_fine(tmp_path: Path) -> None
         ("assets/a.txt", b"2"),
     ]
     assert load([_zip(tmp_path / "a.apk", entries)]).manifest.target_sdk == 36
+
+
+# --- Intent filters and android:exported ------------------------------------------------------
+
+
+def _component(tag: str, name: str, *attrs: A, filtered: bool = True) -> N:
+    action = N("action", (_text("name", "com.acme.GO"),))
+    inner = (N("intent-filter", (), (action,)),) if filtered else ()
+    return N(tag, (_text("name", name), *attrs), inner)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("tag", ["activity", "activity-alias", "service", "receiver"])
+def test_an_intent_filter_without_exported_is_a_blocker(
+    tmp_path: Path, ctx: Ctx, kind: str, tag: str
+) -> None:
+    inside = (
+        _component(tag, ".Open"),
+        _component(tag, ".Set", _flag("exported", False)),
+        _component(tag, ".Reference", _ref("exported")),  # set, though its value isn't known
+        _component(tag, ".Quiet", filtered=False),
+    )
+    (f,) = ExportedComponents().run(_load(tmp_path, _tree(inside=inside), kind), ctx())
+    assert (f.level, f.subject) == (Level.BLOCKER, "com.acme.app.Open")
+    assert f.title.startswith(f"<{tag}> com.acme.app.Open ")
+    assert "your manifest" not in f.fix
+
+
+def test_a_library_component_without_exported_says_so(tmp_path: Path, ctx: Ctx) -> None:
+    tree = _tree(inside=(_component("receiver", "com.push.sdk.Boot"),))
+    (f,) = ExportedComponents().run(_load(tmp_path, tree), ctx())
+    assert f.level is Level.BLOCKER and "comes from a library" in f.fix
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_components_that_share_a_name_are_one_finding(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str
+) -> None:
+    """Two findings with one subject made the report incomplete (exit 3)."""
+    inside = (
+        _component("activity", ".X"),
+        _component("receiver", ".X"),
+        _component("receiver", ".X"),
+        N("receiver", (_ref("name"),), (N("intent-filter", (), (N("action"),)),)),
+        N("receiver", (_ref("name"),), (N("intent-filter", (), (N("action"),)),)),
+    )
+    _load(tmp_path, _tree(inside=inside), kind)
+    path = str(tmp_path / f"a.{kind}")
+    assert main(["check", path, "--only", "exported-components"]) == 1
+    out = capsys.readouterr().out
+    assert "<activity> and <receiver> com.acme.app.X has" in out and "ERROR" not in out
+
+
+def test_android_ignores_a_filter_without_an_action_except_on_a_service(
+    tmp_path: Path, ctx: Ctx
+) -> None:
+    empty = (N("intent-filter"),)
+    inside = tuple(
+        N(tag, (_text("name", f".{tag}"),), empty) for tag in ("activity", "receiver", "service")
+    )
+    (f,) = ExportedComponents().run(_load(tmp_path, _tree(inside=inside)), ctx())
+    assert f.subject == "com.acme.app.service"
+
+
+def test_exported_is_optional_below_api_31(tmp_path: Path, ctx: Ctx) -> None:
+    tree = _tree(target=30, inside=(_component("receiver", ".Boot"),))
+    (f,) = ExportedComponents().run(_load(tmp_path, tree), ctx())
+    assert f.level is Level.OK and "below 31" in f.title
+
+
+# --- Play Billing Library ---------------------------------------------------------------------
+
+BILLING = N("uses-permission", (_text("name", "com.android.vending.BILLING"),))
+
+
+def _billing(*value: A, permission: bool = True) -> N:
+    name = _text("name", "com.google.android.play.billingclient.version")
+    inside = (N("meta-data", (name, *value)),) if value else ()
+    return _tree(*((BILLING,) if permission else ()), inside=inside)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize(
+    ("version", "today", "level"),
+    [
+        ("7.1.1", date(2026, 8, 30), Level.DUE),
+        ("7.1.1", date(2026, 11, 1), Level.DUE),  # the last day of the extension
+        ("7.1.1", date(2026, 11, 2), Level.BLOCKER),
+        ("6.0.1", date(2026, 12, 15), Level.BLOCKER),
+        ("8.0.0", date(2026, 12, 15), Level.DUE),
+        ("8.3.0", date(2027, 8, 31), Level.DUE),
+        ("8.3.0", date(2027, 11, 1), Level.DUE),
+        ("8.3.0", date(2027, 11, 2), Level.BLOCKER),
+        (" v7.1.1", date(2026, 12, 15), Level.BLOCKER),
+        ("9.0.0", date(2026, 12, 15), Level.OK),
+        ("10.2.0", date(2027, 12, 1), Level.OK),
+    ],
+)
+def test_each_billing_version_has_its_deadline(
+    tmp_path: Path, ctx: Ctx, kind: str, version: str, today: date, level: Level
+) -> None:
+    app = _load(tmp_path, _billing(_text("value", version)), kind)
+    (f,) = PlayBilling().run(app, ctx(today))
+    assert f.level is level and version in f.title
+
+
+def test_billing_is_judged_only_in_apps_that_ask_for_it(tmp_path: Path, ctx: Ctx) -> None:
+    app = _load(tmp_path, _billing(_text("value", "5.0.0"), permission=False))
+    (f,) = PlayBilling().run(app, ctx())
+    assert f.level is Level.OK
+
+
+@pytest.mark.parametrize(
+    ("value", "says"),
+    [
+        ((), "doesn't record"),
+        ((_ref("value"),), "doesn't record"),
+        ((_text("value", "latest"),), "records the Play Billing Library version as 'latest'"),
+    ],
+)
+def test_a_billing_version_that_cannot_be_read_is_a_note(
+    tmp_path: Path, ctx: Ctx, value: tuple[A, ...], says: str
+) -> None:
+    (f,) = PlayBilling().run(_load(tmp_path, _billing(*value)), ctx())
+    assert f.level is Level.NOTE and says in f.title and UNCHECKED in f.tags
+
+
+def test_the_oldest_billing_version_of_all_modules_decides(tmp_path: Path, ctx: Ctx) -> None:
+    app = _with(_load(tmp_path, _billing()), billing_versions=("", "9.0.0", "7.1.1", "10.0"))
+    (f,) = PlayBilling().run(app, ctx(date(2026, 12, 15)))
+    assert f.level is Level.BLOCKER and "Library 7.1.1;" in f.title
+
+
+def test_a_billing_permission_for_old_devices_only_does_not_count(tmp_path: Path, ctx: Ctx) -> None:
+    app = _load(tmp_path, _billing(_text("value", "6.0.0")))
+    app = _with(app, permissions=(Permission("com.android.vending.BILLING", 22),))
+    (f,) = PlayBilling().run(app, ctx())
+    assert f.level is Level.OK
+
+
+def test_a_billing_version_stored_as_a_number(tmp_path: Path, ctx: Ctx) -> None:
+    (f,) = PlayBilling().run(_load(tmp_path, _billing(_int("value", 7))), ctx(date(2026, 12, 1)))
+    assert f.level is Level.BLOCKER and "Library 7;" in f.title

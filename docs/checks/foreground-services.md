@@ -26,12 +26,13 @@ Google Play asks apps to declare each foreground service type they use in Play C
 ## Example
 
 ```text
-[BREAKS] foreground-services: Foreground services have the permissions their types need
-  - (breaks) Tracker (type location) is missing FOREGROUND_SERVICE_LOCATION.
-      For apps that target API 34 or higher, starting it in the foreground with this type throws
-      a SecurityException.
-      Fix: Add the FOREGROUND_SERVICE_LOCATION permission to the manifest, or remove the type if
-      the service doesn't use it.
+BREAKS: works differently under a new rule; test it
+
+  Tracker (type location) is missing FOREGROUND_SERVICE_LOCATION.  [foreground-services]
+    For apps that target API 34 or higher, starting it in the foreground with this type throws
+    a SecurityException.
+    Fix: Add the FOREGROUND_SERVICE_LOCATION permission to the manifest, or remove the type if
+    the service doesn't use it.
 ```
 
 ## How to fix

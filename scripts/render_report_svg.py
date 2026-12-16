@@ -22,13 +22,19 @@ BG = "#0d1117"
 FG = "#c9d1d9"
 DIM = "#8b949e"
 FIX = "#7ee787"
+RED, YELLOW, CYAN, BLUE, GREEN = "#ff7b72", "#e3b341", "#76e3ea", "#79c0ff", "#56d364"
 COLOURS = {
-    "[BLOCKER]": "#ff7b72",
-    "[DUE]": "#ffa657",
-    "[BREAKS]": "#e3b341",
-    "[NOTE]": "#79c0ff",
-    "[OK]": "#56d364",
-    "[ERROR]": "#ff7b72",
+    "NOT READY": RED,
+    "INCOMPLETE": RED,
+    "BLOCKER": RED,
+    "FAILED": RED,
+    "NO NEW BLOCKERS": YELLOW,
+    "NO BLOCKERS": YELLOW,
+    "NOT CHECKED": YELLOW,
+    "DUE": YELLOW,
+    "BREAKS": CYAN,
+    "NOTE": BLUE,
+    "PASSED": GREEN,
 }
 
 
@@ -36,13 +42,13 @@ def _line(line: str, y: float, in_fix: bool) -> str:
     # Indent by position, not spaces: not every SVG renderer keeps leading whitespace.
     text = line.lstrip(" ")
     x = round(PAD + (len(line) - len(text)) * CHAR_W, 1)
-    indented = len(line) > len(text) + 4
+    indented = len(line) - len(text) >= 4
     for mark, colour in COLOURS.items():
-        if text.startswith(mark):
+        if line.startswith(f"{mark}:"):
             rest = escape(text[len(mark) :])
             return (
                 f'<text x="{x}" y="{y}"><tspan fill="{colour}" font-weight="bold">{escape(mark)}'
-                f'</tspan><tspan font-weight="bold">{rest}</tspan></text>'
+                f"</tspan>{rest}</text>"
             )
     if text.startswith("$ "):
         command = escape(text[2:])
@@ -63,7 +69,7 @@ def render(command: str, report: str) -> str:
     height = TOP + PAD + len(lines) * LINE_H
     rows, in_fix = [], False
     for i, line in enumerate(lines):
-        in_fix = line.lstrip(" ").startswith("Fix") or (in_fix and line.startswith(" " * 6))
+        in_fix = line.lstrip(" ").startswith("Fix") or (in_fix and line.startswith(" " * 4))
         rows.append(_line(line, TOP + PAD + i * LINE_H, in_fix))
     body = "\n".join(rows)
     dots = "".join(

@@ -15,9 +15,12 @@ counts 2,093,244 rejected submissions.
 | Android lint | Your source, as you build | Catching a low target API, and much else, while you code |
 | APK Analyzer, `zipalign -c -P 16`, Google's ELF alignment script | A built APK | Checking 16 KB alignment, with the Android SDK installed |
 | Xcode's privacy report | An archive | Seeing what the privacy manifests in your app declare |
+| [Greenlight](https://github.com/RevylAI/greenlight) | Your source, or a built app for either store | More policy and source checks, such as private APIs and app icons |
+| [gpc preflight](https://yasserstudio.github.io/gpc/commands/preflight) | A built Android app | Many Android checks next to a Play Console command line |
 | Play Console, App Store Connect | The uploaded build | The stores' own verdict |
 
-They are worth using. readytoship adds one check of the finished build for both stores, before
+They are worth using. A [study](../studies/tool-comparison/README.md) ran readytoship and seven
+other free tools on the same builds, and shows what each one missed. readytoship adds one check of the finished build for both stores, before
 you upload and without an SDK: it covers code that SDKs add, names the version that fixes a
 known problem, and reports rules that haven't started yet. Source-code scanners look for patterns in your code; readytoship reads the
 compiled manifest, binaries and `Info.plist`, which is what the store sees. Each check's page
@@ -99,6 +102,9 @@ finding meanwhile, use a [baseline](ci.md#existing-apps-baselines).
 The `Fix` line names the owner, for example `Fix [sdk:React Native]:`, and, when readytoship
 knows it, the SDK version that fixes the problem. Upgrade the SDK, or ask its maintainers.
 Until then, a baseline keeps the finding from failing your builds.
+
+For a native library in an App Bundle, `--gradle-home ~/.gradle` also names the Maven dependency
+it comes from and the one that brings it in ([example](ci.md#which-dependency-ships-a-library)).
 
 ## How current are the rules?
 

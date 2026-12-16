@@ -1,7 +1,7 @@
 # Command line
 
 ```text
-readytoship check APP... [options]
+readytoship APP... [options]            # short for: readytoship check APP...
 readytoship checks
 readytoship explain CHECK
 readytoship rules [--as-of YYYY-MM-DD]
@@ -30,16 +30,24 @@ Android and iOS files can't be mixed in one run.
 
 | Option | Default | Effect |
 |---|---|---|
-| `--format text\|json\|sarif` | `text` | Output format. See [Output formats](output-formats.md). |
+| `--format text\|json\|sarif\|markdown` | `text` | Output format. See [Output formats](output-formats.md). |
 | `--json` | | Same as `--format json`. |
 | `--fail-on LEVEL` | `blocker` | Exit `1` when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
 | `--as-of YYYY-MM-DD` | today (UTC) | Judge deadlines as of this day. The date must be written exactly as `YYYY-MM-DD`. |
+| `--new-app` | | This is the app's first submission: rules that bind new apps only (`uiwebview`, `sdk-manifests`, 16 KB support in `16kb-pages`) become blockers. A build can't show whether the app is new. |
+| `--gradle-home DIR` | | Name the dependency each failing native library comes from, and the one that brings it in. Needs an `.aab` and the Gradle cache that built it, usually `~/.gradle`. |
 | `--only CHECK[,CHECK]` | all | Run only these checks. Repeatable. |
 | `--skip CHECK[,CHECK]` | none | Skip these checks. Repeatable. |
 | `--write-baseline FILE` | | Save this run's findings, with their levels, as a baseline. The run then exits `0` (or `3` if a check failed), since the findings are now accepted. |
 | `--baseline FILE` | | Hide the findings saved in this baseline, unless they got worse. |
+| `--notes` | | List the notes, which the text report otherwise only counts. `--fail-on note`, `--only` and `--verbose` list them too. |
 | `--show-suppressed` | | List the findings the baseline hides. |
 | `-v`, `--verbose` | | Show the evidence, rule source and id of each finding. |
+
+### Colour
+
+The text report is coloured in a terminal. Set [`NO_COLOR`](https://no-color.org) to turn colour
+off, or `FORCE_COLOR=1` to turn it on where readytoship doesn't see a terminal, such as a CI log.
 
 ### Baselines
 
@@ -106,6 +114,7 @@ The code is the same when nothing reads the report to its end, as in
 
 ## Files and network
 
-readytoship reads only the files you pass. It writes only the report (to standard output) and,
+readytoship reads only the files you pass and, with `--gradle-home`, the names of the files
+inside the libraries in that Gradle cache. It writes only the report (to standard output) and,
 with `--write-baseline`, the baseline file. It never connects to the network and keeps no
 history or settings.

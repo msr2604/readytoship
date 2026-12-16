@@ -23,10 +23,11 @@ DOC = CheckDoc(
     "than the minimum.\n\n"
     "A build that meets today's rule but not the announced one is **due** until the end of the "
     "announced month and a **blocker** after it.",
-    example="""[BLOCKER] xcode-sdk: Built with the Xcode, SDK and minimum iOS that uploads need
-  - (blocker) Built with Xcode 16; uploads need Xcode 26 or later.
-      App Store Connect refuses such uploads since 2026-04-28.
-      Fix: Build with Xcode 26 or later.""",
+    example="""BLOCKER: the store refuses it now
+
+  Built with Xcode 16; uploads need Xcode 26 or later.  [xcode-sdk]
+    App Store Connect refuses such uploads since 2026-04-28.
+    Fix: Build with Xcode 26 or later.""",
     limitations=("A simulator build is reported as a note, because it can't be uploaded.",),
 )
 

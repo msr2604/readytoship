@@ -8,16 +8,65 @@ All notable changes to readytoship are listed here. The format follows
 
 ### Added
 
+- A [study](studies/tool-comparison/README.md) that runs readytoship and seven other free tools on
+  the same builds, including where they find more.
+
+## 0.7.0 - 2026-12-15
+
+### Added
+
+- `play-billing` (Android): a Play Billing Library version that Google Play no longer accepts, or
+  stops accepting on a known date.
+- `exported-components` (Android): a component with an intent filter and no `android:exported`,
+  which can't be installed on Android 12 and later.
+- `--new-app`: for an app's first submission. `uiwebview` and `sdk-manifests` findings become
+  blockers, because those rules bind new apps.
+- `--gradle-home DIR`: for an App Bundle, names the Maven dependency a failing native library
+  comes from and the dependency that brings it in.
 - `readytoship checklist`: the 3 foldable screenshots Google Play requires of apps and games
   from April 2027.
+- `readytoship app.aab`: short for `readytoship check app.aab`.
+- `--format markdown`, and an action input `summary` (on by default): the report appears on the
+  GitHub run's summary page.
+- `--notes`: lists the notes in the text report.
 
 ### Changed
 
-- A [study](studies/tool-comparison/README.md) compares readytoship with seven other free tools on the
-  same builds, including where they find more.
-- Rule data re-read against its sources on 2026-12-15 after 13 pages changed. No deadline, API
-  level or limit moved. The deadlines page now says that games need foldable screenshots too
+- The text report starts with a verdict (`NOT READY` or `NO BLOCKERS`), lists findings worst
+  first, and puts notes and passed checks in a line or two each. A part of the app that couldn't
+  be checked is shown as `NOT CHECKED`. Below blockers, only the first 10 findings
+  that share a cause are listed; `-v` lists all. It is coloured in a terminal; `NO_COLOR` turns
+  that off. Exit codes are unchanged, and baselines still match.
+- JSON report: a note about a part that couldn't be checked has the tag `unchecked`.
+- `privacy-manifest`: notes about several bundles that share a cause are explained once.
+- `16kb-pages`: Google Play already requires 16 KB support and 64-bit code of Android TV (since
+  2026-08-01) and Wear OS (since 2026-09-15) apps, so these are blockers now. With `--new-app`,
+  missing 16 KB support is a blocker too: only updates have until 2027-02-01. `armeabi` code
+  without `arm64-v8a` is a blocker, as `armeabi-v7a` was.
+- An iOS app without its main executable is refused as an input (exit `2`).
+- The deadlines page lists Google Play's permission rules of 27 January and 25 August 2027, and
+  `play-permissions` says whether each already applies on the day judged.
+- `16kb-pages`: each finding says which condition failed (`LOAD` alignment, the end of the RELRO
+  region, or the offset in the APK) and gives the fix for that one. Titles are unchanged, so
+  baselines still match.
+- `sdk-manifests`: OpenSSL is recognised when it ships as `Libssl` and `Libcrypto`.
+- JSON report: `new_app` says whether `--new-app` was given.
+- Rule data re-read against its sources on 2026-12-15 after 13 pages changed. No date on
+  them moved. The deadlines page now says that games need foldable screenshots too
   and have their own quality guidelines.
+
+### Fixed
+
+- `privacy-reasons`: some valid manifests were blockers: with a comment or blank line before the XML,
+  without an XML declaration, or with `--` in a comment. One in the old text format is now a note.
+- An `.ipa` zipped with macOS's `ditto` was refused as holding more than one app.
+- `upload-settings`: the iPhone part of a watch-only app was a blocker for having no launch screen.
+- Android attributes written without the `android:` namespace, which Android ignores, no longer
+  count.
+- `large-screens` failed when a manifest declares the same activity twice.
+- A manifest with many thousands of permissions took up to 25 seconds.
+- A crafted manifest or resource table of a few KB could use hundreds of MB of memory, because
+  each string pool's size was checked against the whole file.
 
 ## 0.6.3 - 2026-12-15
 

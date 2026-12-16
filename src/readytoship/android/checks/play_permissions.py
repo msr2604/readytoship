@@ -26,13 +26,14 @@ DOC = CheckDoc(
     "noticing.",
     fix="Remove the permission when the app doesn't need it (look for the SDK that adds it in "
     "the merged manifest), or complete the declaration in Play Console.",
-    example="""[NOTE] play-permissions: Restricted permissions have a Play Console declaration
-  - (note) Requests QUERY_ALL_PACKAGES.
-      Google Play allows it only for apps that must see every installed app (device search,
-      antivirus, file managers, browsers), with a Permissions Declaration Form; other apps can
-      be removed.
-      Fix: Declare the specific apps the app talks to with <queries> and remove
-      QUERY_ALL_PACKAGES, or complete the Permissions Declaration Form in Play Console.""",
+    example="""NOTE: review once
+
+  Requests QUERY_ALL_PACKAGES.  [play-permissions]
+    Google Play allows it only for apps that must see every installed app (device search,
+    antivirus, file managers, browsers), with a Permissions Declaration Form; other apps can
+    be removed.
+    Fix: Declare the specific apps the app talks to with <queries> and remove
+    QUERY_ALL_PACKAGES, or complete the Permissions Declaration Form in Play Console.""",
     limitations=(
         "readytoship can't see Play Console, so it can't tell whether a declaration was made "
         "or approved. Every finding is a note, though Play can refuse or remove an app that "
@@ -80,7 +81,7 @@ class PlayPermissions:
                         Level.NOTE,
                         subject=f"{entry['id']}:{name}",
                         title=f"{what}.",
-                        detail=entry["need"],
+                        detail=_need(entry, ctx),
                         evidence=(Evidence("manifest", name, "AndroidManifest.xml"),),
                         fix=entry["fix"],
                         source=entry["source"],
@@ -95,6 +96,14 @@ class PlayPermissions:
                 source=rule.source,
             )
         ]
+
+
+def _need(entry: Mapping[str, Any], ctx: Context) -> str:
+    """What Google Play asks; a rule with a date says whether it already applies."""
+    text: str = entry["need"]
+    if "effective" not in entry:
+        return text
+    return text.replace("{from}", "Since" if ctx.today >= entry["effective"] else "From", 1)
 
 
 def _found(m: Manifest, entry: Mapping[str, Any], current: int) -> list[str]:

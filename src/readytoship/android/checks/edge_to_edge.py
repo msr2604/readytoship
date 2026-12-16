@@ -6,7 +6,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from readytoship.android.model import AndroidApp, FormFactor
-from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
+from readytoship.core import (
+    UNCHECKED,
+    CheckDoc,
+    CheckInfo,
+    Context,
+    Evidence,
+    Finding,
+    Level,
+    Platform,
+)
 
 FIX = (
     "Handle window insets (status bar, navigation bar, display cutout) on every screen, "
@@ -25,9 +34,10 @@ DOC = CheckDoc(
     "{android.target_api.phone.deadline}.",
     fix="Handle window insets on every screen (status bar, navigation bar, display cutout), then "
     "remove the opt-out from the theme.",
-    example="""[BREAKS] edge-to-edge: Screens handle being drawn edge to edge
-  - (breaks) Theme AppTheme opts out of edge-to-edge (used by MainActivity).
-      Works until the app targets API 36.""",
+    example="""BREAKS: works differently under a new rule; test it
+
+  Theme AppTheme opts out of edge-to-edge (used by MainActivity).  [edge-to-edge]
+    Works until the app targets API 36.""",
     limitations=(
         "Themes set in code are not seen. An opt-out theme that no activity uses directly is "
         "reported as a note.",
@@ -93,6 +103,7 @@ class EdgeToEdge:
                     subject="app",
                     title="Couldn't read the resource table to look for the edge-to-edge opt-out.",
                     source=rule.source,
+                    tags=(UNCHECKED,),
                 )
             ]
         maybe = app.edge_to_edge_maybe
@@ -118,6 +129,7 @@ class EdgeToEdge:
                 ),
                 fix=FIX,
                 source=rule.source,
+                tags=(UNCHECKED,),
             )
             for style_id, name in sorted(maybe.items(), key=lambda kv: kv[1])
         ]

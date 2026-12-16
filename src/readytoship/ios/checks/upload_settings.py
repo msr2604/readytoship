@@ -45,9 +45,10 @@ DOC = CheckDoc(
         "The launch screen is checked only for iPhone and iPad builds (an `iphoneos` or "
         "`iphonesimulator` SDK, or an unknown one), not for tvOS, visionOS or watchOS.",
     ),
-    example="""[NOTE] upload-settings: Info.plist has the keys App Store Connect asks about
-  - (note) App Transport Security allows arbitrary loads.
-      App Review asks for a justification when NSAllowsArbitraryLoads is YES.""",
+    example="""NOTE: review once
+
+  App Transport Security allows arbitrary loads.  [upload-settings]
+    App Review asks for a justification when NSAllowsArbitraryLoads is YES.""",
     since="0.2.0",
 )
 
@@ -69,8 +70,11 @@ class UploadSettings:
         required_from: int = rule["launch_screen_required_from_sdk"]
         _, sdk = app.sdk
         # TN3208's launch-screen requirement covers iPhone and iPad apps, not tvOS, visionOS
-        # or watchOS builds.
-        if app.is_ios_build and not any(app.has_setting(key) for key in LAUNCH_SCREEN_KEYS):
+        # or watchOS builds. The iPhone part of a watch-only app never launches, and Xcode's own
+        # template for it sets no launch screen.
+        watch_only = info.get("ITSWatchOnlyContainer") is True
+        has_screen = any(app.has_setting(key) for key in LAUNCH_SCREEN_KEYS)
+        if app.is_ios_build and not watch_only and not has_screen:
             level, when = Level.BREAKS, "; needed once you build with that SDK."
             sdk_rule = ctx.rule("ios.sdk")
             deadline: date | None = sdk_rule.get("next_deadline")

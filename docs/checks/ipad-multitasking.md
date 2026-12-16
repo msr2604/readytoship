@@ -22,8 +22,9 @@ Checks whether an iPhone or iPad app sets `UIRequiresFullScreen`, including the 
 ## Example
 
 ```text
-[BREAKS] ipad-multitasking: Works when iPhone and iPad windows are resized
-  - (breaks) UIRequiresFullScreen stops opting the app out of resizing on iPhone and iPad once it is built with the iOS 27 SDK.
+BREAKS: works differently under a new rule; test it
+
+  UIRequiresFullScreen stops opting the app out of resizing on iPhone and iPad once it is built with the iOS 27 SDK.  [ipad-multitasking]
 ```
 
 ## How to fix

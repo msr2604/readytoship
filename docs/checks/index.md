@@ -14,6 +14,8 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`foreground-services`](foreground-services.md) | Android | Foreground services have the permissions their types need | 0.3.0 |
 | [`play-permissions`](play-permissions.md) | Android | Restricted permissions have a Play Console declaration | 0.3.0 |
 | [`release-build`](release-build.md) | Android | Release build is not debuggable and keeps safe defaults | 0.6.0 |
+| [`exported-components`](exported-components.md) | Android | Components with intent filters set android:exported | 0.7.0 |
+| [`play-billing`](play-billing.md) | Android | Play Billing Library is a supported version | 0.7.0 |
 | [`xcode-sdk`](xcode-sdk.md) | iOS | Built with the Xcode, SDK and minimum iOS that uploads need | 0.2.0 |
 | [`upload-settings`](upload-settings.md) | iOS | Info.plist has the keys App Store Connect asks about | 0.2.0 |
 | [`usage-descriptions`](usage-descriptions.md) | iOS | Protected resources the code uses have purpose strings | 0.2.0 |
@@ -35,6 +37,8 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`foreground-services`](foreground-services.md) | Manifest |
 | [`play-permissions`](play-permissions.md) | Manifest |
 | [`release-build`](release-build.md) | Manifest, Resources |
+| [`exported-components`](exported-components.md) | Manifest |
+| [`play-billing`](play-billing.md) | Manifest |
 | [`xcode-sdk`](xcode-sdk.md) | Info.plist |
 | [`upload-settings`](upload-settings.md) | Info.plist |
 | [`usage-descriptions`](usage-descriptions.md) | Binaries, Info.plist |

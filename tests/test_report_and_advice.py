@@ -90,17 +90,23 @@ def test_every_known_fix_cites_a_source() -> None:
 # --- Reports --------------------------------------------------------------------------
 
 
-def test_text_report_groups_by_check(tmp_path: Path, ctx: Ctx) -> None:
+def test_text_report_starts_with_the_verdict_and_goes_worst_first(tmp_path: Path, ctx: Ctx) -> None:
     out = text.render(_report(tmp_path, ctx, (advice.advisor([]),)), ["Flutter"], verbose=True)
-    assert out.splitlines()[1] == "Frameworks found: Flutter"
-    assert "[BLOCKER] target-api" in out and "Fix [ndk]" in out and "id: 16kb-pages:" in out
+    lines = out.splitlines()
+    assert lines[0].startswith("NOT READY: 1 blocker to fix before you upload. Also ")
+    assert lines[2] == "Built with Flutter"
+    headings = [line.split(":")[0] for line in lines if line and line[0] != " "][3:]
+    order = ["BLOCKER", "NOT CHECKED", "DUE", "BREAKS", "NOTE", "PASSED"]
+    assert headings == [h for h in order if h in headings]
+    assert "  Targets API 35; Google Play needs API 36.  [target-api]" in lines
+    assert "Fix [ndk]" in out and "id: 16kb-pages:" in out
 
 
 def test_text_report_explains_shared_problems_once(tmp_path: Path, ctx: Ctx) -> None:
     out = text.render(_report(tmp_path, ctx))
     # limits.apk has four limited activities with the same explanation and fix
     assert out.count("Fix: Make this screen work") == 1
-    assert "For all 4 above:" in out
+    assert "For all 4:" in out
 
 
 def test_json_and_sarif(tmp_path: Path, ctx: Ctx) -> None:
@@ -162,7 +168,8 @@ def test_failed_check_is_an_error_everywhere(tmp_path: Path, ctx: Ctx) -> None:
     app = ANDROID.load([apk(tmp_path / "a.apk", manifest("optout"))])
     report = run(app, [*ANDROID.checks, _Boom()], ctx())
     rendered = text.render(report)
-    assert "[ERROR] boom" in rendered and "[OK] boom" not in rendered
+    assert rendered.startswith("INCOMPLETE: 1 check failed") and "FAILED: boom: " in rendered
+    assert "boom" not in rendered.split("PASSED:")[1]
     assert policy.exit_code(report) == policy.CHECK_ERROR
     log = json.loads(sarif.render(report))
     assert log["runs"][0]["invocations"][0]["executionSuccessful"] is False

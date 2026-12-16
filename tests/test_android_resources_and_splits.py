@@ -210,6 +210,18 @@ def test_string_pool_offsets_sharing_one_huge_string_are_refused() -> None:
     assert time.monotonic() - began < 2
 
 
+def test_a_string_pool_cannot_claim_more_strings_than_its_own_chunk_holds() -> None:
+    """Counted against the whole file, 500 tiny pools of 1 MB of zeros claimed 250,000 strings
+    each: an 8 KB app took 890 MB of memory."""
+    pool = struct.pack("<HHIIIIII", 1, 28, 28, 250_000, 0, 0x100, 28, 0)
+    data = pool * 500 + bytes(1_000_000)
+    with pytest.raises(axml.AxmlError, match="more than it holds"):
+        axml.read_string_pool(data, 0)
+    document = struct.pack("<HHI", 3, 8, 8 + len(data)) + data
+    with pytest.raises(axml.AxmlError, match="more than it holds"):
+        axml.parse(document)
+
+
 def test_repeated_string_pool_offsets_are_decoded_once() -> None:
     pool = _pool(["a", "b"])
     # Same pool, but with three offsets that all point at "a".

@@ -28,12 +28,14 @@ DOC = CheckDoc(
     "and App Store Connect sends an ITMS-91053 notice when it finds undeclared use. In practice "
     "it isn't a refusal: App Store apps were updated in 2026 with no privacy manifest at all "
     "(https://github.com/msr2604/readytoship/blob/main/studies/appstore-crosscheck/README.md), "
-    "so readytoship reports it as a note. Declare it anyway; Apple can enforce the rule at any "
+    "some of them first released after the rule began, so readytoship reports it as a note, also "
+    "with `--new-app`. Declare it anyway; Apple can enforce the rule at any "
     "time.",
     fix="Declare the category and an approved reason in the app's privacy manifest, or update "
     "the SDK that uses the API to a version that ships its own manifest.",
-    example="""[NOTE] privacy-manifest: Required-reason API use is declared
-  - (note) the app uses user defaults (NSUserDefaults); nothing in the app declares it.""",
+    example="""NOTE: review once
+
+  The app uses user defaults (NSUserDefaults); nothing in the app declares it.  [privacy-manifest]""",
     limitations=(
         "Use is found from imported symbols and selector names, so code that reaches an API "
         "another way, such as `dlsym`, is missed.",
@@ -98,10 +100,11 @@ class PrivacyManifest:
                             title=f"{bundle.label} uses {cat.label} ({shown}); only another "
                             "bundle's manifest declares it.",
                             detail="Apple's documented rule asks each framework and extension to "
-                            "declare its own use; App Store apps have shipped like this.",
+                            f"declare its own use ({cat.id}); App Store apps have shipped like "
+                            "this.",
                             evidence=evidence,
-                            fix=f"For the strict rule, add {cat.id} to a PrivacyInfo.xcprivacy "
-                            f"in {bundle.label}.",
+                            fix="For the strict rule, declare the category in that bundle's own "
+                            "PrivacyInfo.xcprivacy.",
                             source=rule.source,
                         )
                     )

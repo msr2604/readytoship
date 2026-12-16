@@ -123,7 +123,9 @@ readytoship check app.aab --baseline readytoship-baseline.json
 A baselined finding comes back if it gets worse (for example `due` becomes `blocker`) or its
 title changes (for example the required API level moves on).
 
-Other options: `--only ID[,ID]`, `--fail-on due|breaks|note`, `--as-of YYYY-MM-DD` (judge
+Other options: `--new-app` (only when the user says it is the first submission),
+`--gradle-home ~/.gradle` (with an `.aab`: names the dependency a failing library comes from),
+`--only ID[,ID]`, `--fail-on due|breaks|note`, `--as-of YYYY-MM-DD` (judge
 deadlines as of another day), `--format sarif` (for GitHub code scanning).
 
 ## Limits

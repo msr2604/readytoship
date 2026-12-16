@@ -8,6 +8,7 @@ from collections.abc import Sequence
 
 from readytoship.android.model import AndroidApp, Manifest, Service
 from readytoship.core import (
+    UNCHECKED,
     CheckDoc,
     CheckInfo,
     Context,
@@ -40,12 +41,13 @@ DOC = CheckDoc(
     "Google Play asks apps to declare each foreground service type they use in Play Console.",
     fix="Add the missing `<uses-permission>` elements, or remove a type the service doesn't "
     "use. Implement `Service.onTimeout()` for `dataSync` and `mediaProcessing` services.",
-    example="""[BREAKS] foreground-services: Foreground services have the permissions their types need
-  - (breaks) Tracker (type location) is missing FOREGROUND_SERVICE_LOCATION.
-      For apps that target API 34 or higher, starting it in the foreground with this type throws
-      a SecurityException.
-      Fix: Add the FOREGROUND_SERVICE_LOCATION permission to the manifest, or remove the type if
-      the service doesn't use it.""",
+    example="""BREAKS: works differently under a new rule; test it
+
+  Tracker (type location) is missing FOREGROUND_SERVICE_LOCATION.  [foreground-services]
+    For apps that target API 34 or higher, starting it in the foreground with this type throws
+    a SecurityException.
+    Fix: Add the FOREGROUND_SERVICE_LOCATION permission to the manifest, or remove the type if
+    the service doesn't use it.""",
     limitations=(
         "Services without `foregroundServiceType` aren't checked: the manifest doesn't say "
         "which services are started in the foreground.",
@@ -248,6 +250,7 @@ class ForegroundServices:
             detail="Its types and their permissions weren't checked.",
             fix="Set foregroundServiceType directly in the manifest.",
             source=r.source,
+            tags=(UNCHECKED,),
         )
 
     def _unknown_type(self, s: Service, r: Rule) -> Finding:
@@ -264,6 +267,7 @@ class ForegroundServices:
             ),
             fix="Check the type's permissions on Android's foreground service types page.",
             source=r.source,
+            tags=(UNCHECKED,),
         )
 
     def _ok(self, title: str, source: str) -> Finding:
