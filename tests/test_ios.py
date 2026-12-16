@@ -458,9 +458,11 @@ def test_symlinks_leaving_the_app_are_not_followed(tmp_path: Path) -> None:
     outside = tmp_path / "secret"
     outside.write_bytes(macho(["_NSFileCreationDate"]))
     root = write_app(tmp_path / "Example.app", app_files(info(), {}))
-    (root / "Example").symlink_to(outside)
+    framework = root / "Frameworks" / "X.framework"
+    framework.mkdir(parents=True)
+    (framework / "X").symlink_to(outside)
     app = load([root])
-    assert all(not b.binaries for b in app.bundles)
+    assert [b.path for bundle in app.bundles for b in bundle.binaries] == ["Example"]
 
 
 def test_sdk_bundle_nested_in_a_framework_is_found(tmp_path: Path, ctx: Ctx) -> None:

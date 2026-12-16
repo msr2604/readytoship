@@ -72,7 +72,7 @@ DOC = CheckDoc(
     fix="Make each listed screen work in landscape and in resized windows and keep its state "
     "across configuration changes, then remove the limit. Test on a tablet or foldable "
     "emulator.",
-    example="""DUE: the store will refuse it later
+    example="""DUE: the store can refuse it later
 
   MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".  [large-screens]
     The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working

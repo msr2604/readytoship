@@ -72,7 +72,9 @@ jobs:
           # branch again from main: a merged pull request leaves its branch behind, and
           # committing onto that would bring its old commits back.
           cp .github/rule-sources.json "$RUNNER_TEMP/rule-sources.json"
-          open=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          # --head also matches a fork's branch of that name, which anyone can open.
+          open=$(gh pr list --head "$BRANCH" --state open --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           force=
           if [ -n "$open" ] && git fetch --quiet origin "$BRANCH" 2>/dev/null; then
             git stash --include-untracked --quiet

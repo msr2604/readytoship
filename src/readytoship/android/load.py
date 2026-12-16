@@ -179,6 +179,9 @@ XML_CONFIG_MAX = 1024 * 1024  # network security configs and FileProvider paths 
 # to tens of MB at most, so a zip of many small deflate bombs is refused instead of costing
 # minutes of decompression.
 XML_CONFIGS_BUDGET = 256 * 1024 * 1024
+# Those that mention one of those configs are parsed, which is far slower. The most in 100
+# published apps was 9 MB.
+XML_PARSED_BUDGET = 32 * 1024 * 1024
 
 # FileProvider path elements; each shares a directory (its path attribute narrows it).
 _PATH_TAGS = (
@@ -211,6 +214,7 @@ class _XmlConfigs:
         self.network: list[NetworkConfig] = []
         self.paths: list[SharedPaths] = []
         self._budget = XML_CONFIGS_BUDGET
+        self._parsed = 0
 
     def scan(
         self, zf: zipfile.ZipFile, prefix: str, parse: Callable[[bytes], axml.Element]
@@ -232,6 +236,12 @@ class _XmlConfigs:
             is_network = any(m in data for m in _NETWORK)
             if not is_network and not any(m in data for m in _PATHS):
                 continue
+            self._parsed += len(data)
+            if self._parsed > XML_PARSED_BUDGET:
+                raise LoadError(
+                    f"the XML files under {prefix} that may be security or file-sharing configs "
+                    f"add up to more than {XML_PARSED_BUDGET >> 20} MB"
+                )
             try:
                 root = parse(data)
             except (axml.AxmlError, bundle.ProtoError):
@@ -301,35 +311,31 @@ class _Libs:
 def _with_features(
     base: Manifest, features: Sequence[Manifest], permissions: bool = True
 ) -> Manifest:
-    """The base manifest plus the activities and services that feature modules declare, each
-    once, and their permissions (which the build merges into the base manifest) when
-    `permissions` is set."""
-    if not features:
-        return base
+    """The base manifest plus the activities and services that feature modules declare, and
+    their permissions (which the build merges into the base manifest) when `permissions` is set.
+    Each is listed once: a feature can repeat one, and so can a single manifest."""
 
-    def merged(items: Sequence[Any], key: Callable[[Any], object]) -> tuple[Any, ...]:
-        first: dict[object, Any] = {}  # the base's declaration wins
-        for item in items:
-            first.setdefault(key(item), item)
-        return tuple(first.values())
+    def merged(field: str, key: Callable[[Any], object]) -> tuple[Any, ...]:
+        # Within one manifest the last declaration wins, as on Android; the base's wins over a
+        # feature's.
+        found: dict[object, Any] = {key(item): item for item in getattr(base, field)}
+        for feature in features:
+            for item in getattr(feature, field):
+                found.setdefault(key(item), item)
+        return tuple(found.values())
 
     def by_name(x: Any) -> object:
         return x.name
 
+    def itself(x: Any) -> object:
+        return x
+
     return replace(
         base,
-        activities=merged(
-            [*base.activities, *(a for m in features for a in m.activities)], by_name
-        ),
-        services=merged([*base.services, *(s for m in features for s in m.services)], by_name),
-        permissions=merged(
-            [*base.permissions, *(p for m in features for p in m.permissions)], lambda p: p
-        )
-        if permissions
-        else base.permissions,
-        unexported=merged(
-            [*base.unexported, *(c for m in features for c in m.unexported)], by_name
-        ),
+        activities=merged("activities", by_name),
+        services=merged("services", by_name),
+        permissions=merged("permissions", itself) if permissions else base.permissions,
+        unexported=merged("unexported", itself),
         billing_versions=tuple(v for m in (base, *features) for v in m.billing_versions),
     )
 

@@ -43,31 +43,35 @@ DOC = CheckDoc(
     "libraries must stay compressed or be aligned to 16 KB, as bundletool decides it from "
     "`BundleConfig.pb` and the defaults of the bundletool version that built the bundle "
     "(16 KB from 1.17.0). Also checks that each 32-bit ABI with native code (`armeabi-v7a`, "
-    "`x86`) comes with its 64-bit one.",
+    "`armeabi`, `x86`) comes with its 64-bit one.",
     why="On devices with 16 KB memory pages, libraries aligned to 4 KB may fail to load "
     "(Android's compatibility mode covers only some apps), and a library whose RELRO region "
     "ends mid-page, with writable data after it, crashes with SIGSEGV when it writes that data. "
     "Google Play "
     "requires 16 KB support from apps that target API {android.page_size.applies_from_target} "
-    "or higher, and refuses updates without it from {android.page_size.deadline}.\n\n"
+    "or higher, and refuses updates without it from {android.page_size.deadline}. New apps have "
+    "needed it since {android.page_size.new_apps_since}, and TV and Wear OS apps since "
+    "{android.page_size.form_factor_deadlines.tv} and "
+    "{android.page_size.form_factor_deadlines.wear}.\n\n"
     "Google Play also requires the 64-bit libraries of every 32-bit ABI an app ships.",
     fix="Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=16384`. "
     "Update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When "
     "readytoship recognises the library, the finding names the SDK version that fixes it.",
-    example="""DUE: the store will refuse it later
+    example="""DUE: the store can refuse it later
 
   libreactnativejni.so (arm64-v8a) doesn't support 16 KB pages.  [16kb-pages]
-    Its LOAD segments are aligned to less than 16 KB. Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
+    Its LOAD segments are aligned to less than 16 KB. For apps that target API 35 or higher, Google Play refuses updates without 16 KB support from 2027-02-01, and has required it of new apps since 2025-11-01. On 16 KB devices the library may fail to load.
     Fix [sdk:React Native]: Upgrade to React Native 0.77 or newer, which ships 16 KB page support.""",
     limitations=(
         "When only some of an app's split APKs are given and none holds native code for a "
         "64-bit ABI, the libraries can't be checked; the check says which split to pass.",
         "Files named `lib*.so` that aren't ELF libraries, such as scripts and archives, are "
         "ignored because Android never loads them.",
-        "A 32-bit ABI without its 64-bit one is a blocker only for a phone app's App Bundle, "
+        "A 32-bit ABI without its 64-bit one is a blocker only for a phone, TV or Wear OS app's "
+        "App Bundle, "
         "or its single APK that needs no splits. Otherwise it is a note: the 64-bit "
-        "libraries may be in a split that wasn't given, readytoship applies the rule to "
-        "phone apps only, and an APK whose `<uses-sdk>` sets `maxSdkVersion` to "
+        "libraries may be in a split that wasn't given, Google gives no date for "
+        "Automotive and XR apps, and an APK whose `<uses-sdk>` sets `maxSdkVersion` to "
         "{android.native_64bit.exempt_max_sdk} or lower is exempt. Google Play judges a "
         "release of several APKs as a whole, which a single APK can't show.",
     ),
@@ -86,17 +90,32 @@ class PageSize:
     def run(self, app: AndroidApp, ctx: Context) -> list[Finding]:
         rule = ctx.rule("android.page_size")
         alignment: int = rule["alignment"]
-        deadline: date = rule["deadline"]
+        form = app.manifest.form_factor.value
+        deadline: date = rule["form_factor_deadlines"].get(form, rule["deadline"])
+        own_date = form in rule["form_factor_deadlines"]
+        source = rule["form_factors_source"] if own_date else rule.source
+        new_since: date = rule["new_apps_since"]
         abis: list[str] = rule["abis"]
         applies: int = rule["applies_from_target"]
         if app.manifest.target_or_assumed(applies) < applies:
-            # Google Play's rule covers apps targeting API 35+; this app can't be uploaded
-            # anyway (target-api says so), but the library still fails on 16 KB devices.
+            # Google Play's rule covers apps that target API 35+, but the library still fails on
+            # 16 KB devices.
             level = Level.BREAKS
         else:
-            level = Level.BLOCKER if ctx.today >= deadline else Level.DUE
+            starts = new_since if ctx.new_app and not own_date else deadline
+            level = Level.BLOCKER if ctx.today >= starts else Level.DUE
+        if own_date:
+            what = {"tv": "TV", "wear": "Wear OS"}[form]
+            rules = f"requires 16 KB support of {what} apps and updates from {deadline}"
+        else:
+            rules = (
+                f"refuses updates without 16 KB support from {deadline}, and has required it of "
+                f"new apps since {new_since}"
+            )
+            if ctx.new_app:
+                source = rule["new_apps_source"]
         when = (
-            f"Google Play refuses updates without 16 KB support from {deadline}; on 16 KB "
+            f"For apps that target API {applies} or higher, Google Play {rules}. On 16 KB "
             "devices the library may fail to load."
         )
 
@@ -124,7 +143,7 @@ class PageSize:
                         detail=" ".join([*(text for text, _ in causes), when]),
                         evidence=tuple(evidence for _, evidence in problems),
                         fix=" ".join(dict.fromkeys(fix for _, fix in causes)),
-                        source=rule.source,
+                        source=source,
                         tags=("native-library",),
                     )
                 )
@@ -152,7 +171,7 @@ class PageSize:
                         ),
                     ),
                     fix="Build the bundle with AGP 8.5.1 or newer.",
-                    source=rule.source,
+                    source=source,
                 )
             )
         if unpaired:
@@ -174,8 +193,8 @@ class PageSize:
 
     def _unpaired(self, app: AndroidApp, ctx: Context) -> Finding | None:
         """A 32-bit ABI shipped without its 64-bit one. A blocker only where the files given
-        are a whole release and the rule surely applies: a phone app's bundle, or its one APK
-        that needs no splits; elsewhere the 64-bit libraries may be in a split."""
+        are a whole release and the rule surely applies: the bundle of a phone, TV or Wear OS
+        app, or its one APK that needs no splits; elsewhere the 64-bit libraries may be in a split."""
         rule = ctx.rule("android.native_64bit")
         present = {lib.abi for lib in app.native_libs}
         missing = [(a, b) for a, b in rule["pairs"].items() if a in present and b not in present]
@@ -186,9 +205,15 @@ class PageSize:
             len(app.files) == 1 and not m.is_split_required and not m.required_split_types
         )
         exempt = m.max_sdk is not None and m.max_sdk <= rule["exempt_max_sdk"]
-        if whole and m.form_factor is FormFactor.PHONE and not exempt:
-            level = Level.BLOCKER
-            detail = "Google Play refuses a release that has 32-bit native code without its " + (
+        since: date | None = rule["since"].get(m.form_factor.value)
+        if whole and since is not None and not exempt:
+            level = Level.BLOCKER if ctx.today >= since else Level.DUE
+            detail = (
+                f"From {since}, Google Play refuses"
+                if level is Level.DUE
+                else "Google Play refuses"
+            ) + " a release that has 32-bit native code without its "
+            detail += (
                 "64-bit version."
                 if app.is_bundle
                 else "64-bit version. It judges a release of several APKs as a whole, so this "
@@ -199,8 +224,8 @@ class PageSize:
             detail = (
                 "Google Play requires the 64-bit libraries of every 32-bit ABI an app ships. "
                 "Here they may be in a split APK that wasn't given, or the rule may not "
-                "apply: readytoship applies it to phone apps only, and APKs not delivered to "
-                "Android 9 or later are exempt."
+                "apply: Google gives no date for Automotive and XR apps, and APKs not delivered "
+                "to Android 9 or later are exempt."
             )
         return Finding(
             self.info.id,
@@ -213,7 +238,9 @@ class PageSize:
             evidence=tuple(Evidence("zip", f"lib/{a}/ without lib/{b}/", a) for a, b in missing),
             fix="Build the native code for the 64-bit ABI too (abiFilters), and update "
             "prebuilt libraries that ship only 32-bit code.",
-            source=rule.source,
+            source=rule.source
+            if m.form_factor is FormFactor.PHONE
+            else rule["form_factors_source"],
             tags=() if whole else (UNCHECKED,),
         )
 

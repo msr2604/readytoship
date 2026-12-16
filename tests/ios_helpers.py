@@ -112,6 +112,8 @@ def info(**overrides: Any) -> dict[str, Any]:
 
 def app_files(info_plist: dict[str, Any], files: dict[str, bytes]) -> dict[str, bytes]:
     out = {"Info.plist": plistlib.dumps(info_plist, fmt=plistlib.FMT_BINARY)}
+    if isinstance(name := info_plist.get("CFBundleExecutable"), str):
+        out[name] = macho([])  # every app has one; a test can replace it
     out.update(files)
     return out
 

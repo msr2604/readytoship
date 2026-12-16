@@ -36,7 +36,7 @@ NO BLOCKERS: 2 due later, 2 notes.
 org.openfoodfacts.scanner 4.24.0 (base.apk, split_config.arm64_v8a.apk)  — rules as of 2026-12-15 (UTC)
 Built with Flutter
 
-DUE: the store will refuse it later
+DUE: the store can refuse it later
 
   MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".
   [large-screens]
@@ -85,7 +85,7 @@ Every finding has a level that says what happens if you upload the build as it i
 | Level | Meaning |
 |---|---|
 | **blocker** | The store refuses the app or update now. |
-| **due** | The store will refuse it later: from a known date, or one it has yet to set. |
+| **due** | The store can refuse it later: from a known date, or one it has yet to set. |
 | **breaks** | It works today, but behaves differently under a new platform rule. Test it. |
 | **note** | readytoship can't tell from the build whether this is a problem, or it is a smaller one; review it once. For example, a permission that needs a Play Console declaration (readytoship can't see Play Console), or a blanket ATS exception. |
 | **ok** | The rule is met. |

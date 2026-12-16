@@ -127,17 +127,20 @@ class Element:
         return next((c for c in self.children if c.tag == tag), None)
 
 
+_FOUND_BY_ID = frozenset(ANDROID_ATTR_IDS.values())
+
+
 def set_attrs(element: Element, found: Sequence[tuple[int, str, Value]]) -> None:
     """Fills an element's attributes from (resource id or 0, name, value), the way Android
     finds them: a framework attribute by its resource id, whatever its name or namespace says,
     and the first one when it is repeated. An attribute that has only a name (package, split,
-    or one whose id this reader doesn't know) keeps that name, and never stands in for one
-    found by id: a decoy targetSdkVersion in another namespace must not hide the real one."""
+    or one whose id this reader doesn't know) keeps that name, unless it is the name of one that
+    Android finds by id: a plain debuggable="true" or tools:debuggable does nothing."""
     for res_id, _, value in found:
         if res_id in ANDROID_ATTR_IDS:
             element.attrs.setdefault(ANDROID_ATTR_IDS[res_id], value)
     for res_id, name, value in found:
-        if res_id not in ANDROID_ATTR_IDS:
+        if res_id not in ANDROID_ATTR_IDS and name not in _FOUND_BY_ID:
             element.attrs.setdefault(name or (f"0x{res_id:08x}" if res_id else ""), value)
 
 
@@ -230,8 +233,10 @@ def read_string_pool(data: bytes, pos: int) -> list[str]:
     _kind, header_size, size, count, _styles, flags, strings_start, _ = struct.unpack_from(
         "<HHIIIIII", data, pos
     )
-    if pos + header_size + 4 * count > len(data):
-        raise AxmlError(f"string pool claims {count} strings, more than the data holds")
+    # The table of offsets lies in the pool's own chunk. Measured against the whole file instead,
+    # many tiny pools could each claim millions of strings.
+    if header_size + 4 * count > size or pos + size > len(data):
+        raise AxmlError(f"string pool claims {count} strings, more than it holds")
     offsets = struct.unpack_from(f"<{count}I", data, pos + header_size)
     base = pos + strings_start
     utf8 = bool(flags & _UTF8_FLAG)

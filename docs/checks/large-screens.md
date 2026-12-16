@@ -24,7 +24,7 @@ Google Play also requires new apps and updates to meet its adaptive quality bar 
 ## Example
 
 ```text
-DUE: the store will refuse it later
+DUE: the store can refuse it later
 
   MainActivity (launcher) sets screenOrientation="portrait", resizeableActivity="false".  [large-screens]
     The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working
