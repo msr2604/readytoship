@@ -44,14 +44,15 @@ All notable changes to readytoship are listed here. The format follows
   baselines still match.
 - `sdk-manifests`: OpenSSL is recognised when it ships as `Libssl` and `Libcrypto`.
 - JSON report: `new_app` says whether `--new-app` was given.
-- Rule data re-read against its sources on 2026-12-15 after 13 pages changed. No deadline, API
-  level or limit moved. The deadlines page now says that games need foldable screenshots too
+- Rule data re-read against its sources on 2026-12-15 after 13 pages changed. No date on
+  them moved. The deadlines page now says that games need foldable screenshots too
   and have their own quality guidelines.
 
 ### Fixed
 
-- `privacy-reasons`: a valid manifest with a comment or blank line before the XML, or without an
-  XML declaration, was a blocker. One in the old text format is now a note.
+- `privacy-reasons`: some valid manifests were blockers: with a comment or blank line before the XML,
+  without an XML declaration, or with `--` in a comment. One in the old text format is now a note.
+- An `.ipa` zipped with macOS's `ditto` was refused as holding more than one app.
 - `upload-settings`: the iPhone part of a watch-only app was a blocker for having no launch screen.
 - Android attributes written without the `android:` namespace, which Android ignores, no longer
   count.

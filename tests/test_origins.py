@@ -96,8 +96,27 @@ def test_a_library_in_no_dependency_is_probably_the_apps_own(tmp_path: Path, ctx
     folder.mkdir(parents=True)
     (folder / "sdk-1.0.pom").write_text("<project/>", encoding="utf-8")
     assert "wasn't found: 1 of" in _trace(tmp_path, ctx).detail
-    # A multiplatform library only points at its Android one: that isn't a gap.
-    (folder / "sdk-1.0.module").write_text("{}", encoding="utf-8")
+    (folder / "sdk-1.0.module").write_text('{"variants": []}', encoding="utf-8")
+    assert "wasn't found: 1 of" in _trace(tmp_path, ctx).detail
+
+
+@pytest.mark.parametrize(
+    ("file", "text"),
+    [
+        # A platform (BOM) only lists versions; Compose, Firebase and Kotlin each have one.
+        ("sdk-1.0.pom", "<project>\n  <packaging>pom</packaging>\n</project>"),
+        # A multiplatform library only points at its Android one.
+        ("sdk-1.0.module", '{"variants": [{"available-at": {"url": "x"}}]}'),
+    ],
+)
+def test_a_dependency_without_files_is_no_gap(
+    tmp_path: Path, ctx: Ctx, file: str, text: str
+) -> None:
+    _cache(tmp_path / "gradle", "com.ads:core:1.2", "jni/arm64-v8a/libother.so")
+    _cache(tmp_path / "gradle", "com.util:log:3.0")
+    folder = tmp_path / "gradle/caches/modules-2/files-2.1/com.ads/sdk/1.0/c3d4"
+    folder.mkdir(parents=True)
+    (folder / file).write_text(text, encoding="utf-8")
     f = _trace(tmp_path, ctx)
     assert "probably built by the app" in f.detail and not f.owner
 

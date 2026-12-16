@@ -197,15 +197,15 @@ def _events(book: RuleBook) -> list[Event]:
         (
             pages["new_apps_since"],
             "Google Play",
-            "New apps must support 16 KB pages",
+            "New apps that target API 35 or higher must support 16 KB pages",
             "16kb-pages",
         ),
         *(
             (
                 day,
                 "Google Play",
-                f"{name} apps and updates must support 16 KB pages and ship a 64-bit version of "
-                "32-bit native code",
+                f"{name} apps and updates must ship a 64-bit version of 32-bit native code and, "
+                "if they target API 35 or higher, support 16 KB pages",
                 "16kb-pages",
             )
             for name, day in (

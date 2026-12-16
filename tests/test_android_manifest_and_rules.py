@@ -546,6 +546,9 @@ def test_tv_and_wear_need_64_bit_and_16_kb_from_their_own_dates(
             found = {f.subject.removeprefix("base/"): f for f in PageSize().run(app, ctx(today))}
             assert found[subject].level is level
             assert str(since) in found[subject].detail or level is Level.BLOCKER
+            # A first submission doesn't move a form factor's own date.
+            new = {f.subject: f.level for f in PageSize().run(app, ctx(today, new_app=True))}
+            assert set(new.values()) == {level}
             assert found[subject].source.endswith("/17492799")
 
 
@@ -556,7 +559,9 @@ def test_a_new_app_needs_16_kb_support_today(tmp_path: Path, ctx: Ctx) -> None:
         for f in PageSize().run(load([path]), ctx(new_app=new_app)):
             assert f.level is level
     below = aab(tmp_path / "b.aab", _proto(_tree(target=34)), {"arm64-v8a/x.so": elf([4096])})
-    assert Level.BLOCKER not in _levels(PageSize().run(load([below]), ctx(new_app=True)))
+    found = PageSize().run(load([below]), ctx(new_app=True))
+    assert Level.BLOCKER not in _levels(found)
+    assert "For apps that target API 35 or higher, Google Play" in found[0].detail
 
 
 def test_the_oldest_arm_abi_needs_its_64_bit_version_too(tmp_path: Path, ctx: Ctx) -> None:
@@ -573,9 +578,11 @@ def test_an_attribute_outside_the_android_namespace_does_nothing(tmp_path: Path,
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_screen_declared_twice_is_reported_once(tmp_path: Path, ctx: Ctx, kind: str) -> None:
-    """Found in a published app: the whole check failed, with exit code 3."""
+    """Found in a published app: the whole check failed, with exit code 3. Android keeps the
+    last declaration."""
+    free = N("activity", (_text("name", "com.acme.app.Main"),))
     locked = N("activity", (_text("name", "com.acme.app.Main"), _int("screenOrientation", 1)))
-    app = _load(tmp_path, _tree(inside=(locked, locked)), kind)
+    app = _load(tmp_path, _tree(inside=(free, locked)), kind)
     assert _found(LargeScreen().run(app, ctx())).keys() == {"com.acme.app.Main"}
     assert len(app.manifest.activities) == 1
 

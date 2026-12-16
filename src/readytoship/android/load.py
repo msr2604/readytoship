@@ -315,29 +315,27 @@ def _with_features(
     their permissions (which the build merges into the base manifest) when `permissions` is set.
     Each is listed once: a feature can repeat one, and so can a single manifest."""
 
-    def merged(items: Sequence[Any], key: Callable[[Any], object]) -> tuple[Any, ...]:
-        first: dict[object, Any] = {}  # the base's declaration wins
-        for item in items:
-            first.setdefault(key(item), item)
-        return tuple(first.values())
+    def merged(field: str, key: Callable[[Any], object]) -> tuple[Any, ...]:
+        # Within one manifest the last declaration wins, as on Android; the base's wins over a
+        # feature's.
+        found: dict[object, Any] = {key(item): item for item in getattr(base, field)}
+        for feature in features:
+            for item in getattr(feature, field):
+                found.setdefault(key(item), item)
+        return tuple(found.values())
 
     def by_name(x: Any) -> object:
         return x.name
 
+    def itself(x: Any) -> object:
+        return x
+
     return replace(
         base,
-        activities=merged(
-            [*base.activities, *(a for m in features for a in m.activities)], by_name
-        ),
-        services=merged([*base.services, *(s for m in features for s in m.services)], by_name),
-        permissions=merged(
-            [*base.permissions, *(p for m in features for p in m.permissions)], lambda p: p
-        )
-        if permissions
-        else base.permissions,
-        unexported=merged(
-            [*base.unexported, *(c for m in features for c in m.unexported)], lambda c: c
-        ),
+        activities=merged("activities", by_name),
+        services=merged("services", by_name),
+        permissions=merged("permissions", itself) if permissions else base.permissions,
+        unexported=merged("unexported", itself),
         billing_versions=tuple(v for m in (base, *features) for v in m.billing_versions),
     )
 

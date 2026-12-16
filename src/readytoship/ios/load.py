@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import codecs
+import contextlib
+import json
 import plistlib
 import re
+import unicodedata
 import zipfile
 import zlib
 from collections.abc import Iterator, Mapping, Sequence
@@ -45,51 +48,73 @@ class _Source(Protocol):
     def read(self, name: str) -> bytes: ...
 
 
+def _same(name: str) -> str:
+    """One spelling for a name: "é" can be one character or an "e" and an accent, and Info.plist
+    and the file system don't always agree."""
+    return unicodedata.normalize("NFC", name)
+
+
 class _Folder:
     def __init__(self, root: Path) -> None:
         self.root = root
+        self._paths: dict[str, Path] = {}
 
     def names(self) -> list[str]:
         """Files inside the folder. A symbolic link is followed only when its target is
         inside the folder too, so a crafted .app can't make readytoship read other files."""
         root = self.root.resolve()
-        names = []
         for p in self.root.rglob("*"):
             if p.is_file() and p.resolve().is_relative_to(root):
-                names.append(p.relative_to(self.root).as_posix())
-        return names
+                self._paths[_same(p.relative_to(self.root).as_posix())] = p
+        return list(self._paths)
 
     def size(self, name: str) -> int:
-        return (self.root / name).stat().st_size
+        return self._paths[name].stat().st_size
 
     def head(self, name: str, n: int) -> bytes:
-        with (self.root / name).open("rb") as f:
+        with self._paths[name].open("rb") as f:
             return f.read(n)
 
     def read(self, name: str) -> bytes:
-        return (self.root / name).read_bytes()
+        return self._paths[name].read_bytes()
+
+
+_UTF8_NAME = 0x800  # the zip flag that says an entry's name is UTF-8
+
+
+def _entry_name(info: zipfile.ZipInfo) -> str:
+    """macOS's ditto and zip write UTF-8 names without saying so, and zipfile then reads them as
+    cp437: "Café" becomes "Caf├⌐"."""
+    name = info.filename
+    if not info.flag_bits & _UTF8_NAME and not name.isascii():
+        with contextlib.suppress(UnicodeError):  # it really was cp437
+            name = name.encode("cp437").decode("utf-8")
+    return _same(name)
 
 
 class _Zip:
     def __init__(self, zf: zipfile.ZipFile, root: str) -> None:
         self.zf, self.root = zf, root
+        self._entries = {
+            name[len(root) :]: info
+            for info in zf.infolist()
+            if (name := _entry_name(info)).startswith(root)
+            and name != root
+            and not name.endswith("/")
+        }
 
     def names(self) -> list[str]:
-        return [
-            n[len(self.root) :]
-            for n in self.zf.namelist()
-            if n.startswith(self.root) and n != self.root and not n.endswith("/")
-        ]
+        return list(self._entries)
 
     def size(self, name: str) -> int:
-        return self.zf.getinfo(self.root + name).file_size
+        return self._entries[name].file_size
 
     def head(self, name: str, n: int) -> bytes:
-        with self.zf.open(self.root + name) as f:
+        with self.zf.open(self._entries[name]) as f:
             return f.read(n)
 
     def read(self, name: str) -> bytes:
-        return self.zf.read(self.root + name)
+        return self.zf.read(self._entries[name])
 
 
 def load(paths: Sequence[Path]) -> IosApp:
@@ -127,11 +152,14 @@ def _load(path: Path) -> IosApp:
         except (zipfile.BadZipFile, OSError) as e:
             raise LoadError(f"cannot open {path}: {e}") from e
         with zf:
-            return _build(path, _Zip(zf, _app_root(path, zf.namelist())))
+            return _build(path, _Zip(zf, _app_root(path, [_entry_name(i) for i in zf.infolist()])))
     raise LoadError(f"{path} is not an .ipa or a .app folder")
 
 
 def _app_root(path: Path, listing: list[str]) -> str:
+    # macOS's ditto keeps a file's extended attributes in a "._" file beside it: ._My.app is
+    # not a second app.
+    listing = [n for n in listing if not any(part.startswith("._") for part in n.split("/")[:2])]
     roots = {
         "/".join(n.split("/")[:2])
         for n in listing
@@ -288,6 +316,8 @@ def _require_executable(
     check that looks at code would otherwise call an app fine that nobody read. Other binaries
     that can't be read are left to the checks, which say so in a note."""
     name = info.get("CFBundleExecutable")
+    if isinstance(name, str):
+        name = _same(name)
     if not isinstance(name, str) or not name:
         raise LoadError(
             f"{path}: Info.plist doesn't name the app's executable (CFBundleExecutable)"
@@ -317,8 +347,16 @@ def _manifest(name: str, data: bytes) -> PrivacyManifest:
         return PrivacyManifest(name, _plist(data))
     except ValueError as e:
         # NeXTSTEP text, which Apple's tools read and plistlib doesn't.
-        old_style = _after_leading(data).startswith((b"{", b"/*", b"//"))
+        old_style = _after_leading(data).startswith((b"{", b"/*", b"//")) and not _is_json(data)
         return PrivacyManifest(name, None, str(e), unknown_format=old_style)
+
+
+def _is_json(data: bytes) -> bool:
+    try:
+        json.loads(data)
+    except (ValueError, RecursionError):
+        return False
+    return True
 
 
 def _kind(prefix: str) -> str:
@@ -445,6 +483,7 @@ class _FirstWins(dict[str, Any]):
 # What may come before the XML declaration or the root element. Each part starts with a different
 # character and a comment ends at its first "-->", so this takes linear time.
 _LEADING = re.compile(rb"(?:\s+|<!--.*?-->)+", re.DOTALL)
+_COMMENT = re.compile(rb"<!--.*?-->", re.DOTALL)
 
 
 def _after_leading(data: bytes) -> bytes:
@@ -456,15 +495,14 @@ def _after_leading(data: bytes) -> bytes:
 def _xml_plist(data: bytes) -> Any:
     """An XML property list, read as leniently as Apple's parser does where that is known
     (`plutil -lint` accepts each of these): space or a comment before the XML declaration, no
-    declaration at all, and bytes that aren't UTF-8, such as Latin-1 in a comment."""
+    declaration at all, and anything in a comment, such as "--" or bytes that aren't UTF-8."""
     try:
         return plistlib.loads(data)
     except Exception:
         text = _after_leading(data)
         if not text.startswith(b"<"):
             raise
-        if b"encoding=" not in text[:200] or re.search(rb"encoding=.utf-8", text[:200], re.I):
-            text = text.decode("utf-8", errors="replace").encode()
+        text = _COMMENT.sub(b"", text)
         return plistlib.loads(text, fmt=plistlib.FMT_XML)
 
 

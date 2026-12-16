@@ -72,9 +72,13 @@ class SdkManifests:
                 container = _container(resources.path, hosts)
                 where, had = found.get((container, sdk), (resources.path, False))
                 found[(container, sdk)] = (where, had or resources.has_manifest)
-        # A framework is the SDK. A resource bundle only has its name: Charts.bundle can be the
-        # app's own folder.
-        certain = {(b.host, b.name) for b in app.bundles if b.kind == "framework"}
+        # A framework is the SDK, and so is a Swift package's bundle (Kingfisher_Kingfisher).
+        # Another resource bundle only has a similar name: Charts.bundle can be the app's own.
+        certain = {(b.host, b.name) for b in app.bundles if b.kind == "framework"} | {
+            (_container(r.path, hosts), sdk)
+            for r in app.resource_bundles
+            if (sdk := r.sdk_name(known)) is not None and r.name == f"{sdk}_{sdk}.bundle"
+        }
         if not found:
             return [
                 Finding(

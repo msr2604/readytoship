@@ -540,6 +540,34 @@ def test_main_executable_that_cannot_be_read_is_a_load_error(tmp_path: Path, jun
         load([write_app(tmp_path / "Example.app", app_files(info(), {"Example": junk}))])
 
 
+@pytest.mark.parametrize("name", ["Caf\u00e9", "Cafe\u0301", "\u5fae\u4fe1\u8bfb\u4e66"])
+@pytest.mark.parametrize("flagged", [True, False])
+def test_an_app_can_have_a_name_in_any_language(tmp_path: Path, name: str, flagged: bool) -> None:
+    """macOS's ditto and zip write UTF-8 names without the flag that says so."""
+    files = app_files(info(CFBundleExecutable="Caf\u00e9" if "Caf" in name else name), {})
+    files = {n: d for n, d in files.items() if n == "Info.plist"} | {name: macho(["_stat"])}
+    path = write_ipa(tmp_path / "a.ipa", files, f"{name}.app")
+    if not flagged:
+        data = bytearray(path.read_bytes())
+        for mark, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):  # local and central headers
+            i = -1
+            while (i := data.find(mark, i + 1)) >= 0:
+                data[i + at + 1] &= ~0x08
+        path.write_bytes(data)
+        with zipfile.ZipFile(path) as zf:
+            assert name not in "".join(zf.namelist())
+    (binary,) = load([path]).bundles[0].binaries
+    assert "_stat" in binary.symbols
+    assert load([write_app(tmp_path / "B.app", files)]).bundles[0].binaries
+
+
+def test_the_companion_files_of_ditto_are_not_a_second_app(tmp_path: Path) -> None:
+    path = write_ipa(tmp_path / "a.ipa", app_files(info(), {"._Example": b"attributes"}))
+    with zipfile.ZipFile(path, "a") as zf:
+        zf.writestr("Payload/._Example.app", b"attributes")
+    assert load([path]).identity.app_id == "com.example.app"
+
+
 @pytest.mark.parametrize(
     ("executable", "says"), [("Gone", "isn't in it"), (None, "doesn't name"), (7, "doesn't name")]
 )
@@ -785,6 +813,9 @@ PLIST = b'<plist version="1.0"><dict><key>NSPrivacyTracking</key><false/></dict>
         (DOCTYPE + PLIST, Level.OK),
         (PLIST.split(b">", 1)[1].removesuffix(b"</plist>"), Level.OK),  # a bare <dict>
         (XML + b"<!-- caf\xe9 -->" + PLIST, Level.OK),
+        (XML + b"<!-- ---- Privacy ---- -->" + PLIST, Level.OK),
+        (XML + PLIST.replace(b"<false/>", b"<string>caf\xe9</string>"), Level.BLOCKER),
+        (b'{"NSPrivacyTracking": false}', Level.BLOCKER),  # JSON
         (b"{ NSPrivacyTracking = 0; }", Level.NOTE),  # old-style text: not read, so not judged
         ((XML + PLIST)[:-20], Level.BLOCKER),
         (b"", Level.BLOCKER),
@@ -815,9 +846,12 @@ def test_a_folder_named_like_an_sdk_never_blocks_a_new_app(tmp_path: Path, ctx: 
     """Charts.bundle can hold the app's own files."""
     for files, level in (
         ({"Charts.bundle/a.png": b"x"}, Level.NOTE),
+        ({"Charts_Icons.bundle/a.png": b"x"}, Level.NOTE),
         ({"Frameworks/Charts.framework/Charts": macho([])}, Level.BLOCKER),
+        # Swift packages name their bundle <package>_<target>.
+        ({"Kingfisher_Kingfisher.bundle/a.png": b"x"}, Level.BLOCKER),
     ):
-        app = _app(tmp_path / level.name, files)
+        app = _app(tmp_path / next(iter(files)).split("/")[0], files)
         (f,) = SdkManifests().run(app, ctx(new_app=True))
         assert f.level is level
 

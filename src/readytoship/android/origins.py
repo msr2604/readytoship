@@ -69,9 +69,9 @@ class _Origins:
                 continue
             version = files.joinpath(*parts)
             archives = list(_archives(version))
-            # A multiplatform library has a .module file that points at its Android one, and no
-            # archive of its own. With neither, Gradle fetched only its description.
-            self._absent += not archives and not _points_elsewhere(version)
+            # Without an archive, Gradle fetched only the library's description, unless it has
+            # none to fetch.
+            self._absent += not archives and not _has_no_archive(version)
             for key in {key for archive in archives for key in _names(archive)}:
                 self._holders.setdefault(key, []).append(i)
 
@@ -154,11 +154,23 @@ def _archives(version: Path) -> Iterator[Path]:
         return
 
 
-def _points_elsewhere(version: Path) -> bool:
+_DESCRIPTION_MAX = 1024 * 1024
+
+
+def _has_no_archive(version: Path) -> bool:
+    """A platform (BOM) only lists versions, and a multiplatform library only points at its
+    Android one; their descriptions say so."""
     try:
-        return any(version.glob("*/*.module"))
+        for file in version.glob("*/*"):
+            if file.suffix not in (".pom", ".module"):
+                continue
+            with file.open("rb") as f:
+                text = f.read(_DESCRIPTION_MAX)
+            if b"<packaging>pom</packaging>" in text or b'"available-at"' in text:
+                return True
     except OSError:
-        return False
+        pass
+    return False
 
 
 def _names(archive: Path) -> Iterator[tuple[str, str]]:

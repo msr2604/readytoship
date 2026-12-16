@@ -51,7 +51,8 @@ DOC = CheckDoc(
     "requires 16 KB support from apps that target API {android.page_size.applies_from_target} "
     "or higher, and refuses updates without it from {android.page_size.deadline}. New apps have "
     "needed it since {android.page_size.new_apps_since}, and TV and Wear OS apps since "
-    "2026-08-01 and 2026-09-15.\n\n"
+    "{android.page_size.form_factor_deadlines.tv} and "
+    "{android.page_size.form_factor_deadlines.wear}.\n\n"
     "Google Play also requires the 64-bit libraries of every 32-bit ABI an app ships.",
     fix="Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=16384`. "
     "Update prebuilt libraries that come from SDKs, and package with AGP 8.5.1 or newer. When "
@@ -59,7 +60,7 @@ DOC = CheckDoc(
     example="""DUE: the store can refuse it later
 
   libreactnativejni.so (arm64-v8a) doesn't support 16 KB pages.  [16kb-pages]
-    Its LOAD segments are aligned to less than 16 KB. Google Play refuses updates without 16 KB support from 2027-02-01; on 16 KB devices the library may fail to load.
+    Its LOAD segments are aligned to less than 16 KB. For apps that target API 35 or higher, Google Play refuses updates without 16 KB support from 2027-02-01, and has required it of new apps since 2025-11-01. On 16 KB devices the library may fail to load.
     Fix [sdk:React Native]: Upgrade to React Native 0.77 or newer, which ships 16 KB page support.""",
     limitations=(
         "When only some of an app's split APKs are given and none holds native code for a "
@@ -97,21 +98,26 @@ class PageSize:
         abis: list[str] = rule["abis"]
         applies: int = rule["applies_from_target"]
         if app.manifest.target_or_assumed(applies) < applies:
-            # Google Play's rule covers apps targeting API 35+; this app can't be uploaded
-            # anyway (target-api says so), but the library still fails on 16 KB devices.
+            # Google Play's rule covers apps that target API 35+, but the library still fails on
+            # 16 KB devices.
             level = Level.BREAKS
         else:
-            refused = ctx.today >= (min(deadline, new_since) if ctx.new_app else deadline)
-            level = Level.BLOCKER if refused else Level.DUE
+            starts = new_since if ctx.new_app and not own_date else deadline
+            level = Level.BLOCKER if ctx.today >= starts else Level.DUE
         if own_date:
             what = {"tv": "TV", "wear": "Wear OS"}[form]
-            rules = f"Google Play requires 16 KB support of {what} apps and updates from {deadline}"
+            rules = f"requires 16 KB support of {what} apps and updates from {deadline}"
         else:
             rules = (
-                f"Google Play refuses updates without 16 KB support from {deadline}, and has "
-                f"required it of new apps since {new_since}"
+                f"refuses updates without 16 KB support from {deadline}, and has required it of "
+                f"new apps since {new_since}"
             )
-        when = f"{rules}; on 16 KB devices the library may fail to load."
+            if ctx.new_app:
+                source = rule["new_apps_source"]
+        when = (
+            f"For apps that target API {applies} or higher, Google Play {rules}. On 16 KB "
+            "devices the library may fail to load."
+        )
 
         unpaired = self._unpaired(app, ctx)
         # The same file can be in a base APK and a split; check each path once.
