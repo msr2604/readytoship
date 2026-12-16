@@ -25,7 +25,7 @@ source-build study at the end of this page led to one more in 0.5.2 (empty purpo
 The scripts and raw results are in this folder: `check.py` (privacy manifests in the source
 and App Store dates, written to `results.json`) and `purpose.py` (purpose-string keys, written
 to `purpose.jsonl`). Both need the GitHub CLI (`gh`), signed in. They are also in the study
-dataset ([DOI 10.5281/zenodo.24734295](https://doi.org/10.5281/zenodo.24734295)).
+dataset ([DOI 10.5281/zenodo.24734294](https://doi.org/10.5281/zenodo.24734294)).
 
 ## Undeclared required-reason APIs (`privacy-manifest`)
 

@@ -12,7 +12,7 @@ build, and it does not measure what readytoship misses. The study ran on readyto
 number from this page.
 
 The census outputs it samples from are in the study dataset
-([DOI 10.5281/zenodo.24734295](https://doi.org/10.5281/zenodo.24734295), under `data/`). Point
+([DOI 10.5281/zenodo.24734294](https://doi.org/10.5281/zenodo.24734294), under `data/`). Point
 `READYTOSHIP_DATA` at that folder to redraw the sample.
 
 ## Method

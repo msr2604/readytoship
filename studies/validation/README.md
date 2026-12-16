@@ -81,7 +81,7 @@ from their official releases; read, never run).
   nothing. Matching is now by category, preferring the same bundle.
 
 The cases, each with a link to its GitHub issue, and the scripts are in the study dataset
-([DOI 10.5281/zenodo.24734295](https://doi.org/10.5281/zenodo.24734295), under
+([DOI 10.5281/zenodo.24734294](https://doi.org/10.5281/zenodo.24734294), under
 `data/itms-study/`). The dataset links to the issue texts and does not copy them.
 
 ## A separate code review pass (2026-11-30)

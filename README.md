@@ -86,6 +86,11 @@ findings say about the build, and a hand review 92. No build was uploaded to see
 store refuses it, and problems it misses have not been measured
 ([details and limits](docs/faq.md#how-far-can-i-trust-the-findings)).
 
+The study is written up in the preprint *Not Your Code, Still Your Problem: Inherited Store-Rule
+Violations in Built Android and iOS Apps* (December 2026):
+[PDF](https://mayureshraut.com/papers/ready-to-ship.pdf) ·
+[data and scripts](https://doi.org/10.5281/zenodo.24734294).
+
 ## Contributing
 
 Reports of wrong findings and rule changes help most: [CONTRIBUTING.md](CONTRIBUTING.md) ·
