@@ -4,6 +4,13 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
+## Unreleased
+
+### Added
+
+- A [study](studies/tool-comparison/README.md) that runs readytoship and seven other free tools on
+  the same builds, including where they find more.
+
 ## 0.7.0 - 2026-12-15
 
 ### Added

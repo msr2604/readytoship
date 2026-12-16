@@ -19,7 +19,8 @@ counts 2,093,244 rejected submissions.
 | [gpc preflight](https://yasserstudio.github.io/gpc/commands/preflight) | A built Android app | Many Android checks next to a Play Console command line |
 | Play Console, App Store Connect | The uploaded build | The stores' own verdict |
 
-They are worth using. readytoship adds one check of the finished build for both stores, before
+They are worth using. A [study](../studies/tool-comparison/README.md) ran readytoship and seven
+other free tools on the same builds, and shows what each one missed. readytoship adds one check of the finished build for both stores, before
 you upload and without an SDK: it covers code that SDKs add, names the version that fixes a
 known problem, and reports rules that haven't started yet. Source-code scanners look for patterns in your code; readytoship reads the
 compiled manifest, binaries and `Info.plist`, which is what the store sees. Each check's page

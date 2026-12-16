@@ -1,0 +1,8 @@
+(version 1)
+(allow default)
+(deny network*)
+(deny file-read-data (subpath "/Users"))
+(allow file-read-data (subpath "ANDROID_HOME/build-tools") (literal "/Users") (literal "HOME"))
+(deny file-write*)
+(allow file-write* (subpath "BENCH") (literal "/dev/null") (literal "/dev/tty") (subpath "/dev/fd"))
+(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc"))

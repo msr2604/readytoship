@@ -1,0 +1,3 @@
+#!/bin/bash
+# Runs a tool in a new empty folder, with no network, no access to the home folder, a clean environment, and writes only under the bench folder.
+D=$(mktemp -d "BENCH/tmp/empty.XXXXXX") && cd "$D" && exec env -i HOME="BENCH/home" TMPDIR="BENCH/tmp" NO_COLOR=1 CI=1 LANG=en_US.UTF-8 PATH="BENCH/bin:ANDROID_HOME/build-tools/36.0.0:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin" sandbox-exec -f "STUDY/sandbox.sb" "$@"

@@ -1,0 +1,267 @@
+{
+ "android": {
+  "tools": [
+   "Greenlight",
+   "devsemih",
+   "play-|preflight",
+   "gpc",
+   "alignment-|checker",
+   "ready-|toship"
+  ],
+  "rows": [
+   [
+    "Targets API 35",
+    [
+     "found",
+     "found",
+     "found",
+     "found",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "Native code aligned to 4 KB",
+    [
+     "found",
+     "found",
+     "found",
+     "found",
+     "found",
+     "found"
+    ]
+   ],
+   [
+    "Library misplaced inside the APK",
+    [
+     "found",
+     "found",
+     "found",
+     "-",
+     "found",
+     "found"
+    ]
+   ],
+   [
+    "RELRO region ends mid-page",
+    [
+     "-",
+     "-",
+     "-",
+     "-",
+     "found",
+     "found"
+    ]
+   ],
+   [
+    "32-bit code only",
+    [
+     "found",
+     "found",
+     "-",
+     "found",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "Portrait lock kept by an opt-out",
+    [
+     "-",
+     "-",
+     "found",
+     "found",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "Edge-to-edge opt-out in the theme",
+    [
+     "-",
+     "-",
+     "-",
+     "-",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "Service type without its permission",
+    [
+     "found",
+     "found",
+     "found",
+     "-",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "Requests READ_SMS",
+    [
+     "found",
+     "found",
+     "found",
+     "found",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "Debuggable build",
+    [
+     "found",
+     "found",
+     "-",
+     "found",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "android:exported missing",
+    [
+     "found",
+     "-",
+     "-",
+     "found",
+     "-",
+     "-"
+    ]
+   ],
+   [
+    "Play Billing Library 6",
+    [
+     "-",
+     "-",
+     "found",
+     "found",
+     "-",
+     "-"
+    ]
+   ]
+  ]
+ },
+ "ios": {
+  "tools": [
+   "Greenlight",
+   "devsemih",
+   "preflight-|ios",
+   "rejectproof",
+   "ready-|toship"
+  ],
+  "rows": [
+   [
+    "Info.plist says iOS 18 SDK",
+    [
+     "-",
+     "found",
+     "-",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "No launch screen",
+    [
+     "found",
+     "found",
+     "found",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "Camera used, no purpose string",
+    [
+     "-",
+     "found",
+     "missed",
+     "found",
+     "found"
+    ]
+   ],
+   [
+    "UserDefaults used, not declared",
+    [
+     "-",
+     "found",
+     "missed",
+     "found",
+     "found"
+    ]
+   ],
+   [
+    "Reason code Apple doesn't list",
+    [
+     "-",
+     "found",
+     "-",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "Listed SDK without a manifest",
+    [
+     "found",
+     "found",
+     "found",
+     "missed",
+     "found"
+    ]
+   ],
+   [
+    "UIWebView inside a framework",
+    [
+     "-",
+     "-",
+     "-",
+     "missed",
+     "found"
+    ]
+   ],
+   [
+    "UIDesignRequiresCompatibility set",
+    [
+     "-",
+     "-",
+     "-",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "UIRequiresFullScreen set",
+    [
+     "-",
+     "-",
+     "-",
+     "-",
+     "found"
+    ]
+   ],
+   [
+    "No app icon",
+    [
+     "found",
+     "-",
+     "-",
+     "-",
+     "-"
+    ]
+   ],
+   [
+    "Private API by class name",
+    [
+     "-",
+     "-",
+     "-",
+     "found",
+     "-"
+    ]
+   ]
+  ]
+ }
+}
