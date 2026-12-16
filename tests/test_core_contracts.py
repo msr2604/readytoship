@@ -167,8 +167,12 @@ def test_summary_counts_failed_checks() -> None:
 @pytest.mark.parametrize(
     ("levels", "options", "first"),
     [
-        ([], {}, "NO BLOCKERS: Nothing to fix."),
-        ([Level.OK], {"partial": True}, "NO BLOCKERS: Nothing to fix. Not every check ran."),
+        ([], {}, "NO BLOCKERS: 1 check found nothing to fix."),
+        (
+            [Level.OK],
+            {"partial": True},
+            "NO BLOCKERS: 1 check found nothing to fix. Not every check ran.",
+        ),
         ([Level.NOTE], {}, "NO BLOCKERS: 1 note."),
         ([Level.DUE, Level.DUE, Level.BREAKS], {}, "NO BLOCKERS: 2 due later, 1 to test."),
         ([Level.BLOCKER], {}, "NOT READY: 1 blocker to fix before you upload."),
@@ -218,13 +222,13 @@ def _hide(*levels: Level) -> Any:
         (
             [Level.BLOCKER, Level.DUE],
             (Level.BLOCKER, Level.DUE),
-            "NO NEW BLOCKERS: Nothing new to fix. "
+            "NO NEW BLOCKERS: 1 check found nothing new to fix. "
             "The baseline hides 1 blocker and 1 other finding.",
         ),
         (
             [Level.DUE, Level.DUE],
             (Level.DUE,),
-            "NO BLOCKERS: Nothing new to fix. The baseline hides 2 findings.",
+            "NO BLOCKERS: 1 check found nothing new to fix. The baseline hides 2 findings.",
         ),
         (
             [Level.BLOCKER, Level.DUE],

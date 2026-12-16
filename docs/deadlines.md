@@ -8,18 +8,24 @@ to **blocker** when a date passes.
 
 | Date | Store | Change | Check |
 |---|---|---|---|
+| 2019-08-01 | Google Play | 32-bit native code needs its 64-bit version | [`16kb-pages`](checks/16kb-pages.md) |
 | 2024-05-01 | App Store | Required-reason APIs must be declared | [`privacy-manifest`](checks/privacy-manifest.md) |
 | 2025-08-31 | Google Play | Android TV apps must target API 34 | [`target-api`](checks/target-api.md) |
+| 2025-11-01 | Google Play | New apps that target API 35 or higher must support 16 KB pages | [`16kb-pages`](checks/16kb-pages.md) |
 | 2026-04-28 | App Store | Uploads need Xcode 26 and the iOS 26 SDK | [`xcode-sdk`](checks/xcode-sdk.md) |
+| 2026-08-01 | Google Play | Android TV apps and updates must ship a 64-bit version of 32-bit native code and, if they target API 35 or higher, support 16 KB pages | [`16kb-pages`](checks/16kb-pages.md) |
 | 2026-08-31 | Google Play | Phone and tablet apps must target API 36 | [`target-api`](checks/target-api.md) |
 | 2026-08-31 | Google Play | Wear OS and Automotive apps must target API 35 | [`target-api`](checks/target-api.md) |
 | 2026-08-31 | Google Play | Apps with Play Billing must use version 8 of the library or later (extensions to 2026-11-01) | [`play-billing`](checks/play-billing.md) |
 | 2026-08-31 | Google Play | Android XR apps must target API 34 | [`target-api`](checks/target-api.md) |
 | 2026-09-09 | App Store | Uploads must set a minimum iOS version of 13.0 or later | [`xcode-sdk`](checks/xcode-sdk.md) |
+| 2026-09-15 | Google Play | Wear OS apps and updates must ship a 64-bit version of 32-bit native code and, if they target API 35 or higher, support 16 KB pages | [`16kb-pages`](checks/16kb-pages.md) |
 | 2026-11-01 | Google Play | Extensions to the API 36 requirement end | [`target-api`](checks/target-api.md) |
+| 2027-01-27 | Google Play | New limits on `ACCESS_FINE_LOCATION` and `READ_CONTACTS`: use the system's picker or button where it works, or complete a Play Console declaration | [`play-permissions`](checks/play-permissions.md) |
 | 2027-02-01 | Google Play | Updates without 16 KB page support are refused | [`16kb-pages`](checks/16kb-pages.md) |
 | 2027-04 | App Store | Uploads need the iOS 27 SDK (and the tvOS, visionOS and watchOS 27 SDKs) and a minimum iOS version of 15.0 or later | [`xcode-sdk`](checks/xcode-sdk.md) |
 | 2027-04 | Google Play | New apps and updates must meet adaptive quality Tier 3 on foldables (no letterboxing); apps and games need 3 foldable screenshots | [`large-screens`](checks/large-screens.md) |
+| 2027-08-25 | Google Play | New limits on `MANAGE_CONTACTS` and `ACCESS_LOCAL_NETWORK`: use the system's picker or button where it works, or complete a Play Console declaration | [`play-permissions`](checks/play-permissions.md) |
 | 2027-08-31 | Google Play | Apps with Play Billing must use version 9 of the library or later (extensions to 2027-11-01) | [`play-billing`](checks/play-billing.md) |
 | 2027-08 | Google Play | New apps and updates must target API 37 | [`target-api`](checks/target-api.md) |
 | 2027-08 | Google Play | Games must meet Tier 3 of the large-screen guidelines for games on foldables | [`large-screens`](checks/large-screens.md) |

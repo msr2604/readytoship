@@ -32,14 +32,36 @@ All notable changes to readytoship are listed here. The format follows
   that off. Exit codes are unchanged, and baselines still match.
 - JSON report: a note about a part that couldn't be checked has the tag `unchecked`.
 - `privacy-manifest`: notes about several bundles that share a cause are explained once.
+- `16kb-pages`: Google Play already requires 16 KB support and 64-bit code of Android TV (since
+  2026-08-01) and Wear OS (since 2026-09-15) apps, so these are blockers now. With `--new-app`,
+  missing 16 KB support is a blocker too: only updates have until 2027-02-01. `armeabi` code
+  without `arm64-v8a` is a blocker, as `armeabi-v7a` was.
+- An iOS app without its main executable is refused as an input (exit `2`).
+- The deadlines page lists Google Play's permission rules of 27 January and 25 August 2027, and
+  `play-permissions` says whether each already applies on the day judged.
 - `16kb-pages`: each finding says which condition failed (`LOAD` alignment, the end of the RELRO
   region, or the offset in the APK) and gives the fix for that one. Titles are unchanged, so
   baselines still match.
 - `sdk-manifests`: OpenSSL is recognised when it ships as `Libssl` and `Libcrypto`.
 - JSON report: `new_app` says whether `--new-app` was given.
-- Rule data re-read against its sources on 2026-12-15 after 13 pages changed. No deadline, API
-  level or limit moved. The deadlines page now says that games need foldable screenshots too
+- Rule data re-read against its sources on 2026-12-15 after 13 pages changed. No date on
+  them moved. The deadlines page now says that games need foldable screenshots too
   and have their own quality guidelines.
+
+### Fixed
+
+- `privacy-reasons`: some valid manifests were blockers: with a comment or blank line before the XML,
+  without an XML declaration, or with `--` in a comment. One in the old text format is now a note.
+- An `.ipa` zipped with macOS's `ditto` was refused as holding more than one app.
+- `upload-settings`: the iPhone part of a watch-only app was a blocker for having no launch screen.
+- Android attributes written without the `android:` namespace, which Android ignores, no longer
+  count.
+- `--gradle-home` no longer says the app built a library when the cache holds only a dependency's
+  description, and finds libraries in an AAR's prefab folder.
+- `large-screens` failed when a manifest declares the same activity twice.
+- A manifest with many thousands of permissions took up to 25 seconds.
+- A crafted manifest or resource table of a few KB could use hundreds of MB of memory, because
+  each string pool's size was checked against the whole file.
 
 ## 0.6.3 - 2026-12-15
 

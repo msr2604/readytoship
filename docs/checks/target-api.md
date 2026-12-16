@@ -37,6 +37,7 @@ When Google has announced the next level, an app below it is **due** until the e
 
 ## Limitations
 
+- Apps that are permanently private to one organization are exempt from Google Play's rule, which a build can't show. Accept the finding with a baseline.
 - An app counts as an Android XR app when it requires `android.software.xr.api.spatial` or `android.software.xr.api.openxr`, as apps on the Android XR track do. A phone app that also runs on XR devices is held to the phone level.
 - A form factor's `<uses-feature>` whose `android:required` is set through a resource reference readytoship can't resolve doesn't count: the app is held to the phone level, and a note says so.
 

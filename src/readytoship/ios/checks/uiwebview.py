@@ -16,7 +16,7 @@ DOC = CheckDoc(
     "and has said app updates that contain it will be refused once a new deadline is set.",
     fix="Move to WKWebView. When the use is in a framework, update the SDK it comes from; most "
     "removed UIWebView in 2020.",
-    example="""DUE: the store will refuse it later
+    example="""DUE: the store can refuse it later
 
   Frameworks/OldAds.framework links UIWebView: refused for new apps, still accepted in updates until Apple sets a date.  [uiwebview]""",
     limitations=(

@@ -34,7 +34,7 @@ Android and iOS files can't be mixed in one run.
 | `--json` | | Same as `--format json`. |
 | `--fail-on LEVEL` | `blocker` | Exit `1` when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
 | `--as-of YYYY-MM-DD` | today (UTC) | Judge deadlines as of this day. The date must be written exactly as `YYYY-MM-DD`. |
-| `--new-app` | | This is the app's first submission: rules that bind new apps only (`uiwebview`, `sdk-manifests`) become blockers. A build can't show whether the app is new. |
+| `--new-app` | | This is the app's first submission: rules that bind new apps only (`uiwebview`, `sdk-manifests`, 16 KB support in `16kb-pages`) become blockers. A build can't show whether the app is new. |
 | `--gradle-home DIR` | | Name the dependency each failing native library comes from, and the one that brings it in. Needs an `.aab` and the Gradle cache that built it, usually `~/.gradle`. |
 | `--only CHECK[,CHECK]` | all | Run only these checks. Repeatable. |
 | `--skip CHECK[,CHECK]` | none | Skip these checks. Repeatable. |

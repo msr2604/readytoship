@@ -91,10 +91,40 @@ def test_a_library_in_no_dependency_is_probably_the_apps_own(tmp_path: Path, ctx
     _cache(tmp_path / "gradle", "com.util:log:3.0")
     f = _trace(tmp_path, ctx)  # com.ads:sdk isn't in the cache, so nothing can be concluded
     assert "wasn't found: 1 of the app's 3 dependencies aren't in this Gradle cache" in f.detail
-    # A multiplatform library has a folder with no library in it: that isn't a gap.
-    (tmp_path / "gradle/caches/modules-2/files-2.1/com.ads/sdk/1.0").mkdir(parents=True)
+    # Gradle may have fetched only its description, so its files are still unknown.
+    folder = tmp_path / "gradle/caches/modules-2/files-2.1/com.ads/sdk/1.0/c3d4"
+    folder.mkdir(parents=True)
+    (folder / "sdk-1.0.pom").write_text("<project/>", encoding="utf-8")
+    assert "wasn't found: 1 of" in _trace(tmp_path, ctx).detail
+    (folder / "sdk-1.0.module").write_text('{"variants": []}', encoding="utf-8")
+    assert "wasn't found: 1 of" in _trace(tmp_path, ctx).detail
+
+
+@pytest.mark.parametrize(
+    ("file", "text"),
+    [
+        # A platform (BOM) only lists versions; Compose, Firebase and Kotlin each have one.
+        ("sdk-1.0.pom", "<project>\n  <packaging>pom</packaging>\n</project>"),
+        # A multiplatform library only points at its Android one.
+        ("sdk-1.0.module", '{"variants": [{"available-at": {"url": "x"}}]}'),
+    ],
+)
+def test_a_dependency_without_files_is_no_gap(
+    tmp_path: Path, ctx: Ctx, file: str, text: str
+) -> None:
+    _cache(tmp_path / "gradle", "com.ads:core:1.2", "jni/arm64-v8a/libother.so")
+    _cache(tmp_path / "gradle", "com.util:log:3.0")
+    folder = tmp_path / "gradle/caches/modules-2/files-2.1/com.ads/sdk/1.0/c3d4"
+    folder.mkdir(parents=True)
+    (folder / file).write_text(text, encoding="utf-8")
     f = _trace(tmp_path, ctx)
     assert "probably built by the app" in f.detail and not f.owner
+
+
+def test_a_library_for_cpp_code_is_found_in_its_prefab_folder(tmp_path: Path, ctx: Ctx) -> None:
+    inside = "prefab/modules/ads/libs/android.arm64-v8a/libads.so"
+    _cache(tmp_path / "gradle", "com.ads:core:1.2", inside)
+    assert "It comes from com.ads:core:1.2" in _trace(tmp_path, ctx).detail
 
 
 @pytest.mark.parametrize("group", ["..", "../../secret", "/etc", "a b", ""])

@@ -38,20 +38,20 @@ readytoship check app.aab --format json > readytoship.json
     "files": ["base.apk", "split_config.arm64_v8a.apk"],
     "frameworks": ["Flutter"]
   },
-  "as_of": "2026-11-30",
+  "as_of": "2026-12-15",
   "new_app": false,
   "checks": [{ "id": "large-screens", "title": "…", "rules": ["android.large_screen"] }],
   "findings": [
     {
       "id": "large-screens:59c2d1867d",
       "check": "large-screens",
-      "level": "breaks",
+      "level": "due",
       "subject": "org.openfoodfacts.app.MainActivity",
       "title": "MainActivity (launcher) sets screenOrientation=\"portrait\", resizeableActivity=\"false\".",
       "detail": "The app uses the PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY opt-out, which stops working when it targets API 37. …",
       "fix": "Make this screen work in landscape and in resized windows and keep its state across configuration changes, then remove the limit. …",
       "owner": "app",
-      "source": "https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability",
+      "source": "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards",
       "evidence": [
         { "kind": "manifest", "detail": "screenOrientation=\"portrait\"", "location": "org.openfoodfacts.app.MainActivity" }
       ],

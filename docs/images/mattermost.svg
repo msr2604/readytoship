@@ -7,7 +7,7 @@
 <text x="16.0" y="90" fill="#c9d1d9">com.mattermost.rnbeta 2.46.2 (Mattermost-unsigned.ipa)  — rules as of 2026-12-15 (UTC)</text>
 <text x="16.0" y="109" fill="#c9d1d9">Built with React Native</text>
 <text x="16.0" y="128" fill="#c9d1d9"></text>
-<text x="16.0" y="147"><tspan fill="#e3b341" font-weight="bold">DUE</tspan>: the store will refuse it later</text>
+<text x="16.0" y="147"><tspan fill="#e3b341" font-weight="bold">DUE</tspan>: the store can refuse it later</text>
 <text x="16.0" y="166" fill="#c9d1d9"></text>
 <text x="32.8" y="185" fill="#c9d1d9">Built with the iOS 26 SDK; uploads need the iOS 27 SDK or later from April 2027.  [xcode-sdk]</text>
 <text x="49.6" y="204" fill="#8b949e">Meets today&#x27;s iOS 26 SDK rule. Apple gave the month, not the day.</text>

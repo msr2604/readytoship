@@ -22,7 +22,7 @@ UIWebView was deprecated in iOS 12. Apple stopped accepting new apps that contai
 ## Example
 
 ```text
-DUE: the store will refuse it later
+DUE: the store can refuse it later
 
   Frameworks/OldAds.framework links UIWebView: refused for new apps, still accepted in updates until Apple sets a date.  [uiwebview]
 ```

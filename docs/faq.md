@@ -15,6 +15,8 @@ counts 2,093,244 rejected submissions.
 | Android lint | Your source, as you build | Catching a low target API, and much else, while you code |
 | APK Analyzer, `zipalign -c -P 16`, Google's ELF alignment script | A built APK | Checking 16 KB alignment, with the Android SDK installed |
 | Xcode's privacy report | An archive | Seeing what the privacy manifests in your app declare |
+| [Greenlight](https://github.com/RevylAI/greenlight) | Your source, or a built app for either store | More policy and source checks, such as private APIs and app icons |
+| [gpc preflight](https://yasserstudio.github.io/gpc/commands/preflight) | A built Android app | Many Android checks next to a Play Console command line |
 | Play Console, App Store Connect | The uploaded build | The stores' own verdict |
 
 They are worth using. readytoship adds one check of the finished build for both stores, before

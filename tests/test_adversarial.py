@@ -140,6 +140,18 @@ def test_res_xml_decompression_is_budgeted(tmp_path: Path, monkeypatch: pytest.M
         android_load.load([apk(tmp_path / "a.apk", fixture("release.axml"), files=files)])
 
 
+def test_files_that_look_like_configs_have_a_smaller_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Parsing is slow: 120 such files in a 194 KB bundle took 47 seconds."""
+    files = {f"res/xml/p{i}.xml": b"-path" + bytes(4000) for i in range(3)}
+    path = apk(tmp_path / "a.apk", fixture("release.axml"), files=files)
+    android_load.load([path])
+    monkeypatch.setattr(android_load, "XML_PARSED_BUDGET", 10_000)
+    with pytest.raises(LoadError, match="file-sharing configs add up"):
+        android_load.load([path])
+
+
 def test_rule_values_are_type_checked_when_rules_load() -> None:
     good = {"source": "https://example.com", "checked": date(2026, 1, 1), "deadline": date.max}
     RuleBook({"a": {"b": good}})

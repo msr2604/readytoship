@@ -158,7 +158,7 @@ key appears twice, so the file a reviewer reads is the one that applies.
 | Goal | Option |
 |---|---|
 | Fail on what the store refuses today (default) | `--fail-on blocker` |
-| Also fail on what it will refuse later | `--fail-on due` |
+| Also fail on what it can refuse later, up to a year ahead | `--fail-on due` |
 | Also fail on behaviour changes to test | `--fail-on breaks` |
 | Report only | Mark the step `continue-on-error: true` (GitHub) or `allow_failure: true` (GitLab). Exit codes `2` to `4` still mean the run is broken. |
 
@@ -166,8 +166,12 @@ To see a deadline before it arrives, add a second step that judges the app as of
 For example, Google Play's 16 KB page deadline of 2027-02-01:
 
 ```bash
-readytoship check app-release.aab --as-of 2027-02-01 --fail-on due
+readytoship check app-release.aab --as-of 2027-02-01
 ```
+
+From that day the 16 KB finding is a blocker, so the step fails. Leave out `--fail-on due` here:
+`due` also covers rules a year away, such as next year's target API level, and nearly every app
+has one of those.
 
 ## Which dependency ships a library
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Mapping
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -128,6 +129,7 @@ def _events(book: RuleBook) -> list[Event]:
         book.rule("ios.sdk"),
         book.rule("ios.privacy"),
     )
+    native = book.rule("android.native_64bit")
     events = [
         (
             privacy["since"],
@@ -187,6 +189,31 @@ def _events(book: RuleBook) -> list[Event]:
             "play-billing",
         ),
         (
+            native["since"]["phone"],
+            "Google Play",
+            "32-bit native code needs its 64-bit version",
+            "16kb-pages",
+        ),
+        (
+            pages["new_apps_since"],
+            "Google Play",
+            "New apps that target API 35 or higher must support 16 KB pages",
+            "16kb-pages",
+        ),
+        *(
+            (
+                day,
+                "Google Play",
+                f"{name} apps and updates must ship a 64-bit version of 32-bit native code and, "
+                "if they target API 35 or higher, support 16 KB pages",
+                "16kb-pages",
+            )
+            for name, day in (
+                ("Android TV", native["since"]["tv"]),
+                ("Wear OS", native["since"]["wear"]),
+            )
+        ),
+        (
             pages["deadline"],
             "Google Play",
             "Updates without 16 KB page support are refused",
@@ -229,6 +256,21 @@ def _events(book: RuleBook) -> list[Event]:
             "large-screens",
             f"{screens['play_games_since']:%Y-%m}",
         ),
+    ]
+    dated: dict[date, list[str]] = {}
+    for entry in book.rule("android.play_permissions")["restricted"]:
+        if "effective" in entry:
+            names = [f"`{p.rsplit('.', 1)[-1]}`" for p in entry["permissions"]]
+            dated.setdefault(entry["effective"], []).extend(names)
+    events += [
+        (
+            day,
+            "Google Play",
+            f"New limits on {' and '.join(names)}: use the system's picker or button where it "
+            "works, or complete a Play Console declaration",
+            "play-permissions",
+        )
+        for day, names in dated.items()
     ]
     events.sort(key=lambda e: e[0])
     return events

@@ -7,6 +7,7 @@ import json
 import plistlib
 import random
 import struct
+import sys
 import time
 import zipfile
 from collections.abc import Callable, Mapping, Sequence
@@ -17,7 +18,7 @@ import pytest
 
 from ios_helpers import app_files, fat, info, macho, manifest, write_app, write_ipa
 from readytoship.cli import main
-from readytoship.core import Context, Finding, Level, LoadError, RuleBook
+from readytoship.core import UNCHECKED, Context, Finding, Level, LoadError, RuleBook
 from readytoship.ios.checks import (
     IpadMultitasking,
     LiquidGlass,
@@ -455,8 +456,11 @@ def _repeated_string_plist(key: bytes, n: int, length: int) -> bytes:
     return out + struct.pack(">6xBBQQQ", 4, 1, len(objs), 0, table)
 
 
-def test_bundle_id_that_is_not_a_string_reads_as_missing(tmp_path: Path) -> None:
+def test_bundle_id_that_is_not_a_string_reads_as_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """2,000 references to one 64 KiB string became a 125 MiB bundle id."""
+    monkeypatch.setattr(sys.modules[load.__module__], "_require_executable", lambda *_: None)
     path = tmp_path / "x.ipa"
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
         plist = _repeated_string_plist(b"CFBundleIdentifier", 2000, 64 << 10)
@@ -536,8 +540,46 @@ def test_main_executable_that_cannot_be_read_is_a_load_error(tmp_path: Path, jun
         load([write_app(tmp_path / "Example.app", app_files(info(), {"Example": junk}))])
 
 
-def test_app_without_its_executable_file_still_loads(tmp_path: Path) -> None:
-    assert _app(tmp_path, {}).bundles[0].binaries == ()
+@pytest.mark.parametrize("name", ["Caf\u00e9", "Cafe\u0301", "\u5fae\u4fe1\u8bfb\u4e66"])
+@pytest.mark.parametrize("flagged", [True, False])
+def test_an_app_can_have_a_name_in_any_language(tmp_path: Path, name: str, flagged: bool) -> None:
+    """macOS's ditto and zip write UTF-8 names without the flag that says so."""
+    files = app_files(info(CFBundleExecutable="Caf\u00e9" if "Caf" in name else name), {})
+    files = {n: d for n, d in files.items() if n == "Info.plist"} | {name: macho(["_stat"])}
+    path = write_ipa(tmp_path / "a.ipa", files, f"{name}.app")
+    if not flagged:
+        data = bytearray(path.read_bytes())
+        for mark, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):  # local and central headers
+            i = -1
+            while (i := data.find(mark, i + 1)) >= 0:
+                data[i + at + 1] &= ~0x08
+        path.write_bytes(data)
+        with zipfile.ZipFile(path) as zf:
+            assert name not in "".join(zf.namelist())
+    (binary,) = load([path]).bundles[0].binaries
+    assert "_stat" in binary.symbols
+    assert load([write_app(tmp_path / "B.app", files)]).bundles[0].binaries
+
+
+def test_the_companion_files_of_ditto_are_not_a_second_app(tmp_path: Path) -> None:
+    path = write_ipa(tmp_path / "a.ipa", app_files(info(), {"._Example": b"attributes"}))
+    with zipfile.ZipFile(path, "a") as zf:
+        zf.writestr("Payload/._Example.app", b"attributes")
+    assert load([path]).identity.app_id == "com.example.app"
+
+
+@pytest.mark.parametrize(
+    ("executable", "says"), [("Gone", "isn't in it"), (None, "doesn't name"), (7, "doesn't name")]
+)
+def test_an_app_without_its_executable_is_refused(
+    tmp_path: Path, executable: object, says: str
+) -> None:
+    """It passed every check, "Every required-reason API the code uses is declared" included."""
+    files = app_files(info(), {}) | {
+        "Info.plist": plistlib.dumps(info(CFBundleExecutable=executable))
+    }
+    with pytest.raises(LoadError, match=says):
+        load([write_app(tmp_path / "Example.app", files)])
 
 
 def test_unreadable_framework_keeps_its_note(tmp_path: Path, ctx: Ctx) -> None:
@@ -756,6 +798,62 @@ def test_encryption_of_one_slice_counts_and_bad_slices_do_not() -> None:
 
 
 # --- a first submission -------------------------------------------------------------------
+
+
+XML = b'<?xml version="1.0" encoding="UTF-8"?>\n'
+DOCTYPE = b'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "x">\n'
+PLIST = b'<plist version="1.0"><dict><key>NSPrivacyTracking</key><false/></dict></plist>'
+
+
+@pytest.mark.parametrize(
+    ("data", "level"),
+    [
+        (b"\n\n" + XML + DOCTYPE + PLIST, Level.OK),
+        (b"<!-- ours -->\n" + XML + PLIST, Level.OK),
+        (DOCTYPE + PLIST, Level.OK),
+        (PLIST.split(b">", 1)[1].removesuffix(b"</plist>"), Level.OK),  # a bare <dict>
+        (XML + b"<!-- caf\xe9 -->" + PLIST, Level.OK),
+        (XML + b"<!-- ---- Privacy ---- -->" + PLIST, Level.OK),
+        (XML + PLIST.replace(b"<false/>", b"<string>caf\xe9</string>"), Level.BLOCKER),
+        (b'{"NSPrivacyTracking": false}', Level.BLOCKER),  # JSON
+        (b"{ NSPrivacyTracking = 0; }", Level.NOTE),  # old-style text: not read, so not judged
+        ((XML + PLIST)[:-20], Level.BLOCKER),
+        (b"", Level.BLOCKER),
+    ],
+)
+def test_a_privacy_manifest_that_plutil_accepts_is_never_a_blocker(
+    tmp_path: Path, ctx: Ctx, data: bytes, level: Level
+) -> None:
+    """Apple tells developers to check a manifest with plutil. plistlib is stricter."""
+    (f,) = PrivacyReasons().run(_app(tmp_path, {"PrivacyInfo.xcprivacy": data}), ctx())
+    assert f.level is level and (UNCHECKED in f.tags) is (level is Level.NOTE)
+
+
+def test_the_iphone_part_of_a_watch_only_app_needs_no_launch_screen(
+    tmp_path: Path, ctx: Ctx
+) -> None:
+    def found(name: str, **keys: object) -> list[str]:
+        app = _app(
+            tmp_path / name, {}, DTSDKName="iphoneos27.0", UILaunchStoryboardName=None, **keys
+        )
+        return [f.subject for f in UploadSettings().run(app, ctx())]
+
+    assert "launch-screen" in found("app")
+    assert "launch-screen" not in found("watch", ITSWatchOnlyContainer=True)
+
+
+def test_a_folder_named_like_an_sdk_never_blocks_a_new_app(tmp_path: Path, ctx: Ctx) -> None:
+    """Charts.bundle can hold the app's own files."""
+    for files, level in (
+        ({"Charts.bundle/a.png": b"x"}, Level.NOTE),
+        ({"Charts_Icons.bundle/a.png": b"x"}, Level.NOTE),
+        ({"Frameworks/Charts.framework/Charts": macho([])}, Level.BLOCKER),
+        # Swift packages name their bundle <package>_<target>.
+        ({"Kingfisher_Kingfisher.bundle/a.png": b"x"}, Level.BLOCKER),
+    ):
+        app = _app(tmp_path / next(iter(files)).split("/")[0], files)
+        (f,) = SdkManifests().run(app, ctx(new_app=True))
+        assert f.level is level
 
 
 def test_new_app_rules_block_only_when_the_user_says_the_app_is_new(

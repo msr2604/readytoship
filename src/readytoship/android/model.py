@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import cached_property
 from pathlib import Path
 
 from readytoship.core import Facts, Identity, Platform
@@ -169,10 +171,16 @@ class Manifest:
         level Google Play requires apps to target. One capped with maxSdkVersion below that
         is granted only on older devices (Google documents the pattern, for example
         SCHEDULE_EXACT_ALARM with maxSdkVersion="32"), so it doesn't count."""
-        return any(
-            p.name == permission and (p.max_sdk is None or p.max_sdk >= current)
-            for p in self.permissions
-        )
+        return self._highest_level.get(permission, -1) >= current
+
+    @cached_property
+    def _highest_level(self) -> Mapping[str, float]:
+        """The last API level on which each permission is requested."""
+        highest: dict[str, float] = {}
+        for p in self.permissions:
+            level = math.inf if p.max_sdk is None else p.max_sdk
+            highest[p.name] = max(level, highest.get(p.name, level))
+        return highest
 
     def is_own_code(self, class_name: str) -> bool:
         """Whether a class is the app's own rather than a library's. Class names use the code

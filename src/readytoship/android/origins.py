@@ -22,7 +22,8 @@ NATIVE_LIBRARY = "native-library"  # the tag of findings about one library (chec
 _SHOWN = 5  # dependencies named in one finding
 _FILES = Path("caches/modules-2/files-2.1")
 _PART = re.compile(r"(?!\.+$)[A-Za-z0-9_.+-]{1,200}")
-_LIBRARY = re.compile(r"(?:jni|lib)/([^/]+)/([^/]+\.so)")  # in an .aar, or in a .jar
+# In an .aar (the second form is for libraries that C++ code links to), or in a .jar.
+_LIBRARY = re.compile(r"(?:(?:jni|lib)/|prefab/modules/[^/]+/libs/android\.)([^/]+)/([^/]+\.so)")
 
 
 def tracer(app: AndroidApp, gradle_home: Path) -> Enricher:
@@ -67,10 +68,11 @@ class _Origins:
                 self._absent += 1
                 continue
             version = files.joinpath(*parts)
-            # Some dependencies have a folder but no library in it: a multiplatform library
-            # only points at its Android one.
-            self._absent += not version.is_dir()
-            for key in {key for archive in _archives(version) for key in _names(archive)}:
+            archives = list(_archives(version))
+            # Without an archive, Gradle fetched only the library's description, unless it has
+            # none to fetch.
+            self._absent += not archives and not _has_no_archive(version)
+            for key in {key for archive in archives for key in _names(archive)}:
                 self._holders.setdefault(key, []).append(i)
 
     def trace(self, finding: Finding) -> Finding:
@@ -150,6 +152,25 @@ def _archives(version: Path) -> Iterator[Path]:
                 yield from (f for f in folder.iterdir() if f.suffix in (".aar", ".jar"))
     except OSError:
         return
+
+
+_DESCRIPTION_MAX = 1024 * 1024
+
+
+def _has_no_archive(version: Path) -> bool:
+    """A platform (BOM) only lists versions, and a multiplatform library only points at its
+    Android one; their descriptions say so."""
+    try:
+        for file in version.glob("*/*"):
+            if file.suffix not in (".pom", ".module"):
+                continue
+            with file.open("rb") as f:
+                text = f.read(_DESCRIPTION_MAX)
+            if b"<packaging>pom</packaging>" in text or b'"available-at"' in text:
+                return True
+    except OSError:
+        pass
+    return False
 
 
 def _names(archive: Path) -> Iterator[tuple[str, str]]:

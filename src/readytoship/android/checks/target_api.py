@@ -39,6 +39,8 @@ DOC = CheckDoc(
     Refused for new apps and updates since 2026-08-31 (extensions ended 2026-11-01).
     Fix: Set targetSdk = 36 and test the behaviour changes of each level.""",
     limitations=(
+        "Apps that are permanently private to one organization are exempt from Google Play's "
+        "rule, which a build can't show. Accept the finding with a baseline.",
         "An app counts as an Android XR app when it requires `android.software.xr.api.spatial` "
         "or `android.software.xr.api.openxr`, as apps on the Android XR track do. A phone app "
         "that also runs on XR devices is held to the phone level.",

@@ -1,4 +1,5 @@
 {
+ "https://android-developers.googleblog.com/2025/05/prepare-play-apps-for-devices-with-16kb-page-size.html": "a3b949eef95f5296a82275698761b65e5cdf2e8828e0abc77a211e414374cbad",
  "https://developer.android.com/about/versions/12/behavior-changes-12": "1b4950d16b823be53fe986a5f2d4dacf29f2233d15f591a1c319b2fcc0a3bf52",
  "https://developer.android.com/about/versions/16/behavior-changes-16": "7613a3054b81f87aa9a3dd8c953af4767002677695b7428945a7c686edb80dc9",
  "https://developer.android.com/blog/posts/elevating-game-quality-foldables-large-screens-google-play": "388db7ce0b992f72e95d11752416bb7afa4f9dfc3d1dd90fb01d1272fb58a0a1",
@@ -53,6 +54,7 @@
  "https://support.google.com/googleplay/android-developer/answer/13392821": "bfbb61f1fc1357895c75065e5a2b3fb27e15e5ea62a9b2fc8f26f69b86bbf54e",
  "https://support.google.com/googleplay/android-developer/answer/14115180": "30b2f6dbff4502fd75bb41b7abee5e03a326c227364f8a67d792d1ece6f17441",
  "https://support.google.com/googleplay/android-developer/answer/16909972": "97b6b5b110e9fb1d4a7a6412997526caddc0a283f7d5277f996aee942bd6cc8d",
+ "https://support.google.com/googleplay/android-developer/answer/17492799": "25cd91e01a45de8b8753d496fe42be506be084b5d97e841623e3af6637b71387",
  "https://support.google.com/googleplay/android-developer/answer/9799150": "1a03cce8ca4249a1386abe9e289f969034552892319bdd02c7c029a1882a59b7",
  "https://support.google.com/googleplay/android-developer/answer/9858738": "1812e791eac8909d49d75ab0e6f1d42a922606a247c5983bafd6b6d8555f4b37",
  "https://support.google.com/googleplay/android-developer/answer/9859455": "72fbe525ca9408582d36c2b0b03157bc6f1cf06bec1e5f9f4c95731f27967f61",

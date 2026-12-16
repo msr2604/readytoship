@@ -81,7 +81,7 @@ class PlayPermissions:
                         Level.NOTE,
                         subject=f"{entry['id']}:{name}",
                         title=f"{what}.",
-                        detail=entry["need"],
+                        detail=_need(entry, ctx),
                         evidence=(Evidence("manifest", name, "AndroidManifest.xml"),),
                         fix=entry["fix"],
                         source=entry["source"],
@@ -96,6 +96,14 @@ class PlayPermissions:
                 source=rule.source,
             )
         ]
+
+
+def _need(entry: Mapping[str, Any], ctx: Context) -> str:
+    """What Google Play asks; a rule with a date says whether it already applies."""
+    text: str = entry["need"]
+    if "effective" not in entry:
+        return text
+    return text.replace("{from}", "Since" if ctx.today >= entry["effective"] else "From", 1)
 
 
 def _found(m: Manifest, entry: Mapping[str, Any], current: int) -> list[str]:
