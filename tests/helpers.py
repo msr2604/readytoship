@@ -126,3 +126,77 @@ def aab(
 
 def fixture(name: str) -> bytes:
     return (FIXTURES / name).read_bytes()
+
+
+# --- Signatures ------------------------------------------------------------------------------
+
+DEBUG_SUBJECT = (("C", "US"), ("O", "Android"), ("CN", "Android Debug"))
+_OIDS = {"CN": b"\x55\x04\x03", "C": b"\x55\x04\x06", "O": b"\x55\x04\x0a"}
+
+
+def der(tag: int, body: bytes) -> bytes:
+    size = len(body)
+    if size < 0x80:
+        return bytes((tag, size)) + body
+    raw = size.to_bytes((size.bit_length() + 7) // 8, "big")
+    return bytes((tag, 0x80 | len(raw))) + raw + body
+
+
+def certificate(subject: tuple[tuple[str, str], ...] = DEBUG_SUBJECT) -> bytes:
+    """An X.509 certificate with this subject (and issuer); key and signature are filler."""
+    name = der(
+        0x30,
+        b"".join(
+            der(0x31, der(0x30, der(0x06, _OIDS[k]) + der(0x13, v.encode()))) for k, v in subject
+        ),
+    )
+    algorithm = der(0x30, der(0x06, b"\x2a\x86\x48\x86\xf7\x0d\x01\x01\x0b") + b"\x05\x00")
+    validity = der(0x30, der(0x17, b"260101000000Z") + der(0x17, b"560101000000Z"))
+    key = der(0x30, algorithm + der(0x03, b"\x00" + b"\x01" * 140))  # long enough for 0x81
+    tbs = der(
+        0x30,
+        der(0xA0, der(0x02, b"\x02"))
+        + der(0x02, b"\x01")
+        + algorithm
+        + name
+        + validity
+        + name
+        + key,
+    )
+    return der(0x30, tbs + algorithm + der(0x03, b"\x00" + b"\x02" * 64))
+
+
+def pkcs7(*certs: bytes) -> bytes:
+    """A JAR signature block (META-INF/CERT.RSA): PKCS #7 SignedData with these certificates."""
+    data = der(0x30, der(0x06, b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x01"))
+    signed = (
+        der(0x02, b"\x01") + der(0x31, b"") + data + der(0xA0, b"".join(certs)) + der(0x31, b"")
+    )
+    return der(
+        0x30, der(0x06, b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x02") + der(0xA0, der(0x30, signed))
+    )
+
+
+def _prefixed(data: bytes) -> bytes:
+    return struct.pack("<I", len(data)) + data
+
+
+def signing_block(cert: bytes, scheme: int = 0x7109871A) -> bytes:
+    """An APK Signing Block with one signer of this scheme (v2 by default) and certificate."""
+    signed_data = _prefixed(b"") + _prefixed(_prefixed(cert)) + _prefixed(b"")
+    signer = _prefixed(signed_data) + _prefixed(b"") + _prefixed(b"")
+    value = _prefixed(_prefixed(signer))
+    pair = struct.pack("<QI", len(value) + 4, scheme) + value
+    size = len(pair) + 24
+    return struct.pack("<Q", size) + pair + struct.pack("<Q", size) + b"APK Sig Block 42"
+
+
+def with_signing_block(path: Path, block: bytes) -> Path:
+    """Inserts an APK Signing Block before the central directory, as apksigner does."""
+    data = path.read_bytes()
+    eocd = data.rindex(b"PK\x05\x06")
+    (cd_offset,) = struct.unpack_from("<I", data, eocd + 16)
+    tail = bytearray(data[cd_offset:])
+    struct.pack_into("<I", tail, eocd - cd_offset + 16, cd_offset + len(block))
+    path.write_bytes(data[:cd_offset] + block + bytes(tail))
+    return path

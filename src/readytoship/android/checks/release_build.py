@@ -1,4 +1,5 @@
-"""Release builds must not be debuggable or test-only (app stores refuse them), and the
+"""Release builds must not be debuggable, test-only or signed with the debug key (app stores
+refuse them), and the
 network and file sharing settings in the manifest and its XML configs should not weaken the
 platform's defaults: cleartext traffic everywhere, trust in user-added certificates, and
 FileProvider paths that share the device root or a whole storage area."""
@@ -18,19 +19,25 @@ from readytoship.core import (
 )
 
 DOC = CheckDoc(
-    reads=("Manifest", "Resources"),
+    reads=("Manifest", "Resources", "Signature"),
     what="Reads `android:debuggable`, `android:testOnly`, `android:usesCleartextTraffic` and "
     "`android:networkSecurityConfig` in the manifest, the compiled network security config, "
-    "and FileProvider path files.",
+    "FileProvider path files, and the signing certificates: the JAR signature "
+    "(`META-INF/*.RSA`, `*.DSA`, `*.EC`, the only kind an App Bundle has) and, in an APK, the "
+    "v2 and v3 signing block.",
     why="App stores don't accept apps marked debuggable, and a build marked `testOnly` (which "
     "Android Studio's Run button makes) installs only through adb and can't be published to "
-    "Google Play. Since API 28 cleartext (http) traffic "
+    "Google Play. Google Play also refuses an APK or App Bundle signed with the Android SDK's "
+    "debug certificate (`CN=Android Debug, O=Android, C=US`, from "
+    '`~/.android/debug.keystore`): "You uploaded an APK or Android App Bundle that was signed '
+    'in debug mode." An unsigned build is not reported. Since API 28 cleartext (http) traffic '
     "is off by default and, since API 24, apps trust only the system's certificate "
     "authorities; turning either back on for the whole app weakens every connection. Android's "
     "security guidance also warns against FileProvider paths that share the device root or a "
     "whole storage area.",
     fix="Build the release with `debuggable false`, with Gradle or Build > Generate Signed "
-    "App Bundle or APK rather than the Run button. Allow cleartext only for the domains that "
+    "App Bundle or APK rather than the Run button. Sign it with your upload key (a "
+    "`signingConfig` for the release build type), not the debug keystore. Allow cleartext only for the domains that "
     "need it, in a `<domain-config>`. Trust user-added certificates only inside "
     "`<debug-overrides>`. Share named subdirectories from a FileProvider instead of `.` or "
     "`<root-path>`.",
@@ -43,6 +50,10 @@ DOC = CheckDoc(
         "under res/, not through the resource table, so a config the manifest doesn't use is "
         "still reported.",
         "Domain names in a `<domain-config>` are not read.",
+        "Signatures are not verified: the check reads the certificates' subject names only, so "
+        "a different key whose certificate copies the debug subject is reported too. A build "
+        "signed with the wrong (but not the debug) key isn't seen; that needs the upload "
+        "certificate registered in Play Console.",
         "Cleartext and certificate settings made in code (for example a custom TrustManager or "
         "an HTTP client that ignores the network security config) are not seen.",
         "An attribute set through a resource reference (`@bool/...`) is read from the app's "
@@ -97,6 +108,24 @@ class ReleaseBuild:
                     fix="Build with Gradle (assembleRelease or bundleRelease) or Build > "
                     "Generate Signed App Bundle or APK, not the Run button.",
                     source=rule["test_only_source"],
+                )
+            )
+
+        debug = [s for s in app.signers if s.is_debug]
+        if debug:
+            findings.append(
+                Finding(
+                    self.info.id,
+                    Level.BLOCKER,
+                    subject="debug-signed",
+                    title="Signed with the Android debug certificate (CN=Android Debug).",
+                    detail="Google Play refuses an APK or App Bundle signed in debug mode. The "
+                    "build tools create the debug key in ~/.android/debug.keystore and use it "
+                    "when the release build type has no signing config of its own.",
+                    evidence=tuple(Evidence("signature", s.name, s.where) for s in debug),
+                    fix="Sign the release with your upload key: add a signingConfig to the "
+                    "release build type, or use Build > Generate Signed App Bundle or APK.",
+                    source=rule["debug_signing_source"],
                 )
             )
 
@@ -207,8 +236,8 @@ class ReleaseBuild:
                 self.info.id,
                 Level.OK,
                 subject="app",
-                title="Not debuggable or test-only; no app-wide cleartext, user-certificate "
-                "trust or broad FileProvider paths.",
+                title="Not debuggable, test-only or debug-signed; no app-wide cleartext, "
+                "user-certificate trust or broad FileProvider paths.",
                 source=rule.source,
             )
         ]

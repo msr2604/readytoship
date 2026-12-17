@@ -92,6 +92,25 @@ class NetworkConfig:
 
 
 @dataclass(frozen=True)
+class Signer:
+    """A signing certificate: where it was found and its subject name."""
+
+    where: str  # "META-INF/CERT.RSA" (a JAR signature) or "APK Signature Scheme v2"
+    subject: tuple[tuple[str, str], ...]  # (attribute, value) pairs: ("CN", "Android Debug")
+
+    @property
+    def is_debug(self) -> bool:
+        """The Android SDK's debug certificate (CN=Android Debug, O=Android, C=US), which the
+        build tools create in ~/.android/debug.keystore."""
+        names = dict(self.subject)
+        return names.get("CN") == "Android Debug" and names.get("O") == "Android"
+
+    @property
+    def name(self) -> str:
+        return ", ".join(f"{k}={v}" for k, v in self.subject)
+
+
+@dataclass(frozen=True)
 class SharedPaths:
     """A FileProvider paths file (res/xml/*.xml whose root is <paths>)."""
 
@@ -156,6 +175,9 @@ class Manifest:
     providers: tuple[Provider, ...] = ()
     test_only: bool | None = None  # <application android:testOnly>
     max_sdk: int | None = None  # <uses-sdk android:maxSdkVersion>: not installed above it
+    # What marks the app as built for Wear OS besides the watch feature: the
+    # com.google.android.wearable.standalone <meta-data>, or a <uses-library> of the Wear SDK.
+    wear_markers: tuple[str, ...] = ()
     # Components that have an intent filter but don't set android:exported.
     unexported: tuple[Component, ...] = ()
     # The Play Billing Library versions the manifest and its feature modules record ("7.1.1").
@@ -304,6 +326,9 @@ class AndroidApp:
     split_names: tuple[str, ...] = ()  # android:split of each split APK given ("config.x86_64")
     network_configs: tuple[NetworkConfig, ...] = ()
     shared_paths: tuple[SharedPaths, ...] = ()
+    # The certificates of the base APK's or the bundle's signatures (JAR, v2, v3); () when
+    # unsigned or unreadable.
+    signers: tuple[Signer, ...] = ()
 
     @property
     def identity(self) -> Identity:

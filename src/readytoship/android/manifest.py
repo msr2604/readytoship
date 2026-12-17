@@ -145,6 +145,7 @@ def from_tree(root: axml.Element) -> Manifest:
         by_reference=by_reference,
         unexported=_unexported(app, package),
         billing_versions=_billing_versions(app),
+        wear_markers=_wear_markers(app),
     )
 
 
@@ -176,6 +177,28 @@ def _billing_versions(app: axml.Element | None) -> tuple[str, ...]:
             number = _int(el, "value")
             found.append(_str(el, "value") or ("" if number is None else str(number)))
     return tuple(found)
+
+
+# What a Wear OS app declares inside <application>: the standalone setting Google requires
+# of watch apps, and the Wear SDK libraries.
+WEAR_STANDALONE = "com.google.android.wearable.standalone"
+WEAR_LIBRARIES = frozenset({"com.google.android.wearable", "wear-sdk"})
+
+
+def _wear_markers(app: axml.Element | None) -> tuple[str, ...]:
+    if app is None:
+        return ()
+    found = [
+        f"meta-data {WEAR_STANDALONE}"
+        for el in app.find_all("meta-data")
+        if _str(el, "name") == WEAR_STANDALONE
+    ]
+    found += [
+        f"uses-library {name}"
+        for el in app.find_all("uses-library")
+        if (name := _str(el, "name")) in WEAR_LIBRARIES
+    ]
+    return tuple(dict.fromkeys(found))
 
 
 # FileProvider classes; apps may also subclass them under their own name.

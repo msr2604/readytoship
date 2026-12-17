@@ -17,13 +17,14 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from readytoship.android import manifest as manifest_mod
-from readytoship.android.formats import arsc, axml, bundle, elf
+from readytoship.android.formats import arsc, axml, bundle, elf, signing
 from readytoship.android.model import (
     AndroidApp,
     Manifest,
     NativeLib,
     NetworkConfig,
     SharedPaths,
+    Signer,
 )
 from readytoship.core import LoadError, freeze
 
@@ -71,6 +72,7 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
     base_styles: arsc.StyleTable | None = None
     split_styles: list[arsc.StyleTable] = []
     configs = _XmlConfigs()
+    signers: tuple[Signer, ...] = ()
     for path in paths:
         with _open_zip(path) as zf, path.open("rb") as raw:
             data = _read(zf, "AndroidManifest.xml", MANIFEST_MAX)
@@ -85,6 +87,7 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
                     raise LoadError("more than one base APK given; pass one base and its splits")
                 base = manifest
                 base_styles = table
+                signers = _jar_signers(zf) + _block_signers(raw, path.stat().st_size)
             else:  # a feature split declares its own activities, services, permissions, themes
                 features.append(manifest)
                 if table is not None:
@@ -104,6 +107,7 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
         split_names=tuple(m.split for m in features if m.split),
         network_configs=tuple(configs.network),
         shared_paths=tuple(configs.paths),
+        signers=signers,
     )
 
 
@@ -159,6 +163,7 @@ def load_bundle(path: Path) -> AndroidApp:
         opt_outs, maybe = _opt_outs(tables.get("base"), split_styles)
         configs = _XmlConfigs()
         configs.scan(zf, "base/res/", bundle.read_xml)
+        signers = _jar_signers(zf)
     return AndroidApp(
         (path,),
         manifest,
@@ -171,7 +176,42 @@ def load_bundle(path: Path) -> AndroidApp:
         edge_to_edge_maybe=maybe,
         network_configs=tuple(configs.network),
         shared_paths=tuple(configs.paths),
+        signers=signers,
     )
+
+
+SIGNATURE_MAX = 1024 * 1024  # a JAR signature block; real ones are a few KB
+_SIGNATURE_SUFFIXES = (".RSA", ".DSA", ".EC")
+
+
+def _jar_signers(zf: zipfile.ZipFile) -> tuple[Signer, ...]:
+    """The certificates of the JAR (v1) signature: META-INF/*.RSA, *.DSA or *.EC at the top of
+    the archive. App Bundles are signed this way only. A malformed block is skipped."""
+    found: list[Signer] = []
+    for info in zf.infolist():
+        name = info.filename
+        if not (name.startswith("META-INF/") and name.count("/") == 1):
+            continue
+        if not name.upper().endswith(_SIGNATURE_SUFFIXES) or info.file_size > SIGNATURE_MAX:
+            continue
+        try:
+            with zf.open(info) as f:
+                certs = signing.pkcs7_certificates(f.read(SIGNATURE_MAX))
+            found += [Signer(name, signing.subject(c)) for c in certs]
+        except signing.SigningError:
+            continue
+    return tuple(found)
+
+
+def _block_signers(raw: BinaryIO, size: int) -> tuple[Signer, ...]:
+    """The first certificate of each signer in the APK Signing Block (schemes v2 and v3)."""
+    try:
+        return tuple(
+            Signer(f"APK Signature Scheme {scheme}", signing.subject(cert))
+            for scheme, cert in signing.signing_block_certificates(raw, size)
+        )
+    except signing.SigningError:
+        return ()
 
 
 XML_CONFIG_MAX = 1024 * 1024  # network security configs and FileProvider paths are tiny

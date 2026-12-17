@@ -6,6 +6,18 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+Two Google Play refusals found in public apps that readytoship missed.
+
+### Added
+
+- `release-build`: an APK or App Bundle signed with the Android debug certificate
+  (`CN=Android Debug`) is a blocker. Google Play refuses it ("signed in debug mode"). The check
+  reads the JAR signature and, in APKs, the v2 and v3 signing block; unsigned builds are fine.
+- `wear-feature`, a new check: a build that requires `android.hardware.type.watch` but declares
+  nothing else for Wear OS (no `com.google.android.wearable.standalone` meta-data, no Wear SDK
+  library) is a blocker. Google Play treats it as a Wear OS app and refuses it on the phone
+  track.
+
 ## 0.7.1 - 2026-12-16
 
 Three store refusals found in public apps that readytoship missed. Each refused build now gets

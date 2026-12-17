@@ -7,10 +7,21 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from helpers import aab, apk, fixture, manifest
+from helpers import (
+    aab,
+    apk,
+    certificate,
+    fixture,
+    manifest,
+    pkcs7,
+    signing_block,
+    with_signing_block,
+)
 from ios_helpers import app_files, info, macho, write_app
 from readytoship.android.checks import ReleaseBuild
+from readytoship.android.formats import signing
 from readytoship.android.load import load
+from readytoship.android.model import Signer
 from readytoship.core import Context, Finding, Level
 from readytoship.ios.checks import UIWebViewUse
 from readytoship.ios.load import load as load_ios
@@ -126,3 +137,70 @@ def test_uiwebview_in_a_framework_is_named(tmp_path: Path, ctx: Ctx) -> None:
 def test_no_uiwebview_is_ok(tmp_path: Path, ctx: Ctx) -> None:
     files = {"Example": macho(["_OBJC_CLASS_$_WKWebView"], extra=b"\0UIWebView\0")}
     assert _levels(UIWebViewUse().run(_ios(tmp_path, files), ctx())) == [Level.OK]
+
+
+# --- Debug signing ---------------------------------------------------------------------------
+
+RELEASE_SUBJECT = (("C", "GB"), ("O", "Acme"), ("CN", "Acme Upload"))
+
+
+def test_a_debug_signed_bundle_is_a_blocker(tmp_path: Path, ctx: Ctx) -> None:
+    files = {"META-INF/ANDROIDD.RSA": pkcs7(certificate())}
+    app = load([aab(tmp_path / "a.aab", fixture("release-manifest.pb"), files=files)])
+    (signer,) = app.signers
+    assert signer.is_debug and signer.where == "META-INF/ANDROIDD.RSA"
+    by_subject = {f.subject: f for f in ReleaseBuild().run(app, ctx())}
+    debug = by_subject["debug-signed"]
+    assert debug.level is Level.BLOCKER
+    assert debug.source == "https://developer.android.com/studio/publish/app-signing"
+    assert "CN=Android Debug" in debug.evidence[0].detail
+
+
+def test_a_debug_signed_apk_is_found_in_the_signing_block(tmp_path: Path, ctx: Ctx) -> None:
+    """apksigner may sign with v2 or v3 only, leaving no META-INF/*.RSA."""
+    path = with_signing_block(
+        apk(tmp_path / "a.apk", manifest("services")), signing_block(certificate())
+    )
+    app = load([path])
+    assert [s.where for s in app.signers] == ["APK Signature Scheme v2"]
+    assert _subjects(ReleaseBuild().run(app, ctx())) == {"debug-signed"}
+
+
+def test_release_signed_and_unsigned_builds_are_ok(tmp_path: Path, ctx: Ctx) -> None:
+    release = pkcs7(certificate(RELEASE_SUBJECT))
+    signed = apk(tmp_path / "s.apk", manifest("services"), files={"META-INF/CERT.RSA": release})
+    signed = with_signing_block(signed, signing_block(certificate(RELEASE_SUBJECT), 0xF05368C0))
+    app = load([signed])
+    assert [s.where for s in app.signers] == ["META-INF/CERT.RSA", "APK Signature Scheme v3"]
+    assert not any(s.is_debug for s in app.signers)
+    assert _levels(ReleaseBuild().run(app, ctx())) == [Level.OK]
+    # An unsigned bundle is uploaded for Play App Signing to sign: not a debug signature.
+    unsigned = load([aab(tmp_path / "u.aab", fixture("release-manifest.pb"))])
+    assert unsigned.signers == ()
+    assert "debug-signed" not in _subjects(ReleaseBuild().run(unsigned, ctx()))
+
+
+def test_only_the_top_level_signature_counts(tmp_path: Path, ctx: Ctx) -> None:
+    """A bundle's base/root/META-INF holds library files, not the bundle's signature."""
+    files = {"base/root/META-INF/ANDROIDD.RSA": pkcs7(certificate())}
+    app = load([aab(tmp_path / "a.aab", fixture("release-manifest.pb"), files=files)])
+    assert app.signers == ()
+
+
+def test_a_malformed_signature_is_skipped(tmp_path: Path, ctx: Ctx) -> None:
+    good = pkcs7(certificate())
+    files = {"META-INF/CERT.RSA": good[:40], "META-INF/OTHER.EC": b"\x30\x84junk"}
+    app = load([apk(tmp_path / "a.apk", manifest("services"), files=files)])
+    assert app.signers == ()
+    broken = bytearray(signing_block(certificate()))
+    broken[8:16] = (10**6).to_bytes(8, "little")  # the first pair claims to be huge
+    path = with_signing_block(apk(tmp_path / "b.apk", manifest("services")), bytes(broken))
+    assert load([path]).signers == ()
+    assert _levels(ReleaseBuild().run(load([path]), ctx())) == [Level.OK]
+
+
+def test_the_debug_subject_needs_both_names() -> None:
+    near = certificate((("C", "US"), ("O", "EmberForge"), ("CN", "Android App Debug")))
+    assert signing.subject(near) == (("C", "US"), ("O", "EmberForge"), ("CN", "Android App Debug"))
+    assert not Signer("x", signing.subject(near)).is_debug
+    assert Signer("x", (("CN", "Android Debug"), ("O", "Android"), ("C", "US"))).is_debug
