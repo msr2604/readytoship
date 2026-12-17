@@ -424,6 +424,14 @@ def test_play_permission_rules_added(
     assert (subject in _found(PlayPermissions().run(below, ctx()))) is (from_target <= 36)
 
 
+def test_a_permission_play_refuses_outright_is_a_blocker(tmp_path: Path, ctx: Ctx) -> None:
+    """Play Console refused sierra-auto 0.1.110 for it, with no declaration to fill in."""
+    name = "UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+    (finding,) = PlayPermissions().run(_load(tmp_path, _tree(_permission(name), target=35)), ctx())
+    assert finding.subject == f"silent-updates:android.permission.{name}"
+    assert finding.level is Level.BLOCKER and "cannot use the permission" in finding.detail
+
+
 # --- 4: Google Play's large-screen dates ------------------------------------------------------
 
 

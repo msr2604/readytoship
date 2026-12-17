@@ -344,11 +344,21 @@ def _bundle_folder(name: str) -> str:
 
 def _manifest(name: str, data: bytes) -> PrivacyManifest:
     try:
-        return PrivacyManifest(name, _plist(data))
+        return PrivacyManifest(name, _plist(data), comment_dashes=_comment_dashes(data))
     except ValueError as e:
         # NeXTSTEP text, which Apple's tools read and plistlib doesn't.
         old_style = _after_leading(data).startswith((b"{", b"/*", b"//")) and not _is_json(data)
         return PrivacyManifest(name, None, str(e), unknown_format=old_style)
+
+
+def _comment_dashes(data: bytes) -> bool:
+    """Whether an XML comment holds "--" or ends in "-", which the XML spec forbids."""
+    if data.startswith(b"bplist00"):
+        return False
+    return any(
+        b"--" in body or body.endswith(b"-")
+        for body in _COMMENT_BODY.findall(data.removeprefix(codecs.BOM_UTF8))
+    )
 
 
 def _is_json(data: bytes) -> bool:
@@ -484,6 +494,7 @@ class _FirstWins(dict[str, Any]):
 # character and a comment ends at its first "-->", so this takes linear time.
 _LEADING = re.compile(rb"(?:\s+|<!--.*?-->)+", re.DOTALL)
 _COMMENT = re.compile(rb"<!--.*?-->", re.DOTALL)
+_COMMENT_BODY = re.compile(rb"<!--(.*?)-->", re.DOTALL)
 
 
 def _after_leading(data: bytes) -> bytes:

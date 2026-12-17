@@ -54,6 +54,9 @@ class PrivacyManifest:
     error: str = ""
     # In the old NeXTSTEP text format, which Apple's tools read and this reader doesn't.
     unknown_format: bool = False
+    # An XML comment that holds "--", which XML forbids. plutil accepts it; App Store Connect
+    # refused an upload for it (ITMS-91056, github.com/lollipopkit/ServerBox/pull/1411).
+    comment_dashes: bool = False
 
     @property
     def declared(self) -> frozenset[str]:

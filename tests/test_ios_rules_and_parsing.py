@@ -300,6 +300,8 @@ def test_sdk_aliases_point_at_names_on_apples_list() -> None:
         "sqflite_darwin": "sqflite",
         "Libssl": "OpenSSL",
         "Libcrypto": "OpenSSL",
+        "_ssl": "OpenSSL",
+        "_hashlib": "OpenSSL",
     }
     assert set(aliases.values()) <= listed and not set(aliases) & listed
 
@@ -312,6 +314,8 @@ def test_sdk_aliases_point_at_names_on_apples_list() -> None:
         ("absl", "Abseil"),
         ("path_provider_foundation", "path_provider_ios"),
         ("sqflite_darwin", "sqflite"),
+        ("_ssl", "OpenSSL"),  # CPython's modules on iOS, built with OpenSSL linked in
+        ("_hashlib", "OpenSSL"),
     ],
 )
 def test_renamed_sdk_without_a_manifest_is_reported(
@@ -813,7 +817,11 @@ PLIST = b'<plist version="1.0"><dict><key>NSPrivacyTracking</key><false/></dict>
         (DOCTYPE + PLIST, Level.OK),
         (PLIST.split(b">", 1)[1].removesuffix(b"</plist>"), Level.OK),  # a bare <dict>
         (XML + b"<!-- caf\xe9 -->" + PLIST, Level.OK),
-        (XML + b"<!-- ---- Privacy ---- -->" + PLIST, Level.OK),
+        # plutil accepts "--" in a comment; App Store Connect refused ServerBox for it.
+        (XML + b"<!-- ---- Privacy ---- -->" + PLIST, Level.BLOCKER),
+        (XML + b"<!-- no data -- see the docs -->" + PLIST, Level.BLOCKER),
+        (XML + b"<!-- ends in a dash --->" + PLIST, Level.BLOCKER),
+        (XML + b"<!-- one - dash -->" + PLIST, Level.OK),
         (XML + PLIST.replace(b"<false/>", b"<string>caf\xe9</string>"), Level.BLOCKER),
         (b'{"NSPrivacyTracking": false}', Level.BLOCKER),  # JSON
         (b"{ NSPrivacyTracking = 0; }", Level.NOTE),  # old-style text: not read, so not judged
@@ -821,10 +829,11 @@ PLIST = b'<plist version="1.0"><dict><key>NSPrivacyTracking</key><false/></dict>
         (b"", Level.BLOCKER),
     ],
 )
-def test_a_privacy_manifest_that_plutil_accepts_is_never_a_blocker(
+def test_a_privacy_manifest_is_judged_as_leniently_as_app_store_connect(
     tmp_path: Path, ctx: Ctx, data: bytes, level: Level
 ) -> None:
-    """Apple tells developers to check a manifest with plutil. plistlib is stricter."""
+    """Apple tells developers to check a manifest with plutil, and plistlib is stricter, so
+    readytoship follows plutil except where App Store Connect was seen to be stricter still."""
     (f,) = PrivacyReasons().run(_app(tmp_path, {"PrivacyInfo.xcprivacy": data}), ctx())
     assert f.level is level and (UNCHECKED in f.tags) is (level is Level.NOTE)
 
