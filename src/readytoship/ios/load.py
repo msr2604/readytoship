@@ -16,14 +16,23 @@ from types import MappingProxyType
 from typing import Any, Protocol
 
 from readytoship.core import LoadError, freeze
-from readytoship.ios.formats import macho
-from readytoship.ios.model import Binary, CodeBundle, IosApp, PrivacyManifest, ResourceBundle
+from readytoship.ios.formats import car, macho
+from readytoship.ios.model import (
+    AppIcon,
+    Binary,
+    CodeBundle,
+    IconImage,
+    IosApp,
+    PrivacyManifest,
+    ResourceBundle,
+)
 
 MANIFEST = "PrivacyInfo.xcprivacy"
 MAX_FILE = 1 << 30  # 1 GiB: a larger single file is refused (zip bombs, corrupt sizes)
 MAX_CODE = 3 << 29  # 1.5 GiB: the most binary code read from one app, all bundles together
 MAX_DATA_FILE = 16 << 20  # 16 MiB: the largest property list or .strings file read
 MAX_DATA = 64 << 20  # 64 MiB: the most property-list and .strings bytes read from one app
+MAX_CATALOG = 256 << 20  # 256 MiB: the largest Assets.car read for the app icon
 MAX_TEXT = 256  # characters kept of an Info.plist value that names or versions the app
 # Info.plist values the report shows or parses as versions. Apple documents each as a string.
 _TEXT_KEYS = (
@@ -246,7 +255,32 @@ def _build(path: Path, source: _Source) -> IosApp:
     _require_executable(path, info, layout, bundles[0])
     for prefix in sorted(set(layout.owned) - {""}):
         bundles.append(_bundle(budget, layout, prefix, PurePosixPath(prefix).stem, _kind(prefix)))
-    return IosApp((path,), info, tuple(bundles), layout.resource_bundles())
+    return IosApp(
+        (path,), info, tuple(bundles), layout.resource_bundles(), _icon(budget, layout, info)
+    )
+
+
+def _icon(budget: _Budget, layout: _Layout, info: Mapping[str, Any]) -> AppIcon | None:
+    """The app icon set's large images, from the asset catalog at the top of the app."""
+    names: list[str] = []
+    for key in ("CFBundleIcons", "CFBundleIcons~ipad"):
+        icons = info.get(key)
+        primary = icons.get("CFBundlePrimaryIcon") if isinstance(icons, Mapping) else None
+        name = primary.get("CFBundleIconName") if isinstance(primary, Mapping) else None
+        if isinstance(name, str) and name and name not in names:
+            names.append(name)
+    if not names or "Assets.car" not in layout.names:
+        return None
+    if budget.source.size("Assets.car") > MAX_CATALOG:
+        return AppIcon(tuple(names), (), f"Assets.car is larger than {MAX_CATALOG >> 20} MiB")
+    try:
+        found = car.renditions(budget.source.read("Assets.car"), frozenset(names))
+    except car.CarError as e:
+        return AppIcon(tuple(names), (), f"Assets.car: {e}")
+    large = tuple(
+        IconImage(r.file, r.width, r.opaque) for r in found if r.appearance == 0 and r.width >= 1024
+    )
+    return AppIcon(tuple(names), large)
 
 
 def _bundle(budget: _Budget, layout: _Layout, prefix: str, name: str, kind: str) -> CodeBundle:

@@ -1,6 +1,8 @@
 """iOS checks: one module per store rule, each implementing core.Check[IosApp]."""
 
+from readytoship.ios.checks.app_icon import AppIcon
 from readytoship.ios.checks.ipad_multitasking import IpadMultitasking
+from readytoship.ios.checks.ipad_orientations import IpadOrientations
 from readytoship.ios.checks.liquid_glass import LiquidGlass
 from readytoship.ios.checks.privacy_manifest import PrivacyManifest
 from readytoship.ios.checks.privacy_reasons import PrivacyReasons
@@ -13,6 +15,8 @@ from readytoship.ios.checks.xcode_sdk import XcodeSdk
 CHECKS = (
     XcodeSdk(),
     UploadSettings(),
+    AppIcon(),
+    IpadOrientations(),
     UsageDescriptions(),
     PrivacyManifest(),
     PrivacyReasons(),
@@ -24,7 +28,9 @@ CHECKS = (
 
 __all__ = [
     "CHECKS",
+    "AppIcon",
     "IpadMultitasking",
+    "IpadOrientations",
     "LiquidGlass",
     "PrivacyManifest",
     "PrivacyReasons",

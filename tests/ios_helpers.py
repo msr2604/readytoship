@@ -130,3 +130,56 @@ def write_ipa(path: Path, files: dict[str, bytes], app_name: str = "Example.app"
         for name, data in files.items():
             zf.writestr(f"Payload/{app_name}/{name}", data)
     return path
+
+
+def assets_car(*renditions: tuple[str, int, bool | None, int, str]) -> bytes:
+    """A compiled asset catalog in the layout actool writes, holding only what readytoship
+    reads: (asset name, width, opaque, appearance, file name) per bitmap rendition. opaque=None
+    writes no CELM block, as for small images packed into one."""
+    blocks: list[bytes] = [b""]
+
+    def add(data: bytes) -> int:
+        blocks.append(data)
+        return len(blocks) - 1
+
+    def tree(pairs: list[tuple[bytes, bytes]]) -> int:
+        paths = struct.pack(">HHII", 1, len(pairs), 0, 0) + b"".join(
+            struct.pack(">II", add(value), add(key)) for key, value in pairs
+        )
+        return add(b"tree" + struct.pack(">IIIIB", 1, add(paths), 4096, len(pairs), 0))
+
+    order = (7, 12, 15, 17)  # appearance, scale, idiom, identifier
+    ids = {name: i + 1 for i, name in enumerate(dict.fromkeys(r[0] for r in renditions))}
+    facets = [
+        (name.encode(), struct.pack("<HHH", 0, 0, 1) + struct.pack("<HH", 17, i))
+        for name, i in ids.items()
+    ]
+    rows = []
+    for name, width, opaque, appearance, file in renditions:
+        key = struct.pack("<4H", appearance, 100, 6, ids[name])
+        csi = b"ISTC" + struct.pack("<IIIIIII", 1, 0, width, width, 100, 0x41524742, 0)
+        csi += struct.pack("<IHH", 0, 12, 0) + file.encode().ljust(128, b"\0")
+        csi += struct.pack("<IIII", 0, 0, 0, 0)
+        if opaque is not None:
+            csi += b"MLEC" + struct.pack("<III", 3 if opaque else 1, 4, 0)
+        rows.append((key, csi))
+    named = {
+        "KEYFORMAT": add(b"tmfk" + struct.pack(f"<II{len(order)}I", 0, len(order), *order)),
+        "FACETKEYS": tree(facets),
+        "RENDITIONS": tree(rows),
+    }
+    body = bytearray(b"\0" * 32)
+    table = []
+    for data in blocks:
+        table.append((len(body) if data else 0, len(data)))
+        body += data
+    index_at = len(body)
+    body += struct.pack(">I", len(table)) + b"".join(struct.pack(">II", *t) for t in table)
+    vars_at = len(body)
+    body += struct.pack(">I", len(named)) + b"".join(
+        struct.pack(">IB", block, len(name)) + name.encode() for name, block in named.items()
+    )
+    body[:32] = b"BOMStore" + struct.pack(
+        ">IIIIII", 1, len(table), index_at, vars_at - index_at, vars_at, len(body) - vars_at
+    )
+    return bytes(body)

@@ -369,6 +369,26 @@ ignored_from_sdk = 27
 source = "https://developer.apple.com/documentation/bundleresources/information-property-list/uidesignrequirescompatibility"
 checked = 2026-12-03
 
+[ios.app_icon]
+# App Store Connect refuses an upload whose large (1024-pixel) app icon has an alpha channel,
+# even when every pixel is opaque: "Asset validation failed (90717) Invalid large app icon. The
+# large app icon in the asset catalog in "Yattee.app" can't be transparent or contain an alpha
+# channel." Apple publishes no page with this rule; the error links to the HIG app-icons page
+# (developer.apple.com/design/human-interface-guidelines/app-icons), which doesn't state it.
+# Seen in six public refusals, 2024 to 2026 (readytoship recall study).
+source = "https://github.com/yattee/yattee/pull/755"
+checked = 2026-12-16
+
+[ios.ipad_orientations]
+# "Multitasking apps must support all orientations." An iPad app that doesn't opt out of
+# multitasking (UIRequiresFullScreen) and lists fewer than four orientations is refused on
+# upload (ITMS-90474): "Invalid bundle. No orientations were specified ... To support iPad
+# multitasking, specify all four orientations" (github.com/ericdalling/cpap-sync-ios/pull/32,
+# 2026-11-25). Three such public refusals in 2026 (readytoship recall study).
+source = "https://developer.apple.com/documentation/uikit/uiviewcontroller/supportedinterfaceorientations"
+refusal_source = "https://github.com/ericdalling/cpap-sync-ios/pull/32"
+checked = 2026-12-16
+
 [ios.full_screen]
 # UIRequiresFullScreen (opting out of iPad multitasking and resizing) is deprecated in iOS 26
 # and no longer opts out of resizing in apps built with the iOS 27 SDK (TN3192).
