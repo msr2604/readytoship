@@ -85,6 +85,13 @@ checked = 2026-12-15
 [android.play_billing]
 # "All new apps and updates to existing apps must use Billing Library version 8 or later", with
 # extensions on request. Each version has a two-year cycle, so the next one is already dated.
+# `history` holds the versions required before, oldest first, so that --as-of judges a build
+# by the rule of its day; the page's table dates each version's last day ("Version 5: August
+# 31, 2024"), after which the next one is needed.
+history = [
+  { min_version = 6, deadline = 2024-08-31, extension_until = 2024-11-01 },
+  { min_version = 7, deadline = 2025-08-31, extension_until = 2025-11-01 },
+]
 min_version = 8
 deadline = 2026-08-31
 extension_until = 2026-11-01

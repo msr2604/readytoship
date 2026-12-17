@@ -906,10 +906,31 @@ def test_exported_is_optional_below_api_31(tmp_path: Path, ctx: Ctx) -> None:
 BILLING = N("uses-permission", (_text("name", "com.android.vending.BILLING"),))
 
 
-def _billing(*value: A, permission: bool = True) -> N:
+# What the library's own manifest adds since 5.1.0 besides the version entry.
+BIND_QUERY = N(
+    "queries",
+    (),
+    (
+        N(
+            "intent",
+            (),
+            (
+                N(
+                    "action",
+                    (_text("name", "com.android.vending.billing.InAppBillingService.BIND"),),
+                ),
+            ),
+        ),
+    ),
+)
+
+
+def _billing(*value: A, permission: bool = True, merged: bool = True) -> N:
+    """A manifest with the library's manifest merged, or with only a hand-written entry."""
     name = _text("name", "com.google.android.play.billingclient.version")
     inside = (N("meta-data", (name, *value)),) if value else ()
-    return _tree(*((BILLING,) if permission else ()), inside=inside)
+    beside = ((BILLING,) if permission else ()) + ((BIND_QUERY,) if merged else ())
+    return _tree(*beside, inside=inside)
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -935,6 +956,39 @@ def test_each_billing_version_has_its_deadline(
     app = _load(tmp_path, _billing(_text("value", version)), kind)
     (f,) = PlayBilling().run(app, ctx(today))
     assert f.level is level and version in f.title
+
+
+@pytest.mark.parametrize(
+    ("version", "today", "level", "says"),
+    [
+        ("6.0.1", date(2024, 7, 17), Level.OK, "Uses Play Billing Library 6.0.1."),
+        ("5.2.1", date(2024, 7, 17), Level.DUE, "needs version 6 or later from 2024-08-31"),
+        ("5.2.1", date(2024, 11, 2), Level.BLOCKER, "needs version 6 or later."),
+        ("6.0.1", date(2025, 6, 1), Level.DUE, "needs version 7 or later from 2025-08-31"),
+        ("6.0.1", date(2025, 12, 1), Level.BLOCKER, "needs version 7 or later."),
+        ("7.1.1", date(2025, 12, 1), Level.DUE, "needs version 8 or later from 2026-08-31"),
+    ],
+)
+def test_as_of_uses_the_billing_version_of_that_day(
+    tmp_path: Path, ctx: Ctx, version: str, today: date, level: Level, says: str
+) -> None:
+    (f,) = PlayBilling().run(_load(tmp_path, _billing(_text("value", version))), ctx(today))
+    assert f.level is level and says in f.title, f.title
+
+
+@pytest.mark.parametrize(
+    ("version", "flagged"), [("6.0.1", True), ("5.1.0", True), ("5.0.0", False)]
+)
+def test_a_hand_written_billing_version_is_read_as_aidl(
+    tmp_path: Path, ctx: Ctx, version: str, flagged: bool
+) -> None:
+    """Google Play refused a bundle that recorded 6.0.1 but hadn't merged the library's
+    manifest, as "Play Billing Library version AIDL" (2024-07-17)."""
+    app = _load(tmp_path, _billing(_text("value", version), merged=False))
+    (f,) = PlayBilling().run(app, ctx(date(2024, 7, 17)))
+    assert ("AIDL" in f.title) is flagged
+    if flagged:
+        assert f.level is Level.BLOCKER and "InAppBillingService.BIND" in f.detail
 
 
 def test_billing_is_judged_only_in_apps_that_ask_for_it(tmp_path: Path, ctx: Ctx) -> None:

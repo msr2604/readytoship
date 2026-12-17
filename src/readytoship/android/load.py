@@ -377,6 +377,7 @@ def _with_features(
         permissions=merged("permissions", itself) if permissions else base.permissions,
         unexported=merged("unexported", itself),
         billing_versions=tuple(v for m in (base, *features) for v in m.billing_versions),
+        queried_actions=frozenset().union(*(m.queried_actions for m in (base, *features))),
     )
 
 

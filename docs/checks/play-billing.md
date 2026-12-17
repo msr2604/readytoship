@@ -35,6 +35,8 @@ Update `com.android.billingclient:billing`, or the SDK that brings it in, and fo
 ## Limitations
 
 - The version is the one the library's manifest entry records. If manifest merging removed the entry, a note says so.
+- Since version 5.1.0 the library's manifest also declares a `<queries>` intent (`com.android.vending.billing.InAppBillingService.BIND`). A manifest that records 5.1 or later without it didn't merge the library's manifest, and Google Play has refused such an app as using AIDL billing; that is a blocker.
+- With `--as-of`, the version required on that day is used, back to version 6 (needed from 2024-08-31); Google's table doesn't date older versions.
 - Whether the app sells something that must go through Google Play's billing can't be seen from the build.
 
 ## References

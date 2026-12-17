@@ -145,6 +145,13 @@ def from_tree(root: axml.Element) -> Manifest:
         by_reference=by_reference,
         unexported=_unexported(app, package),
         billing_versions=_billing_versions(app),
+        queried_actions=frozenset(
+            name
+            for queries in root.find_all("queries")
+            for intent in queries.find_all("intent")
+            for action in intent.find_all("action")
+            if (name := _str(action, "name"))
+        ),
         wear_markers=_wear_markers(app),
     )
 
