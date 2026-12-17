@@ -182,6 +182,8 @@ class Manifest:
     unexported: tuple[Component, ...] = ()
     # The Play Billing Library versions the manifest and its feature modules record ("7.1.1").
     billing_versions: tuple[str, ...] = ()
+    # The intent actions of <queries>: the intents whose handlers the app can see.
+    queried_actions: frozenset[str] = frozenset()
     # What is set through a resource reference the loader couldn't resolve, so its value isn't
     # known: an <application> attribute ("debuggable", "usesCleartextTraffic", "testOnly",
     # "resizeableActivity"), its RESIZE_OPT_OUT property, or "required" on the <uses-feature>

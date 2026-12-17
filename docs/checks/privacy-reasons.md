@@ -17,7 +17,7 @@ Validates every privacy manifest in the app: that it is a readable property list
 
 ## Why it matters
 
-App Store Connect rejects apps with invalid privacy manifests (ITMS-91056).
+App Store Connect rejects apps with invalid privacy manifests (ITMS-91056), and refuses a manifest whose `NSPrivacyTracking` is YES with no tracking domains, or NO with some, as invalid tracking information (ITMS-91064).
 
 ## Example
 
@@ -33,7 +33,7 @@ Correct the file using Apple's reason codes, then check it with `plutil -lint`.
 
 ## Limitations
 
-- Some rules in Apple's TN3181 are broken by accepted App Store apps, such as an empty `NSPrivacyAccessedAPITypes` array and some tracking-domain combinations. Those are reported as notes.
+- Some rules in Apple's TN3181 are broken by accepted App Store apps, such as an empty `NSPrivacyAccessedAPITypes` array and a tracking domain with a path. Those are reported as notes.
 - The entries of `NSPrivacyCollectedDataTypes` are only checked to be dictionaries; the keys and values inside them are not validated.
 
 ## References

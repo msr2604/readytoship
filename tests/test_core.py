@@ -17,6 +17,7 @@ from readytoship.core import (
     Platform,
     RuleBook,
     RuleError,
+    in_force,
     run,
 )
 
@@ -141,3 +142,21 @@ def test_engine_records_bad_findings_and_broken_enrichers_as_errors() -> None:
 def test_engine_lists_stale_rules() -> None:
     report = run(FakeApp(), [Emits("a")], ctx(date(2027, 6, 1)))
     assert report.stale_rules == ("demo",)
+
+
+def test_in_force_picks_the_step_of_the_day() -> None:
+    steps = [
+        {"since": date(2024, 4, 29), "n": 1},
+        {"since": date(2025, 4, 24), "n": 2, "announced": date(2024, 9, 9)},
+        {"since": date(2027, 4, 1), "n": 3, "month_only": True},
+    ]
+
+    def pick(day: date) -> tuple[object, object]:
+        now, upcoming = in_force(steps, day, "since")
+        return (now and now["n"], upcoming and upcoming["n"])
+
+    assert pick(date(2024, 1, 1)) == (None, 1)
+    assert pick(date(2024, 8, 27)) == (1, None)  # step 2 not announced yet
+    assert pick(date(2024, 9, 9)) == (1, 2)
+    assert pick(date(2027, 4, 30)) == (2, 3)  # month_only: in force once April is over
+    assert pick(date(2027, 5, 1)) == (3, None)

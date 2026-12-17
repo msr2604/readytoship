@@ -35,6 +35,8 @@ Raise `targetSdk` to the required level and test the behaviour changes of each l
 
 When Google has announced the next level, an app below it is **due** until the end of the announced month (Google gives the month; the day in the rule data is assumed) and a **blocker** after it, unless Google grants an extension. A `targetSdkVersion` that is a preview SDK's codename is a blocker: Google Play doesn't accept builds against a preview SDK.
 
+With `--as-of` a past day, the build is judged by the level in force on that day (back to API 31 in 2022 for phones), from the rule data's history of Google Play's page.
+
 ## Limitations
 
 - Apps that are permanently private to one organization are exempt from Google Play's rule, which a build can't show. Accept the finding with a baseline.
@@ -43,7 +45,7 @@ When Google has announced the next level, an app below it is **due** until the e
 
 ## References
 
-- <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-12-03)
-- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-03)
+- <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-12-16)
+- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-16)
 
 Also: `readytoship explain target-api`.

@@ -13,11 +13,11 @@ Listed third-party SDKs ship privacy manifests.
 
 ## What it does
 
-Recognises the SDKs on Apple's list of commonly used third-party SDKs, as embedded frameworks or as resource bundles named after them, and checks that each copy (in the app, an extension, an App Clip or a Watch app) ships a privacy manifest. A listed SDK that now ships under another name (hermes as hermesvm, Charts as DGCharts) is recognised by the new name.
+Recognises the SDKs on Apple's list of commonly used third-party SDKs, as embedded frameworks or as resource bundles named after them, and checks that each copy (in the app, an extension, an App Clip or a Watch app) ships a privacy manifest. A listed SDK that now ships under another name (hermes as hermesvm, Charts as DGCharts, wakelock as wakelock_plus) is recognised by the new name. A framework's manifest counts when it is at the framework's root or in a resource bundle whose name holds the SDK's name or says privacy: App Store Connect refused wakelock_plus 1.2.1, whose only manifest was in `thermal.bundle`.
 
 ## Why it matters
 
-Apple requires a listed SDK's privacy manifest (and a signature for binary SDKs) in new apps and in updates that add the SDK; App Store Connect refuses those uploads (ITMS-91061). An update to an app that already shipped the SDK is not refused, so this is a note: the build can't show whether the app is new or the SDK newly added. With `--new-app` it is a blocker.
+Apple requires a listed SDK's privacy manifest (and a signature for binary SDKs) in new apps and in updates that add the SDK; App Store Connect refuses those uploads (ITMS-91061). Apple's page states the rule for those two cases only, and refused builds seen so far don't show whether they were one of them, so an update to an app that already shipped the SDK is taken as accepted. The build can't show whether the app is new or the SDK newly added, so this is a note; with `--new-app` it is a blocker.
 
 ## Example
 

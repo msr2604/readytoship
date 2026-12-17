@@ -516,10 +516,13 @@ def test_rejected_paths_are_named(tmp_path: Path, capsys: pytest.CaptureFixture[
     (tmp_path / "somedir").mkdir()
     (tmp_path / "notes.txt").write_text("hi")
     (tmp_path / "random.zip").write_text("x")
+    with zipfile.ZipFile(tmp_path / "docs.zip", "w") as zf:
+        zf.writestr("readme.txt", "hi")
     for name, expected in (
         ("somedir", "somedir is a folder"),
         ("notes.txt", "notes.txt is a .txt file"),
-        ("random.zip", "random.zip is a .zip file"),
+        ("random.zip", "cannot open"),  # a .zip is read as a zipped iOS app
+        ("docs.zip", "docs.zip must hold exactly one .app (in Payload/ or not)"),
         ("missing.apk", "missing.apk: No such file or directory"),
     ):
         assert main(["check", str(tmp_path / name)]) == policy.USAGE
@@ -743,9 +746,12 @@ def test_fixes_name_real_checks_and_owners() -> None:
 
 
 def test_every_rule_date_is_on_the_timeline() -> None:
+    """Rules in force or coming are on the timeline; past levels kept for --as-of (`history`)
+    and the days rules were announced are not."""
     events = {e[0] for e in gen_docs._events(RuleBook.load())}
     for path, value in _leaves(RULES):
-        if isinstance(value, date) and not path.endswith(".checked"):
+        past = ".history[" in path or path.endswith("announced")
+        if isinstance(value, date) and not path.endswith(".checked") and not past:
             assert value in events, f"{path} = {value} is not in gen_docs._events"
 
 

@@ -1,4 +1,4 @@
-"""Builds an IosApp from an .ipa file or a .app folder."""
+"""Builds an IosApp from an .ipa file, a .zip of a .app or a .app folder."""
 
 from __future__ import annotations
 
@@ -155,14 +155,15 @@ def load(paths: Sequence[Path]) -> IosApp:
 def _load(path: Path) -> IosApp:
     if path.is_dir() and path.suffix.lower() == ".app":
         return _build(path, _Folder(path))
-    if path.suffix.lower() == ".ipa":
+    # A .zip of a .app (with or without Payload/) or of an Xcode archive is read like an .ipa.
+    if path.suffix.lower() in (".ipa", ".zip"):
         try:
             zf = zipfile.ZipFile(path)
         except (zipfile.BadZipFile, OSError) as e:
             raise LoadError(f"cannot open {path}: {e}") from e
         with zf:
             return _build(path, _Zip(zf, _app_root(path, [_entry_name(i) for i in zf.infolist()])))
-    raise LoadError(f"{path} is not an .ipa or a .app folder")
+    raise LoadError(f"{path} is not an .ipa, a .zip of a .app or a .app folder")
 
 
 def _app_root(path: Path, listing: list[str]) -> str:
@@ -176,8 +177,19 @@ def _app_root(path: Path, listing: list[str]) -> str:
     }
     if not roots:  # some build scripts zip the .app without the Payload folder
         roots = {n.split("/")[0] for n in listing if n.split("/")[0].lower().endswith(".app")}
+    if not roots:  # a zipped Xcode archive: <name>.xcarchive/Products/Applications/<app>.app
+        parts = [n.split("/") for n in listing]
+        roots = {
+            "/".join(p[:4])
+            for p in parts
+            if len(p) > 4
+            and p[0].lower().endswith(".xcarchive")
+            and p[1:3] == ["Products", "Applications"]
+            and p[3].lower().endswith(".app")
+        }
     if len(roots) != 1:
-        raise LoadError(f"{path} must hold exactly one Payload/*.app")
+        where = "Payload/*.app" if path.suffix.lower() == ".ipa" else ".app (in Payload/ or not)"
+        raise LoadError(f"{path} must hold exactly one {where}")
     return roots.pop() + "/"
 
 

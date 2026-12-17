@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import calendar
+from collections.abc import Mapping
 from datetime import date
+from typing import Any
 
 from readytoship.android.model import AndroidApp
 from readytoship.core import (
@@ -15,6 +16,7 @@ from readytoship.core import (
     Finding,
     Level,
     Platform,
+    in_force,
 )
 
 DOC = CheckDoc(
@@ -32,7 +34,9 @@ DOC = CheckDoc(
     "announced month (Google gives the month; the day in the rule data is assumed) and a "
     "**blocker** after it, unless Google grants an extension. A `targetSdkVersion` that is a "
     "preview SDK's codename is a blocker: Google Play doesn't accept builds against a preview "
-    "SDK.",
+    "SDK.\n\n"
+    "With `--as-of` a past day, the build is judged by the level in force on that day (back to "
+    "API 31 in 2022 for phones), from the rule data's history of Google Play's page.",
     example="""BLOCKER: the store refuses it now
 
   Targets API 35; Google Play needs API 36.  [target-api]
@@ -134,15 +138,41 @@ class TargetApi:
         if target is None:
             return [finding(Level.BLOCKER, "No target SDK in the manifest.")]
 
-        required: int = levels["level"]
-        deadline: date = levels["deadline"]
-        extension: date | None = levels.get("extension_until")
+        # The levels in force over time, oldest first, so that --as-of judges the build by the
+        # rule of that day. Google gives only the month of the announced next level, so that
+        # one counts as passed once the month is over.
+        steps: list[Mapping[str, Any]] = [*levels.get("history", ()), levels]
+        if levels.get("next_level") and levels.get("next_deadline"):
+            steps.append(
+                {"level": levels["next_level"], "deadline": levels["next_deadline"],
+                 "month_only": True}
+            )  # fmt: skip
+        current, upcoming = in_force(steps, ctx.today, "deadline")
         who = "" if form.value == "phone" else f" for {form.value} apps"
-        if target < required:
+
+        def when(step: Mapping[str, Any]) -> str:
+            day: date = step["deadline"]
+            return f"{day:%B %Y}" if step.get("month_only") else str(day)
+
+        if current is not None and target < current["level"]:
+            required: int = current["level"]
+            deadline: date = current["deadline"]
+            extension: date | None = current.get("extension_until")
             title = f"Targets API {target}; Google Play needs API {required}{who}."
             fix = f"Set targetSdk = {required} and test the behaviour changes of each level."
-            # The rule starts on its deadline; an extension runs to its last day, inclusive.
-            if (ctx.today > extension) if extension else (ctx.today >= deadline):
+            if current.get("month_only"):
+                return [
+                    finding(
+                        Level.BLOCKER,
+                        f"Targets API {target}; Google Play requires API {required}{who} from "
+                        f"{when(current)}.",
+                        f"Refused for new apps and updates since {when(current)}, unless "
+                        "Google granted an extension. Check Google Play's page.",
+                        f"Set targetSdk = {required}.",
+                    )
+                ]
+            # An extension runs to its last day, inclusive.
+            if extension is None or ctx.today > extension:
                 ended = f" (extensions ended {extension})" if extension else ""
                 return [
                     finding(
@@ -152,41 +182,38 @@ class TargetApi:
                         fix,
                     )
                 ]
-            when = (
-                f"Required since {deadline}; extensions run to {extension}."
-                if ctx.today >= deadline
-                else f"Required from {deadline}."
-            )
-            return [finding(Level.DUE, title, when, fix)]
+            return [
+                finding(
+                    Level.DUE,
+                    title,
+                    f"Required since {deadline}; extensions run to {extension}.",
+                    fix,
+                )
+            ]
 
-        next_level: int | None = levels.get("next_level")
-        next_deadline: date | None = levels.get("next_deadline")
-        if next_level and next_deadline and target < next_level:
-            # Google gives the month; the day in the rule data is assumed, so the rule counts as
-            # passed only once that month is over.
-            month_end = next_deadline.replace(
-                day=calendar.monthrange(next_deadline.year, next_deadline.month)[1]
+        if upcoming is not None and target < upcoming["level"]:
+            next_level: int = upcoming["level"]
+            meets = (
+                f"Meets the API {current['level']} rule in force on {ctx.today}."
+                if current is not None
+                else ""
             )
-            title = (
-                f"Targets API {target}; Google Play requires API {next_level}{who} from "
-                f"{next_deadline:%B %Y}."
-            )
-            if ctx.today > month_end:
+            if upcoming.get("month_only"):
                 return [
                     finding(
-                        Level.BLOCKER,
-                        title,
-                        f"Refused for new apps and updates since {next_deadline:%B %Y}, unless "
-                        "Google granted an extension. Check Google Play's page.",
+                        Level.DUE,
+                        f"Targets API {target}; Google Play requires API {next_level}{who} from "
+                        f"{when(upcoming)}.",
+                        f"{meets} Google gave the month, not the day.".strip(),
                         f"Set targetSdk = {next_level}.",
                     )
                 ]
             return [
                 finding(
                     Level.DUE,
-                    title,
-                    f"Meets today's API {required} rule. Google gave the month, not the day.",
-                    f"Set targetSdk = {next_level}.",
+                    f"Targets API {target}; Google Play needs API {next_level}{who}.",
+                    f"Required from {when(upcoming)}. {meets}".strip(),
+                    f"Set targetSdk = {next_level} and test the behaviour changes of each level.",
                 )
             ]
         return [finding(Level.OK, f"Targets API {target}; meets Google Play's rule{who}.")]

@@ -97,6 +97,27 @@ def test_minimum_ios_below_the_next_rule_is_due(tmp_path: Path, ctx: Ctx) -> Non
     assert [(f.level, f.subject) for f in old] == [(Level.BLOCKER, "minimum-os")]
 
 
+def test_as_of_uses_the_sdk_rule_of_that_day(tmp_path: Path, ctx: Ctx) -> None:
+    """--as-of judges by Apple's rule of that day: Xcode 15 and the iOS 17 SDK from
+    2024-04-29; the iOS 18 rule was announced on 2024-09-09, the iOS 26 one in 2026."""
+    xcode15 = {"DTXcode": "1540", "DTSDKName": "iphoneos17.5", "MinimumOSVersion": "12.0"}
+    app = _app(tmp_path / "a", {}, **xcode15)
+    assert _levels(XcodeSdk().run(app, ctx(date(2024, 8, 27)))) == [Level.OK]
+    xcode, due = XcodeSdk().run(app, ctx(date(2024, 9, 10)))
+    assert (xcode.level, xcode.subject) == (Level.DUE, "xcode")
+    assert xcode.title == "Built with Xcode 15; uploads need Xcode 16 or later."
+    assert (due.level, due.subject) == (Level.DUE, "sdk")
+    assert due.title == "Built with the iOS 17 SDK; uploads need the iOS 18 SDK or later."
+    assert due.detail == "App Store Connect refuses such uploads from 2025-04-24."
+    assert due.source == "https://developer.apple.com/news/?id=utw4yhtp"
+    old = _app(tmp_path / "b", {}, DTXcode="1430", DTSDKName="iphoneos16.4")
+    found = {f.subject: f.level for f in XcodeSdk().run(old, ctx(date(2024, 8, 27)))}
+    assert found == {"xcode": Level.BLOCKER, "sdk": Level.BLOCKER}
+    # Before 2026 watchOS had its own numbers: watchOS 10 met the 2024 rule.
+    watch = _app(tmp_path / "c", {}, DTXcode="1540", DTSDKName="watchos10.5")
+    assert _levels(XcodeSdk().run(watch, ctx(date(2024, 8, 27)))) == [Level.OK]
+
+
 def test_next_sdk_rule_names_the_builds_own_platform(tmp_path: Path, ctx: Ctx) -> None:
     """Apple: tvOS, visionOS and watchOS apps need their own 27 SDK; iOS 15 is for iPhone and
     iPad apps."""
@@ -163,10 +184,14 @@ def test_microphone_evidence(tmp_path: Path, ctx: Ctx) -> None:
     output = macho(_classes("AVCaptureSession", "AVCaptureAudioDataOutput"))
     (f,) = UsageDescriptions().run(_app(tmp_path / "a", {"Example": output}), ctx())
     assert (f.level, f.subject) == (Level.BLOCKER, "NSMicrophoneUsageDescription")
-    # AVAudioApplication's request (iOS 17) is a selector name, so a note like AVAudioSession's.
-    request = macho([], extra=_selectors("requestRecordPermissionWithCompletionHandler:"))
-    (f,) = UsageDescriptions().run(_app(tmp_path / "b", {"Example": request}), ctx())
-    assert (f.level, f.subject) == (Level.NOTE, "NSMicrophoneUsageDescription")
+    # A request for access is use: App Store Connect refused Nimiq Pay 2.22.0, whose only
+    # evidence was AVAudioSession's request in a camera plugin.
+    for i, name in enumerate(
+        ("requestRecordPermission:", "requestRecordPermissionWithCompletionHandler:")
+    ):
+        request = macho([], extra=_selectors(name))
+        (f,) = UsageDescriptions().run(_app(tmp_path / f"b{i}", {"Example": request}), ctx())
+        assert (f.level, f.subject) == (Level.BLOCKER, "NSMicrophoneUsageDescription")
 
 
 # --- 3. the second tracking request -------------------------------------------------------
@@ -302,6 +327,7 @@ def test_sdk_aliases_point_at_names_on_apples_list() -> None:
         "Libcrypto": "OpenSSL",
         "_ssl": "OpenSSL",
         "_hashlib": "OpenSSL",
+        "wakelock_plus": "wakelock",
     }
     assert set(aliases.values()) <= listed and not set(aliases) & listed
 
@@ -316,6 +342,7 @@ def test_sdk_aliases_point_at_names_on_apples_list() -> None:
         ("sqflite_darwin", "sqflite"),
         ("_ssl", "OpenSSL"),  # CPython's modules on iOS, built with OpenSSL linked in
         ("_hashlib", "OpenSSL"),
+        ("wakelock_plus", "wakelock"),
     ],
 )
 def test_renamed_sdk_without_a_manifest_is_reported(
@@ -329,6 +356,26 @@ def test_renamed_sdk_without_a_manifest_is_reported(
     files = {binary: macho([]), f"Frameworks/{name}.framework/PrivacyInfo.xcprivacy": manifest()}
     (ok,) = SdkManifests().run(_app(tmp_path / "b", files), ctx())
     assert ok.level is Level.OK and name in ok.title
+
+
+def test_a_framework_manifest_in_a_bundle_named_for_something_else_does_not_count(
+    tmp_path: Path, ctx: Ctx
+) -> None:
+    """App Store Connect refused wakelock_plus 1.2.1 (ITMS-91061; BRM View), whose only
+    manifest was in thermal.bundle; 1.2.9 renamed the bundle wakelock_plus_privacy."""
+    binary = "Frameworks/wakelock_plus.framework/wakelock_plus"
+    stray = {binary: macho([]), "Frameworks/wakelock_plus.framework/thermal.bundle/"
+             "PrivacyInfo.xcprivacy": manifest()}  # fmt: skip
+    (f,) = SdkManifests().run(_app(tmp_path / "a", stray), ctx())
+    assert (f.level, f.subject) == (Level.NOTE, "sdk:wakelock_plus")
+    assert "thermal.bundle/PrivacyInfo.xcprivacy, in a bundle not named after" in f.detail
+    for i, folder in enumerate(("wakelock_plus_privacy", "Privacy", "CapacitorWakelock_Plus")):
+        files = {
+            binary: macho([]),
+            f"Frameworks/wakelock_plus.framework/{folder}.bundle/PrivacyInfo.xcprivacy": manifest(),
+        }
+        (ok,) = SdkManifests().run(_app(tmp_path / str(i), files), ctx())
+        assert ok.level is Level.OK, folder
 
 
 def test_sdk_bundles_in_many_extensions_are_matched_in_linear_time(ctx: Ctx) -> None:
@@ -570,6 +617,24 @@ def test_the_companion_files_of_ditto_are_not_a_second_app(tmp_path: Path) -> No
     with zipfile.ZipFile(path, "a") as zf:
         zf.writestr("Payload/._Example.app", b"attributes")
     assert load([path]).identity.app_id == "com.example.app"
+
+
+@pytest.mark.parametrize(
+    "root",
+    ["Payload/Tarn.app", "Tarn.app", "Tarn 2026-11-21.xcarchive/Products/Applications/Tarn.app"],
+)
+def test_a_zip_of_an_app_is_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], root: str
+) -> None:
+    """Some release scripts zip the .app itself (Tarn 0.1.5) or the Xcode archive."""
+    path = tmp_path / "Tarn-ios-unsigned.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in app_files(info(), {}).items():
+            zf.writestr(f"{root}/{name}", data)
+        zf.writestr("Tarn 2026-11-21.xcarchive/dSYMs/Tarn.app.dSYM/Contents/Info.plist", b"")
+    assert load([path]).identity.app_id == "com.example.app"
+    assert main(["check", "--only", "xcode-sdk", str(path)]) in (0, 1)
+    assert "com.example.app" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

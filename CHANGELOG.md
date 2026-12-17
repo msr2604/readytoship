@@ -17,6 +17,29 @@ by a recall study of real refusals (6 and 3 cases); the new checks find 5 of the
   are left out.
 - `ipad-orientations`, a new check: an iPad app that supports multitasking but lists fewer than
   four orientations, or none, is a blocker (ITMS-90474).
+- A `.zip` of a `.app`, with or without `Payload/`, or of an Xcode archive, is read like an
+  `.ipa`.
+
+### Changed
+
+- `--as-of` judges a build by the rule of that day. `target-api` knows the Google Play target
+  levels back to 2022, `play-billing` the required Billing Library versions back to 2024, and
+  `xcode-sdk` Apple's Xcode and SDK rules back to 2022. A rule not yet announced on that day
+  is left out.
+- `privacy-reasons`: `NSPrivacyTracking` set to true with no tracking domains, or false with
+  some, is a blocker. App Store Connect refuses both (ITMS-91064).
+- `usage-descriptions`: albums (`PHAssetCollection`, `PHAssetCollectionChangeRequest`,
+  `PHCollectionList`) need `NSPhotoLibraryUsageDescription`, not only the add-only key, and a
+  microphone access request is a blocker, not a note. App Store Connect refused builds for both.
+- `play-billing`: a manifest that records Billing Library 5.1 or later but didn't merge the
+  library's own manifest is a blocker. Google Play reads it as AIDL billing.
+- `sdk-manifests`: `wakelock_plus` counts as `wakelock`, and a framework's privacy manifest in
+  a bundle named for something else doesn't count.
+
+### Fixed
+
+- `privacy-reasons`: an API entry with no category says so, instead of "unknown API category
+  'NoneType'".
 
 ## 0.8.0 - 2026-12-16
 

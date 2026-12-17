@@ -5,6 +5,7 @@ import zipfile
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -121,15 +122,21 @@ def test_build_toolchain(tmp_path: Path, ctx: Ctx) -> None:
 def test_each_upload_rule_has_its_own_start_date(tmp_path: Path, ctx: Ctx) -> None:
     check = XcodeSdk()
     between = ctx(date(2026, 6, 1))  # after the Xcode 26 rule, before the iOS 13 minimum
+    # Apple gave no notice of the iOS 13 minimum before 2026-09-09, and announced the April
+    # 2027 rule that day, so on 2026-06-01 neither is known yet.
     low = check.run(_app(tmp_path / "a", {}, MinimumOSVersion="12.0", **NEXT), between)
-    assert _levels(low) == [Level.DUE]
-    # Each problem keeps its own level, so a refusal today isn't mixed with a future one.
+    assert _levels(low) == [Level.OK]
     old = check.run(_app(tmp_path / "b", {}, DTXcode="1640", MinimumOSVersion="12.0"), between)
-    assert {f.subject: f.level for f in old} == {
+    assert {f.subject: f.level for f in old} == {"xcode": Level.BLOCKER}
+    # Each problem keeps its own level, so a refusal today isn't mixed with a future one.
+    mixed = check.run(_app(tmp_path / "f", {}, DTXcode="1640", MinimumOSVersion="14.0"), ctx())
+    assert {f.subject: f.level for f in mixed} == {
         "xcode": Level.BLOCKER,
-        "minimum-os": Level.DUE,
-        "next-sdk": Level.DUE,  # review 5: the iOS 26 SDK meets today's rule, not April 2027's
+        "next-sdk": Level.DUE,  # the iOS 26 SDK meets today's rule, not April 2027's
+        "next-minimum-os": Level.DUE,
     }
+    later = check.run(_app(tmp_path / "e", {}, DTXcode="2600"), ctx(date(2026, 9, 10)))
+    assert {f.subject: f.level for f in later} == {"next-sdk": Level.DUE}
     watch = check.run(
         _app(tmp_path / "c", {}, DTXcode="2700", DTSDKName="watchos27.0", MinimumOSVersion="9.0"),
         ctx(),
@@ -364,6 +371,13 @@ def test_privacy_manifest_validation(tmp_path: Path, ctx: Ctx) -> None:
     ]
     assert any("NSPrivacyTracking must be a Boolean" in t for t in titles)
     assert any("unknown API category" in t for t in titles)
+    # An empty dictionary has no category; the title says so instead of naming a type.
+    empty = plistlib.dumps({"NSPrivacyAccessedAPITypes": [{}]})
+    (f,) = check.run(_app(tmp_path / "e", {"PrivacyInfo.xcprivacy": empty}), ctx())
+    assert f.title == (
+        "PrivacyInfo.xcprivacy: API entry 1 has no API category (NSPrivacyAccessedAPIType)"
+    )
+    assert "NoneType" not in f.title + f.detail
     broken = _app(tmp_path / "d", {"PrivacyInfo.xcprivacy": b"nope"})
     assert "not a readable property list" in check.run(broken, ctx())[0].title
 
@@ -427,6 +441,15 @@ def test_tracking_rules(tmp_path: Path, ctx: Ctx) -> None:
         for f in PrivacyReasons().run(_app(tmp_path / "a", {"PrivacyInfo.xcprivacy": bad}), ctx())
     ]
     assert any("no tracking domains" in t for t in titles)
+    # App Store Connect refuses both TN3181 combinations (ITMS-91064; AEKHub build 40).
+    combos: list[dict[str, Any]] = [
+        {"NSPrivacyTracking": True},
+        {"NSPrivacyTracking": False, "NSPrivacyTrackingDomains": ["ads.example.com"]},
+    ]
+    for i, combo in enumerate(combos):
+        files = {"PrivacyInfo.xcprivacy": plistlib.dumps(combo)}
+        (f,) = PrivacyReasons().run(_app(tmp_path / f"t{i}", files), ctx())
+        assert f.level is Level.BLOCKER and "ITMS-91064" in f.detail, f.title
     paths = plistlib.dumps(
         {"NSPrivacyTracking": True, "NSPrivacyTrackingDomains": ["ads.example.com/track"]}
     )
@@ -501,6 +524,14 @@ def test_saving_photos_needs_only_the_add_only_key(tmp_path: Path, ctx: Ctx) -> 
     reads = {"Example": macho(["_OBJC_CLASS_$_PHPhotoLibrary", "_OBJC_CLASS_$_PHAsset"])}
     found = UsageDescriptions().run(_app(tmp_path / "b", reads, **add_only), ctx())
     assert [f.subject for f in found] == ["NSPhotoLibraryUsageDescription"]
+    # Saving into an album needs full access too (Dienstplan 0.19.0 was refused for this).
+    album = ["_OBJC_CLASS_$_PHPhotoLibrary", "_OBJC_CLASS_$_PHAssetCollectionChangeRequest"]
+    found = UsageDescriptions().run(
+        _app(tmp_path / "c", {"Example": macho(album)}, **add_only), ctx()
+    )
+    assert [(f.subject, f.level) for f in found] == [
+        ("NSPhotoLibraryUsageDescription", Level.BLOCKER)
+    ]
 
 
 def test_purpose_key_only_in_localized_strings_is_a_note(tmp_path: Path, ctx: Ctx) -> None:

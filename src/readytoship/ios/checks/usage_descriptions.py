@@ -7,7 +7,7 @@ the classes and selectors below are readytoship's mapping. A class reference is 
 use; a selector name alone is weaker evidence, so it is only a note. For calendars and tracking
 it is the other way round: the class is also used without asking for access (EventKitUI's
 editor, reading the tracking status), so only the selector that requests access is treated as
-use and the class alone is a note.
+use and the class alone is a note. The microphone's access requests also count as use.
 """
 
 from __future__ import annotations
@@ -58,6 +58,12 @@ DOC = CheckDoc(
         "for one of them (outputs, the preview layer, the document camera, ARKit's session). "
         "`AVCaptureSession` and `AVCaptureDevice` alone serve both, and the torch, so they don't "
         "count.",
+        "Photos: `PHPhotoLibrary` alone is how apps save images, which needs only "
+        "`NSPhotoLibraryAddUsageDescription`. Reading photos (`PHAsset`) or using albums "
+        "(`PHAssetCollection`, `PHAssetCollectionChangeRequest`, `PHCollectionList`) needs "
+        "`NSPhotoLibraryUsageDescription`, since add-only access can't fetch or change an album.",
+        "The microphone is also found from the selectors that request access "
+        "(`requestRecordPermission:`, `requestRecordPermissionWithCompletionHandler:`).",
         "Calendars and tracking are judged by the selectors that request access "
         "(`requestFullAccessToEventsWithCompletion:`, `requestWriteOnlyAccessToEventsWithCompletion:`, "
         "`requestAccessToEntityType:completion:`, `requestTrackingAuthorizationWithCompletionHandler:`, "
@@ -130,13 +136,25 @@ RESOURCES = (
         ("NSMicrophoneUsageDescription",),
         "the microphone",
         _c("AVAudioRecorder", "AVCaptureAudioDataOutput"),
-        # AVAudioSession's request, and AVAudioApplication's since iOS 17.
-        ("requestRecordPermission:", "requestRecordPermissionWithCompletionHandler:"),
+        # AVAudioSession's request, and AVAudioApplication's since iOS 17. A request for access
+        # is use, as for calendars: App Store Connect refused Nimiq Pay 2.22.0 (ITMS-90683,
+        # github.com/nimiq/nimiq-pay-app/pull/34), whose only evidence was this selector in a
+        # camera plugin.
+        requests=("requestRecordPermission:", "requestRecordPermissionWithCompletionHandler:"),
     ),
-    # Reading photos (PHAsset) needs full access. PHPhotoLibrary alone is also how apps save
-    # images, which needs only the add-only key (cross-check 2026-12-01: App Store apps such as
-    # Voyager and Aura import PHPhotoLibrary with only NSPhotoLibraryAddUsageDescription).
-    Resource(("NSPhotoLibraryUsageDescription",), "the photo library", _c("PHAsset")),
+    # Reading photos (PHAsset) needs full access, and so do albums: add-only access ("Your app
+    # can only add to the user's photo library", PHAccessLevel.addOnly) can't fetch or change
+    # an album. App Store Connect refused Dienstplan 0.19.0 (ITMS-90683, NSPhotoLibrary-
+    # UsageDescription; github.com/lusu007/dienstplan/pull/449), which saves into an album
+    # through PHAssetCollection and PHAssetCollectionChangeRequest. PHPhotoLibrary alone is also
+    # how apps save images, which needs only the add-only key (cross-check 2026-12-01: App
+    # Store apps such as Voyager and Aura import PHPhotoLibrary with only
+    # NSPhotoLibraryAddUsageDescription).
+    Resource(
+        ("NSPhotoLibraryUsageDescription",),
+        "the photo library",
+        _c("PHAsset", "PHAssetCollection", "PHAssetCollectionChangeRequest", "PHCollectionList"),
+    ),
     Resource(
         ("NSPhotoLibraryAddUsageDescription", "NSPhotoLibraryUsageDescription"),
         "saving to the photo library",

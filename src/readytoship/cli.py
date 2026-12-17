@@ -180,7 +180,7 @@ def _write(out: str) -> None:
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
-_KINDS = "give Android .apk/.aab files, or one iOS .ipa or .app"
+_KINDS = "give Android .apk/.aab files, or one iOS .ipa, .app or .zip of a .app"
 
 
 def _today() -> date:
