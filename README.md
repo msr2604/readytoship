@@ -91,11 +91,14 @@ The report appears on the run's summary page. More in the [CI guide](docs/ci.md)
 ## How far to trust it
 
 In a study of versions 0.5.1 and 0.5.2, independent tools confirmed what 85 of 94 sampled
-findings say about the build, and a hand review 92. No build was uploaded to see whether the
-store refuses it, and problems it misses have not been measured
-([details and limits](docs/faq.md#how-far-can-i-trust-the-findings)).
+findings say about the build, and a hand review 92 ([details and
+limits](docs/faq.md#how-far-can-i-trust-the-findings)).
 
-The study is written up in the preprint *Not Your Code, Still Your Problem: Inherited Store-Rule
+To measure what it misses, a [recall study](studies/recall/README.md) took 59 real store refusals from
+public GitHub issues. On cases not used to build it, readytoship 0.7.1 reported a finding for
+62% of the problems and missed none it had a check for. The rest had no check yet.
+
+The precision study is written up in the preprint *Not Your Code, Still Your Problem: Inherited Store-Rule
 Violations in Built Android and iOS Apps* (December 2026):
 [PDF](https://mayureshraut.com/papers/ready-to-ship.pdf) ·
 [data and scripts](https://doi.org/10.5281/zenodo.24734294).
