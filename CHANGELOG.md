@@ -4,6 +4,20 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
+## Unreleased
+
+Two kinds of App Store refusal that readytoship had no check for. Both were found in public apps
+by a recall study of real refusals (6 and 3 cases); the new checks find 5 of the 6 and 3 of the 3.
+
+### Added
+
+- `app-icon`, a new check: a 1024-pixel app icon with an alpha channel is a blocker. App Store
+  Connect refuses it (ITMS-90717) even when every pixel is opaque. readytoship reads the icon
+  from the compiled asset catalog, `Assets.car`, without Apple's tools; dark and tinted icons
+  are left out.
+- `ipad-orientations`, a new check: an iPad app that supports multitasking but lists fewer than
+  four orientations, or none, is a blocker (ITMS-90474).
+
 ## 0.8.0 - 2026-12-16
 
 Two Google Play refusals found in public apps that readytoship missed.

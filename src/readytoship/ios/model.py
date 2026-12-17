@@ -116,11 +116,28 @@ class ResourceBundle:
 
 
 @dataclass(frozen=True)
+class IconImage:
+    file: str  # the source image's name in the icon set ("Icon-1024.png")
+    width: int
+    opaque: bool | None  # None: Assets.car doesn't say for this image
+
+
+@dataclass(frozen=True)
+class AppIcon:
+    """The app icon set that Info.plist names (CFBundleIconName), as compiled into Assets.car."""
+
+    names: tuple[str, ...]  # "AppIcon"; an iPad-only name too when CFBundleIcons~ipad differs
+    large: tuple[IconImage, ...]  # its 1024-pixel images in the default look (not dark or tinted)
+    error: str = ""  # why Assets.car couldn't be read
+
+
+@dataclass(frozen=True)
 class IosApp:
     files: tuple[Path, ...]
     info: Mapping[str, Any]  # Info.plist, read-only
     bundles: tuple[CodeBundle, ...]
     resource_bundles: tuple[ResourceBundle, ...] = ()
+    icon: AppIcon | None = None  # None: Info.plist names no icon set, or there is no Assets.car
 
     @property
     def unreadable(self) -> list[Binary]:

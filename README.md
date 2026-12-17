@@ -38,20 +38,21 @@ uv fetches Python 3.12 if you don't have it. No other dependencies.
 ## What it checks
 
 <!-- checks:start -->
-19 checks: 10 for Android, 9 for iOS.
+21 checks: 10 for Android, 11 for iOS.
 
 | Android | iOS |
 |---|---|
 | [Targets the API level Google Play requires](docs/checks/target-api.md) | [Built with the Xcode, SDK and minimum iOS that uploads need](docs/checks/xcode-sdk.md) |
 | [Native code supports 16 KB memory pages](docs/checks/16kb-pages.md) | [Info.plist has the keys App Store Connect asks about](docs/checks/upload-settings.md) |
-| [Screens work when large screens ignore orientation and size limits](docs/checks/large-screens.md) | [Protected resources the code uses have purpose strings](docs/checks/usage-descriptions.md) |
-| [Screens handle being drawn edge to edge](docs/checks/edge-to-edge.md) | [Required-reason API use is declared](docs/checks/privacy-manifest.md) |
-| [Foreground services have the permissions their types need](docs/checks/foreground-services.md) | [Privacy manifests are valid and use approved reasons](docs/checks/privacy-reasons.md) |
-| [Restricted permissions have a Play Console declaration](docs/checks/play-permissions.md) | [Listed third-party SDKs ship privacy manifests](docs/checks/sdk-manifests.md) |
-| [Release build is not debuggable and keeps safe defaults](docs/checks/release-build.md) | [Works without UIDesignRequiresCompatibility](docs/checks/liquid-glass.md) |
-| [Components with intent filters set android:exported](docs/checks/exported-components.md) | [Works when iPhone and iPad windows are resized](docs/checks/ipad-multitasking.md) |
-| [Play Billing Library is a supported version](docs/checks/play-billing.md) | [No code uses UIWebView](docs/checks/uiwebview.md) |
-| [Only Wear OS apps declare the watch feature](docs/checks/wear-feature.md) |  |
+| [Screens work when large screens ignore orientation and size limits](docs/checks/large-screens.md) | [The large app icon has no alpha channel](docs/checks/app-icon.md) |
+| [Screens handle being drawn edge to edge](docs/checks/edge-to-edge.md) | [iPad apps support all four orientations](docs/checks/ipad-orientations.md) |
+| [Foreground services have the permissions their types need](docs/checks/foreground-services.md) | [Protected resources the code uses have purpose strings](docs/checks/usage-descriptions.md) |
+| [Restricted permissions have a Play Console declaration](docs/checks/play-permissions.md) | [Required-reason API use is declared](docs/checks/privacy-manifest.md) |
+| [Release build is not debuggable and keeps safe defaults](docs/checks/release-build.md) | [Privacy manifests are valid and use approved reasons](docs/checks/privacy-reasons.md) |
+| [Components with intent filters set android:exported](docs/checks/exported-components.md) | [Listed third-party SDKs ship privacy manifests](docs/checks/sdk-manifests.md) |
+| [Play Billing Library is a supported version](docs/checks/play-billing.md) | [Works without UIDesignRequiresCompatibility](docs/checks/liquid-glass.md) |
+| [Only Wear OS apps declare the watch feature](docs/checks/wear-feature.md) | [Works when iPhone and iPad windows are resized](docs/checks/ipad-multitasking.md) |
+|  | [No code uses UIWebView](docs/checks/uiwebview.md) |
 <!-- checks:end -->
 
 Each check links to the Google or Apple page its rule comes from. When a problem comes from

@@ -39,7 +39,7 @@ class Evidence:
     """One observation a finding rests on, shown with `--verbose`.
 
     `kind` names the type of observation: "symbol", "selector", "manifest", "plist", "elf",
-    "zip", "resources", "bundle" or "bundle-config".
+    "zip", "resources", "bundle", "bundle-config" or "asset".
     """
 
     kind: str

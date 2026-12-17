@@ -19,6 +19,8 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`wear-feature`](wear-feature.md) | Android | Only Wear OS apps declare the watch feature | 0.8.0 |
 | [`xcode-sdk`](xcode-sdk.md) | iOS | Built with the Xcode, SDK and minimum iOS that uploads need | 0.2.0 |
 | [`upload-settings`](upload-settings.md) | iOS | Info.plist has the keys App Store Connect asks about | 0.2.0 |
+| [`app-icon`](app-icon.md) | iOS | The large app icon has no alpha channel | 0.9.0 |
+| [`ipad-orientations`](ipad-orientations.md) | iOS | iPad apps support all four orientations | 0.9.0 |
 | [`usage-descriptions`](usage-descriptions.md) | iOS | Protected resources the code uses have purpose strings | 0.2.0 |
 | [`privacy-manifest`](privacy-manifest.md) | iOS | Required-reason API use is declared | 0.2.0 |
 | [`privacy-reasons`](privacy-reasons.md) | iOS | Privacy manifests are valid and use approved reasons | 0.2.0 |
@@ -43,6 +45,8 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`wear-feature`](wear-feature.md) | Manifest |
 | [`xcode-sdk`](xcode-sdk.md) | Info.plist |
 | [`upload-settings`](upload-settings.md) | Info.plist |
+| [`app-icon`](app-icon.md) | Info.plist, Assets.car |
+| [`ipad-orientations`](ipad-orientations.md) | Info.plist |
 | [`usage-descriptions`](usage-descriptions.md) | Binaries, Info.plist |
 | [`privacy-manifest`](privacy-manifest.md) | Binaries, Privacy manifests |
 | [`privacy-reasons`](privacy-reasons.md) | Privacy manifests |
