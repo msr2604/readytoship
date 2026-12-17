@@ -588,8 +588,8 @@ def test_other_form_factors_have_the_extension(ctx: Ctx) -> None:
         _manifest_tree(target=_v(kind=axml.TYPE_INT_DEC, data=34),
                        features=["android.hardware.type.watch"])
     )  # fmt: skip
-    assert _levels(TargetApi().run(_app(m), ctx(date(2026, 9, 15)))) == [Level.DUE]
-    assert _levels(TargetApi().run(_app(m), ctx(date(2026, 11, 1)))) == [Level.DUE]
+    (f,) = TargetApi().run(_app(m), ctx(date(2026, 9, 15)))
+    assert f.level is Level.BLOCKER and "extension" in f.detail
     assert _levels(TargetApi().run(_app(m), ctx(date(2026, 11, 2)))) == [Level.BLOCKER]
 
 
@@ -620,7 +620,7 @@ def _targets(level: int) -> AndroidApp:
         (34, date(2023, 6, 1), Level.OK, "meets"),
         (31, date(2023, 6, 1), Level.DUE, "needs API 33"),  # API 33 from 2023-08-31
         (33, date(2024, 6, 1), Level.DUE, "needs API 34"),
-        (33, date(2024, 9, 15), Level.DUE, "needs API 34"),  # extension to 2024-11-01
+        (33, date(2024, 9, 15), Level.BLOCKER, "needs API 34"),  # unless extended to 2024-11-01
         (33, date(2024, 11, 2), Level.BLOCKER, "needs API 34"),
         (33, date(2026, 1, 7), Level.BLOCKER, "needs API 35"),
         (30, date(2022, 12, 1), Level.BLOCKER, "needs API 31"),

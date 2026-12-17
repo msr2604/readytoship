@@ -33,7 +33,7 @@ BLOCKER: the store refuses it now
 
 Raise `targetSdk` to the required level and test the behaviour changes of each level you skip.
 
-When Google has announced the next level, an app below it is **due** until the end of the announced month (Google gives the month; the day in the rule data is assumed) and a **blocker** after it, unless Google grants an extension. A `targetSdkVersion` that is a preview SDK's codename is a blocker: Google Play doesn't accept builds against a preview SDK.
+When Google has announced the next level, an app below it is **due** until the end of the announced month (Google gives the month; the day in the rule data is assumed) and a **blocker** after it. During Google's extension period it stays a blocker that names the extension: apps without one are refused from the deadline. A `targetSdkVersion` that is a preview SDK's codename is a blocker: Google Play doesn't accept builds against a preview SDK.
 
 With `--as-of` a past day, the build is judged by the level in force on that day (back to API 31 in 2022 for phones), from the rule data's history of Google Play's page.
 

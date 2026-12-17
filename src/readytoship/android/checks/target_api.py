@@ -32,7 +32,8 @@ DOC = CheckDoc(
     "you skip.\n\n"
     "When Google has announced the next level, an app below it is **due** until the end of the "
     "announced month (Google gives the month; the day in the rule data is assumed) and a "
-    "**blocker** after it, unless Google grants an extension. A `targetSdkVersion` that is a "
+    "**blocker** after it. During Google's extension period it stays a blocker that names the "
+    "extension: apps without one are refused from the deadline. A `targetSdkVersion` that is a "
     "preview SDK's codename is a blocker: Google Play doesn't accept builds against a preview "
     "SDK.\n\n"
     "With `--as-of` a past day, the build is judged by the level in force on that day (back to "
@@ -171,25 +172,18 @@ class TargetApi:
                         f"Set targetSdk = {required}.",
                     )
                 ]
-            # An extension runs to its last day, inclusive.
-            if extension is None or ctx.today > extension:
-                ended = f" (extensions ended {extension})" if extension else ""
-                return [
-                    finding(
-                        Level.BLOCKER,
-                        title,
-                        f"Refused for new apps and updates since {deadline}{ended}.",
-                        fix,
-                    )
-                ]
-            return [
-                finding(
-                    Level.DUE,
-                    title,
-                    f"Required since {deadline}; extensions run to {extension}.",
-                    fix,
+            # Past the deadline the store refuses the build unless the developer asked for an
+            # extension, which a build can't show. Refused apps in the recall study had none.
+            if extension is None:
+                detail = f"Refused for new apps and updates since {deadline}."
+            elif ctx.today > extension:
+                detail = f"Refused for new apps and updates since {deadline} (extensions ended {extension})."
+            else:
+                detail = (
+                    f"Refused for new apps and updates since {deadline}, unless you asked Google "
+                    f"for an extension (they run to {extension})."
                 )
-            ]
+            return [finding(Level.BLOCKER, title, detail, fix)]
 
         if upcoming is not None and target < upcoming["level"]:
             next_level: int = upcoming["level"]

@@ -638,13 +638,20 @@ def test_tv_has_no_extension(tmp_path: Path, ctx: Ctx) -> None:
 
 
 @pytest.mark.parametrize(
-    ("today", "level"), [(date(2026, 11, 1), Level.DUE), (date(2026, 11, 2), Level.BLOCKER)]
+    ("today", "says"),
+    [
+        (date(2026, 11, 1), "unless you asked Google for an extension"),
+        (date(2026, 11, 2), "extensions ended"),
+    ],
 )
-def test_an_extension_runs_through_its_last_day(
-    tmp_path: Path, ctx: Ctx, today: date, level: Level
+def test_the_extension_window_is_a_blocker_that_names_it(
+    tmp_path: Path, ctx: Ctx, today: date, says: str
 ) -> None:
+    """Apps refused in September 2026 had no extension: a build can't show one, so the
+    finding is a blocker from the deadline and says that an extension would delay it."""
     app = _load(tmp_path, _tree(target=35))
-    assert _levels(TargetApi().run(app, ctx(today))) == [level]
+    (f,) = TargetApi().run(app, ctx(today))
+    assert f.level is Level.BLOCKER and says in f.detail
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -938,12 +945,13 @@ def _billing(*value: A, permission: bool = True, merged: bool = True) -> N:
     ("version", "today", "level"),
     [
         ("7.1.1", date(2026, 8, 30), Level.DUE),
-        ("7.1.1", date(2026, 11, 1), Level.DUE),  # the last day of the extension
+        ("7.1.1", date(2026, 9, 6), Level.BLOCKER),  # refused without an extension
+        ("7.1.1", date(2026, 11, 1), Level.BLOCKER),  # the last day of the extension
         ("7.1.1", date(2026, 11, 2), Level.BLOCKER),
         ("6.0.1", date(2026, 12, 15), Level.BLOCKER),
         ("8.0.0", date(2026, 12, 15), Level.DUE),
-        ("8.3.0", date(2027, 8, 31), Level.DUE),
-        ("8.3.0", date(2027, 11, 1), Level.DUE),
+        ("8.3.0", date(2027, 8, 30), Level.DUE),
+        ("8.3.0", date(2027, 11, 1), Level.BLOCKER),
         ("8.3.0", date(2027, 11, 2), Level.BLOCKER),
         (" v7.1.1", date(2026, 12, 15), Level.BLOCKER),
         ("9.0.0", date(2026, 12, 15), Level.OK),
