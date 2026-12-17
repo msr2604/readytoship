@@ -121,15 +121,21 @@ def test_build_toolchain(tmp_path: Path, ctx: Ctx) -> None:
 def test_each_upload_rule_has_its_own_start_date(tmp_path: Path, ctx: Ctx) -> None:
     check = XcodeSdk()
     between = ctx(date(2026, 6, 1))  # after the Xcode 26 rule, before the iOS 13 minimum
+    # Apple gave no notice of the iOS 13 minimum before 2026-09-09, and announced the April
+    # 2027 rule that day, so on 2026-06-01 neither is known yet.
     low = check.run(_app(tmp_path / "a", {}, MinimumOSVersion="12.0", **NEXT), between)
-    assert _levels(low) == [Level.DUE]
-    # Each problem keeps its own level, so a refusal today isn't mixed with a future one.
+    assert _levels(low) == [Level.OK]
     old = check.run(_app(tmp_path / "b", {}, DTXcode="1640", MinimumOSVersion="12.0"), between)
-    assert {f.subject: f.level for f in old} == {
+    assert {f.subject: f.level for f in old} == {"xcode": Level.BLOCKER}
+    # Each problem keeps its own level, so a refusal today isn't mixed with a future one.
+    mixed = check.run(_app(tmp_path / "f", {}, DTXcode="1640", MinimumOSVersion="14.0"), ctx())
+    assert {f.subject: f.level for f in mixed} == {
         "xcode": Level.BLOCKER,
-        "minimum-os": Level.DUE,
-        "next-sdk": Level.DUE,  # review 5: the iOS 26 SDK meets today's rule, not April 2027's
+        "next-sdk": Level.DUE,  # the iOS 26 SDK meets today's rule, not April 2027's
+        "next-minimum-os": Level.DUE,
     }
+    later = check.run(_app(tmp_path / "e", {}, DTXcode="2600"), ctx(date(2026, 9, 10)))
+    assert {f.subject: f.level for f in later} == {"next-sdk": Level.DUE}
     watch = check.run(
         _app(tmp_path / "c", {}, DTXcode="2700", DTSDKName="watchos27.0", MinimumOSVersion="9.0"),
         ctx(),

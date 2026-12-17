@@ -57,7 +57,7 @@ Remove the permission when the app doesn't need it (look for the SDK that adds i
 - <https://support.google.com/googleplay/android-developer/answer/12991134> (checked 2026-12-03)
 - <https://support.google.com/googleplay/android-developer/answer/10964491> (checked 2026-12-03)
 - <https://support.google.com/googleplay/android-developer/answer/12564964> (checked 2026-12-03)
-- <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-12-03)
-- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-03)
+- <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-12-16)
+- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-16)
 
 Also: `readytoship explain play-permissions`.

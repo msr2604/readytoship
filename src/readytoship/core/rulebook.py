@@ -7,11 +7,12 @@ source, so the tool can say when its own knowledge may be out of date.
 
 from __future__ import annotations
 
+import calendar
 import re
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from importlib import resources
 from typing import Any
 
@@ -62,23 +63,29 @@ _INT_KEYS = ("alignment", "level", "next_level", "min_sdk", "min_xcode", "deprec
 def _expected(key: str) -> type | None:
     if key == "source" or key.endswith("_source"):
         return str
-    if key in _DATE_KEYS or key.endswith("_since"):
+    if key in _DATE_KEYS or key.endswith(("_since", "announced")):
         return date
     if key in _INT_KEYS or key.endswith(("_target", "_sdk")):
         return int
     return None
 
 
-def validate(data: Mapping[str, Any], prefix: str = "") -> list[str]:
+def validate(data: Mapping[str, Any], prefix: str = "", item: bool = False) -> list[str]:
     """Problems in rule data: values of the wrong type for their key, sources that aren't
-    https links, and sections with a source but no `checked` date."""
+    https links, and sections with a source but no `checked` date (an item of a list is
+    checked with its section)."""
     problems: list[str] = []
-    if "source" in data and not isinstance(data.get("checked"), date):
+    if "source" in data and not item and not isinstance(data.get("checked"), date):
         problems.append(f"[{prefix}] has a source but no checked date")
     for key, value in data.items():
         where = f"[{prefix}] {key}" if prefix else key
         if isinstance(value, Mapping):
             problems += validate(value, f"{prefix}.{key}" if prefix else key)
+            continue
+        if isinstance(value, list) and all(isinstance(item, Mapping) for item in value):
+            for i, entry in enumerate(value):
+                where = f"{prefix}.{key}[{i}]" if prefix else f"{key}[{i}]"
+                problems += validate(entry, where, item=True)
             continue
         want = _expected(key)
         if want is None:
@@ -89,6 +96,39 @@ def validate(data: Mapping[str, Any], prefix: str = "") -> list[str]:
         elif isinstance(value, str) and not value.startswith("https://"):
             problems.append(f"{where} should be an https link")
     return problems
+
+
+def month_end(day: date) -> date:
+    """The last day of the month of `day`."""
+    return day.replace(day=calendar.monthrange(day.year, day.month)[1])
+
+
+def in_force(
+    steps: Sequence[Mapping[str, Any]], today: date, key: str
+) -> tuple[Mapping[str, Any] | None, Mapping[str, Any] | None]:
+    """The step of a dated rule in force on `today`, and the next one known on that day.
+
+    `steps` are oldest first; each starts on its `key` date. A step marked `month_only` (the
+    store gave the month, not the day) starts the day after that month ends. A step with an
+    `announced` date after `today` wasn't known yet, so neither it nor a later step is the next
+    one. This is what
+    lets `--as-of` judge a build by the rule of its day instead of today's.
+    """
+    current: Mapping[str, Any] | None = None
+    upcoming: Mapping[str, Any] | None = None
+    unknown = False  # a later step than one not yet announced wasn't known either
+    for step in steps:
+        start: date = step[key]
+        if step.get("month_only"):
+            start = month_end(start) + timedelta(days=1)
+        if start <= today:
+            current, upcoming, unknown = step, None, False
+        elif upcoming is None and not unknown:
+            if step.get("announced", date.min) <= today:
+                upcoming = step
+            else:
+                unknown = True
+    return current, upcoming
 
 
 class RuleBook:

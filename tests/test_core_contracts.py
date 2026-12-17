@@ -743,9 +743,12 @@ def test_fixes_name_real_checks_and_owners() -> None:
 
 
 def test_every_rule_date_is_on_the_timeline() -> None:
+    """Rules in force or coming are on the timeline; past levels kept for --as-of (`history`)
+    and the days rules were announced are not."""
     events = {e[0] for e in gen_docs._events(RuleBook.load())}
     for path, value in _leaves(RULES):
-        if isinstance(value, date) and not path.endswith(".checked"):
+        past = ".history[" in path or path.endswith("announced")
+        if isinstance(value, date) and not path.endswith(".checked") and not past:
             assert value in events, f"{path} = {value} is not in gen_docs._events"
 
 

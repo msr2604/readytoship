@@ -80,10 +80,15 @@ class UploadSettings:
             deadline: date | None = sdk_rule.get("next_deadline")
             if sdk is not None and sdk >= required_from:
                 level, when = Level.BLOCKER, " and this build uses that SDK."
-            elif deadline and sdk_rule.get("next_min_sdk", 0) >= required_from:
+            elif (
+                deadline
+                and sdk_rule.get("next_min_sdk", 0) >= required_from
+                and ctx.today >= sdk_rule.get("next_announced", date.min)
+            ):
                 # Every upload has to use that SDK from the announced month. Apple gives the
                 # month; the day in the rule data is assumed, so the rule counts as in force
-                # only once that month is over.
+                # only once that month is over. Before Apple announced it, --as-of doesn't
+                # know it.
                 last = calendar.monthrange(deadline.year, deadline.month)[1]
                 if ctx.today > deadline.replace(day=last):
                     level, when = Level.BLOCKER, f", which uploads need since {deadline:%B %Y}."

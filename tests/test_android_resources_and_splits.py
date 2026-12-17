@@ -609,6 +609,35 @@ def test_next_deadline_month_comes_from_the_rule_data() -> None:
     assert TargetApi().run(_app(from_tree(_manifest_tree())), after)[0].level is Level.BLOCKER
 
 
+def _targets(level: int) -> AndroidApp:
+    return _app(from_tree(_manifest_tree(target=_v(kind=axml.TYPE_INT_DEC, data=level))))
+
+
+@pytest.mark.parametrize(
+    ("target", "today", "level", "words"),
+    [
+        # --as-of judges by the level in force that day, not by today's (API 36).
+        (34, date(2023, 6, 1), Level.OK, "meets"),
+        (31, date(2023, 6, 1), Level.DUE, "needs API 33"),  # API 33 from 2023-08-31
+        (33, date(2024, 6, 1), Level.DUE, "needs API 34"),
+        (33, date(2024, 9, 15), Level.DUE, "needs API 34"),  # extension to 2024-11-01
+        (33, date(2024, 11, 2), Level.BLOCKER, "needs API 34"),
+        (33, date(2026, 1, 7), Level.BLOCKER, "needs API 35"),
+        (30, date(2022, 12, 1), Level.BLOCKER, "needs API 31"),
+    ],
+)
+def test_as_of_uses_the_target_level_of_that_day(
+    ctx: Ctx, target: int, today: date, level: Level, words: str
+) -> None:
+    (f,) = TargetApi().run(_targets(target), ctx(today))
+    assert f.level is level and words in f.title, f.title
+
+
+def test_as_of_before_a_deadline_names_its_date(ctx: Ctx) -> None:
+    (f,) = TargetApi().run(_targets(33), ctx(date(2024, 6, 1)))
+    assert f.detail == "Required from 2024-08-31. Meets the API 33 rule in force on 2024-06-01."
+
+
 def test_relro_padded_past_its_load_segment_is_fine() -> None:
     """libdatastore_shared_counter.so (androidx DataStore): LLD pads GNU_RELRO to 0x6000, past
     the end of its RW LOAD (0x5428); the next LOAD starts at 0x9428, on a later 16 KB page."""

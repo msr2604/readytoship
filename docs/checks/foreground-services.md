@@ -52,7 +52,7 @@ Add the missing `<uses-permission>` elements, or remove a type the service doesn
 - <https://developer.android.com/develop/background-work/services/fgs/service-types> (checked 2026-12-15)
 - <https://developer.android.com/develop/background-work/services/fgs/timeout> (checked 2026-12-15)
 - <https://support.google.com/googleplay/android-developer/answer/13392821> (checked 2026-12-15)
-- <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-12-03)
-- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-03)
+- <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-12-16)
+- <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-16)
 
 Also: `readytoship explain foreground-services`.

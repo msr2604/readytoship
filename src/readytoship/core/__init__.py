@@ -7,7 +7,14 @@ from readytoship.core.engine import SUPPRESSED, CheckError, Enricher, Report, ru
 from readytoship.core.finding import UNCHECKED, Evidence, Finding, Level
 from readytoship.core.frozen import freeze, is_array
 from readytoship.core.platform import LoadError, PlatformSupport, UsageError
-from readytoship.core.rulebook import STALE_AFTER_DAYS, Rule, RuleBook, RuleError
+from readytoship.core.rulebook import (
+    STALE_AFTER_DAYS,
+    Rule,
+    RuleBook,
+    RuleError,
+    in_force,
+    month_end,
+)
 
 __all__ = [
     "Artifact",
@@ -37,7 +44,9 @@ __all__ = [
     "UNCHECKED",
     "UsageError",
     "freeze",
+    "in_force",
     "is_array",
+    "month_end",
     "load_checklist",
     "run",
 ]

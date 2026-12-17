@@ -35,13 +35,17 @@ Build with the required Xcode and SDK, and raise the deployment target if it is 
 
 A build that meets today's rule but not the announced one is **due** until the end of the announced month and a **blocker** after it.
 
+With `--as-of` a past day, the build is judged by the Xcode and SDK rule in force on that day (back to Xcode 13 in 2022), and a later rule only once Apple had announced it.
+
 ## Limitations
 
 - A simulator build is reported as a note, because it can't be uploaded.
 
 ## References
 
-- <https://developer.apple.com/support/upcoming-requirements/> (checked 2026-12-03)
-- <https://developer.apple.com/app-store/submitting/> (checked 2026-12-03)
+- <https://developer.apple.com/support/upcoming-requirements/> (checked 2026-12-16)
+- <https://developer.apple.com/app-store/submitting/> (checked 2026-12-16)
+- <https://developer.apple.com/news/?id=fxu2qp7b> (checked 2026-12-16)
+- <https://developer.apple.com/news/?id=utw4yhtp> (checked 2026-12-16)
 
 Also: `readytoship explain xcode-sdk`.

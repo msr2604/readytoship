@@ -97,6 +97,27 @@ def test_minimum_ios_below_the_next_rule_is_due(tmp_path: Path, ctx: Ctx) -> Non
     assert [(f.level, f.subject) for f in old] == [(Level.BLOCKER, "minimum-os")]
 
 
+def test_as_of_uses_the_sdk_rule_of_that_day(tmp_path: Path, ctx: Ctx) -> None:
+    """--as-of judges by Apple's rule of that day: Xcode 15 and the iOS 17 SDK from
+    2024-04-29; the iOS 18 rule was announced on 2024-09-09, the iOS 26 one in 2026."""
+    xcode15 = {"DTXcode": "1540", "DTSDKName": "iphoneos17.5", "MinimumOSVersion": "12.0"}
+    app = _app(tmp_path / "a", {}, **xcode15)
+    assert _levels(XcodeSdk().run(app, ctx(date(2024, 8, 27)))) == [Level.OK]
+    xcode, due = XcodeSdk().run(app, ctx(date(2024, 9, 10)))
+    assert (xcode.level, xcode.subject) == (Level.DUE, "xcode")
+    assert xcode.title == "Built with Xcode 15; uploads need Xcode 16 or later."
+    assert (due.level, due.subject) == (Level.DUE, "sdk")
+    assert due.title == "Built with the iOS 17 SDK; uploads need the iOS 18 SDK or later."
+    assert due.detail == "App Store Connect refuses such uploads from 2025-04-24."
+    assert due.source == "https://developer.apple.com/news/?id=utw4yhtp"
+    old = _app(tmp_path / "b", {}, DTXcode="1430", DTSDKName="iphoneos16.4")
+    found = {f.subject: f.level for f in XcodeSdk().run(old, ctx(date(2024, 8, 27)))}
+    assert found == {"xcode": Level.BLOCKER, "sdk": Level.BLOCKER}
+    # Before 2026 watchOS had its own numbers: watchOS 10 met the 2024 rule.
+    watch = _app(tmp_path / "c", {}, DTXcode="1540", DTSDKName="watchos10.5")
+    assert _levels(XcodeSdk().run(watch, ctx(date(2024, 8, 27)))) == [Level.OK]
+
+
 def test_next_sdk_rule_names_the_builds_own_platform(tmp_path: Path, ctx: Ctx) -> None:
     """Apple: tvOS, visionOS and watchOS apps need their own 27 SDK; iOS 15 is for iPhone and
     iPad apps."""

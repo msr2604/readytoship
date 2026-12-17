@@ -41,7 +41,9 @@ Add a launch storyboard or a `UILaunchScreen` dictionary, set `ITSAppUsesNonExem
 - <https://developer.apple.com/documentation/technotes/tn3208-preparing-your-apps-launch-screen-to-meet-app-store-requirements> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption> (checked 2026-11-30)
 - <https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowsarbitraryloads> (checked 2026-11-30)
-- <https://developer.apple.com/support/upcoming-requirements/> (checked 2026-12-03)
-- <https://developer.apple.com/app-store/submitting/> (checked 2026-12-03)
+- <https://developer.apple.com/support/upcoming-requirements/> (checked 2026-12-16)
+- <https://developer.apple.com/app-store/submitting/> (checked 2026-12-16)
+- <https://developer.apple.com/news/?id=fxu2qp7b> (checked 2026-12-16)
+- <https://developer.apple.com/news/?id=utw4yhtp> (checked 2026-12-16)
 
 Also: `readytoship explain upload-settings`.

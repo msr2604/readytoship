@@ -3,8 +3,13 @@
 
 [android.target_api]
 # Google Play target API level for new apps and app updates, per form factor.
+# `history` holds the levels that applied before the current one, oldest first, so that
+# `--as-of` judges a build by the rule in force on that day. They are from the same page as
+# archived by the Wayback Machine (2023-02-25, 2024-05-25, 2025-06-04, 2025-10-14): its table
+# of app update deadlines and, from 2023, "developers will be able to request an extension to
+# November 1". Before 2023, new apps had an earlier date than updates; the update date is used.
 source = "https://support.google.com/googleplay/android-developer/answer/11926878"
-checked = 2026-12-03
+checked = 2026-12-16
 
 [android.target_api.phone]
 level = 36
@@ -13,20 +18,33 @@ extension_until = 2026-11-01   # developers could ask for this
 next_level = 37
 next_deadline = 2027-08-31     # "August 2027": Google gives the month; the day is assumed
 next_source = "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards"
+history = [
+  { level = 31, deadline = 2022-11-01 },
+  { level = 33, deadline = 2023-08-31, extension_until = 2023-11-01 },
+  { level = 34, deadline = 2024-08-31, extension_until = 2024-11-01 },
+  { level = 35, deadline = 2025-08-31, extension_until = 2025-11-01 },
+]
 
 [android.target_api.wear]
 level = 35
 deadline = 2026-08-31
 extension_until = 2026-11-01   # the page offers extensions to this date
+history = [
+  { level = 30, deadline = 2022-11-01 },
+  { level = 33, deadline = 2024-08-31 },
+  { level = 34, deadline = 2025-08-31 },
+]
 
 [android.target_api.automotive]
 level = 35
 deadline = 2026-08-31
 extension_until = 2026-11-01   # the page offers extensions to this date
+history = [{ level = 34, deadline = 2025-08-31 }]
 
 [android.target_api.tv]
 level = 34
 deadline = 2025-08-31
+history = [{ level = 33, deadline = 2024-08-31 }]
 # No extension_until: the page's extension (to 2026-11-01) is for the levels that started in
 # 2026 and for keeping existing apps available, not for this one.
 
@@ -343,8 +361,15 @@ source = "https://support.google.com/googleplay/android-developer/answer/1256496
 min_xcode = 26
 min_sdk = 26
 sdk_since = 2026-04-28
+# "Upcoming SDK minimum requirements", posted 2026-02-03 (developer.apple.com/news/?id=ueeok6yw).
+# A rule counts as known to `--as-of` from the day Apple announced it, where that is recorded.
+sdk_announced = 2026-02-03
 min_os = "13.0"
 min_os_since = 2026-09-09
+# No earlier notice found: Apple's Upcoming Requirements page first lists it in the Wayback
+# Machine copy of 2026-09-30 (not in the one of 2026-09-14), already as "Since September 9,
+# 2026". So `--as-of` knows it from the day it started, with no due period before.
+min_os_announced = 2026-09-09
 source = "https://developer.apple.com/support/upcoming-requirements/"
 # The next step, from Apple's submitting page: "Starting April 2027 ... iOS and iPadOS apps
 # must be built with the iOS & iPadOS 27 SDK or later, and target iOS 15 or later", and the
@@ -353,8 +378,24 @@ source = "https://developer.apple.com/support/upcoming-requirements/"
 next_min_sdk = 27
 next_min_os = "15.0"
 next_deadline = 2027-04-01
+# "App Store submissions now open for the latest OS releases", posted 2026-09-09
+# (developer.apple.com/news/?id=k1mtkt1k).
+next_announced = 2026-09-09
 next_source = "https://developer.apple.com/app-store/submitting/"
-checked = 2026-12-03
+checked = 2026-12-16
+# The SDK and Xcode rules before the current one, oldest first, for `--as-of`. Apple's Upcoming
+# Requirements page lists 2022, 2023 and 2024; the April 2025 rule is from Apple's news of
+# 2024-09-09 ("Starting April 2025, apps uploaded to App Store Connect must be built with SDKs
+# for iOS 18, iPadOS 18, tvOS 18, visionOS 2, or watchOS 11"), which gives the month; App Store
+# Connect enforced it from April 24, 2025. `min_sdk` is the iOS and tvOS SDK; `other_sdks` gives
+# the watchOS and visionOS ones, and a platform it leaves out had no rule that year. Xcode 14.1
+# and SDK 16.1 are recorded as 14 and 16: readytoship compares major versions.
+history = [
+  { since = 2022-04-25, min_xcode = 13, min_sdk = 15, other_sdks = { watchos = 8 }, source = "https://developer.apple.com/support/upcoming-requirements/" },
+  { since = 2023-04-25, min_xcode = 14, min_sdk = 16, other_sdks = { watchos = 9 }, source = "https://developer.apple.com/support/upcoming-requirements/" },
+  { since = 2024-04-29, min_xcode = 15, min_sdk = 17, other_sdks = { watchos = 10 }, announced = 2024-02-06, source = "https://developer.apple.com/news/?id=fxu2qp7b" },
+  { since = 2025-04-24, min_xcode = 16, min_sdk = 18, other_sdks = { watchos = 11, xros = 2 }, announced = 2024-09-09, source = "https://developer.apple.com/news/?id=utw4yhtp" },
+]
 
 [ios.uiwebview]
 # Apple news, 8 Oct 2020: new apps containing UIWebView are no longer accepted; the deadline
