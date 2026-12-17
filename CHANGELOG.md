@@ -6,6 +6,20 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.7.1 - 2026-12-16
+
+Three store refusals found in public apps that readytoship missed. Each refused build now gets
+a finding.
+
+### Fixed
+
+- `privacy-reasons`: a privacy manifest with `--` inside an XML comment is a blocker.
+  `plutil -lint` accepts it, but App Store Connect refuses it (ITMS-91056).
+- `sdk-manifests`: CPython's `_ssl` and `_hashlib` frameworks on iOS contain OpenSSL, which
+  Apple's list names (ITMS-91061).
+- `play-permissions`: `UPDATE_PACKAGES_WITHOUT_USER_ACTION` is a blocker. Play Console refuses
+  uploads that request it, and there is no declaration for it.
+
 ### Added
 
 - A [study](studies/tool-comparison/README.md) that runs readytoship and seven other free tools on
