@@ -4,7 +4,7 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
-## Unreleased
+## 0.8.0 - 2026-12-16
 
 Two Google Play refusals found in public apps that readytoship missed.
 
