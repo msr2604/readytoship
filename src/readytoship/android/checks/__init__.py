@@ -9,6 +9,7 @@ from readytoship.android.checks.play_billing import PlayBilling
 from readytoship.android.checks.play_permissions import PlayPermissions
 from readytoship.android.checks.release_build import ReleaseBuild
 from readytoship.android.checks.target_api import TargetApi
+from readytoship.android.checks.wear_feature import WearFeature
 
 CHECKS = (
     TargetApi(),
@@ -20,6 +21,7 @@ CHECKS = (
     ReleaseBuild(),
     ExportedComponents(),
     PlayBilling(),
+    WearFeature(),
 )
 
 __all__ = [
@@ -33,4 +35,5 @@ __all__ = [
     "PlayPermissions",
     "ReleaseBuild",
     "TargetApi",
+    "WearFeature",
 ]

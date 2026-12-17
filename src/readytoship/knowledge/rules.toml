@@ -105,7 +105,24 @@ cleartext_source = "https://developer.android.com/privacy-and-security/risks/cle
 file_provider_source = "https://developer.android.com/privacy-and-security/risks/file-providers"
 debuggable_source = "https://developer.android.com/privacy-and-security/risks/android-debuggable"
 test_only_source = "https://developer.android.com/guide/topics/manifest/application-element"
+# "Because the debug certificate is created by the build tools and is insecure by design, most
+# app stores (including the Google Play Store) do not accept apps signed with a debug
+# certificate for publishing." Play Console says: "You uploaded an APK or Android App Bundle
+# that was signed in debug mode."
+debug_signing_source = "https://developer.android.com/studio/publish/app-signing"
 checked = 2026-12-15
+
+[android.wear_feature]
+# "For the Play Store to recognize your app as a Wear OS app, you must declare a specific
+# <uses-feature> tag in your app's manifest file ... android.hardware.type.watch" and "Your
+# AndroidManifest.xml file must declare whether your watch app is standalone ...
+# com.google.android.wearable.standalone".
+source = "https://developer.android.com/training/wearables/packaging"
+# Wear OS releases: "you must use dedicated Wear OS tracks and create new releases on these
+# tracks". Play Console refuses a watch bundle on the phone track: "Remove your Wear OS bundle
+# and create a dedicated Wear OS track".
+track_source = "https://support.google.com/googleplay/android-developer/answer/13295490"
+checked = 2026-12-16
 
 [android.large_screen]
 # On screens of sw600dp or more, Android 16 ignores orientation, resizability and

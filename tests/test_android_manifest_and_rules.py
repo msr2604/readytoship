@@ -27,6 +27,7 @@ from readytoship.android.checks import (
     PlayPermissions,
     ReleaseBuild,
     TargetApi,
+    WearFeature,
 )
 from readytoship.android.formats import arsc, axml, bundle
 from readytoship.android.load import load
@@ -973,3 +974,75 @@ def test_a_billing_permission_for_old_devices_only_does_not_count(tmp_path: Path
 def test_a_billing_version_stored_as_a_number(tmp_path: Path, ctx: Ctx) -> None:
     (f,) = PlayBilling().run(_load(tmp_path, _billing(_int("value", 7))), ctx(date(2026, 12, 1)))
     assert f.level is Level.BLOCKER and "Library 7;" in f.title
+
+
+# --- The watch feature -----------------------------------------------------------------------
+
+WATCH = N("uses-feature", (_text("name", "android.hardware.type.watch"),))
+LAUNCHER = N(
+    "activity",
+    (_text("name", "com.acme.app.Main"),),
+    (
+        N(
+            "intent-filter",
+            (),
+            (
+                N("action", (_text("name", "android.intent.action.MAIN"),)),
+                N("category", (_text("name", "android.intent.category.LAUNCHER"),)),
+            ),
+        ),
+    ),
+)
+
+
+def _meta(name: str, value: str) -> N:
+    return N("meta-data", (_text("name", name), _text("value", value)))
+
+
+def _library(name: str) -> N:
+    return N("uses-library", (_text("name", name), _flag("required", False)))
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_phone_app_with_the_watch_feature_is_a_blocker(
+    tmp_path: Path, ctx: Ctx, kind: str
+) -> None:
+    """The daccord case: a phone bundle with the watch feature, refused on the phone track."""
+    app = _load(tmp_path, _tree(WATCH, inside=(LAUNCHER,)), kind)
+    assert app.manifest.form_factor is FormFactor.WEAR and app.manifest.wear_markers == ()
+    (finding,) = WearFeature().run(app, ctx())
+    assert finding.level is Level.BLOCKER
+    assert (
+        finding.source == "https://support.google.com/googleplay/android-developer/answer/13295490"
+    )
+    assert [e.detail for e in finding.evidence] == [
+        "uses-feature android.hardware.type.watch",
+        "launcher activity com.acme.app.Main",
+    ]
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        _meta("com.google.android.wearable.standalone", "true"),
+        _meta("com.google.android.wearable.standalone", "false"),
+        _library("com.google.android.wearable"),
+        _library("wear-sdk"),
+    ],
+)
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_wear_app_is_ok(tmp_path: Path, ctx: Ctx, kind: str, marker: N) -> None:
+    app = _load(tmp_path, _tree(WATCH, inside=(LAUNCHER, marker)), kind)
+    assert len(app.manifest.wear_markers) == 1
+    assert _levels(WearFeature().run(app, ctx())) == [Level.OK]
+
+
+def test_an_optional_or_missing_watch_feature_is_ok(tmp_path: Path, ctx: Ctx) -> None:
+    optional = N(
+        "uses-feature", (_text("name", "android.hardware.type.watch"), _flag("required", False))
+    )
+    for tree in (_tree(optional, inside=(LAUNCHER,)), _tree(inside=(LAUNCHER,))):
+        assert _levels(WearFeature().run(_load(tmp_path, tree), ctx())) == [Level.OK]
+    # Required through a reference readytoship can't resolve: judged a phone app, not flagged.
+    unread = N("uses-feature", (_text("name", "android.hardware.type.watch"), _ref("required")))
+    assert _levels(WearFeature().run(_load(tmp_path, _tree(unread)), ctx())) == [Level.OK]
