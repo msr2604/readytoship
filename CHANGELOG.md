@@ -4,10 +4,10 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
-## Unreleased
+## 0.9.0 - 2026-12-17
 
-Two kinds of App Store refusal that readytoship had no check for. Both were found in public apps
-by a recall study of real refusals (6 and 3 cases); the new checks find 5 of the 6 and 3 of the 3.
+Two new App Store checks and fixes from a recall study of real store refusals. The new checks
+find 5 of 6 and 3 of 3 refused public apps; the fixes correct 8 issues the study found.
 
 ### Added
 
