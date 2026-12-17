@@ -16,7 +16,7 @@ DOC = CheckDoc(
     what="Lists the permissions and services in the manifest that Google Play restricts or "
     "allows only with a Play Console declaration: `USE_EXACT_ALARM`, photos and videos, all "
     "installed apps, all files, precise and background location, contacts, the local network, "
-    "installing packages, SMS and Call Log, full-screen intents, Health Connect and body "
+    "installing packages, silent self-updates, SMS and Call Log, full-screen intents, Health Connect and body "
     "sensors, AccessibilityService and VpnService. Rules that start at a higher target are "
     "left out, and so are permissions capped with `maxSdkVersion` below the API level Google "
     "Play requires apps to target: those are requested only on older Android versions.",
@@ -37,7 +37,8 @@ DOC = CheckDoc(
     limitations=(
         "readytoship can't see Play Console, so it can't tell whether a declaration was made "
         "or approved. Every finding is a note, though Play can refuse or remove an app that "
-        "doesn't qualify.",
+        "doesn't qualify, except `UPDATE_PACKAGES_WITHOUT_USER_ACTION`: Play Console refuses "
+        "it outright and has no declaration for it, so that one is a blocker.",
         "Whether an app qualifies (for example, is a calendar app) is a judgement readytoship "
         "leaves to you.",
         "A rule Google Play has announced for a later date is listed with that date in its "
@@ -78,7 +79,7 @@ class PlayPermissions:
                 findings.append(
                     Finding(
                         self.info.id,
-                        Level.NOTE,
+                        Level.BLOCKER if entry.get("refused") else Level.NOTE,
                         subject=f"{entry['id']}:{name}",
                         title=f"{what}.",
                         detail=_need(entry, ctx),

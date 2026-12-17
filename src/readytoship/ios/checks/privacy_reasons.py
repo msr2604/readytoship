@@ -3,7 +3,9 @@ The rules are Apple's TN3181: key types, approved reason codes per category, and
 combinations.
 
 Not every rule in TN3181 is enforced the same way. Unreadable files, wrong types, unknown
-categories and unapproved reasons are blockers. Popular SDKs inside App Store apps ship empty
+categories and unapproved reasons are blockers, and so is "--" inside an XML comment: plutil
+accepts it, but App Store Connect refused ServerBox 1.0.1574 for it (ITMS-91056,
+github.com/lollipopkit/ServerBox/pull/1411). Popular SDKs inside App Store apps ship empty
 NSPrivacyAccessedAPITypes arrays (seen in Mattermost 2.46: Starscream, SwiftyJSON,
 SQLite.swift), so the structural rules are notes. An unknown top-level key and a collected-data
 entry that isn't a dictionary are notes too: TN3181 calls "invalid keys or values" invalid, but
@@ -144,6 +146,13 @@ def problems(m: PrivacyManifest, approved: Mapping[str, Sequence[str]]) -> Itera
             "Recreate it from Xcode's App Privacy file template; check it with `plutil -lint`.",
         )
         return
+    if m.comment_dashes:
+        yield Problem(
+            "comment-dashes",
+            'an XML comment contains "--"',
+            'Remove "--" from the comments (or remove the comments); `xmllint --noout` finds it, '
+            "`plutil -lint` doesn't.",
+        )
     for key in m.content:
         if key not in TOP_LEVEL:
             shown = _shown(key)

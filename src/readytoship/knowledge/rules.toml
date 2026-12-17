@@ -256,6 +256,21 @@ fix = "Remove REQUEST_INSTALL_PACKAGES (an SDK may add it; check the merged mani
 source = "https://support.google.com/googleplay/android-developer/answer/12085295"
 
 [[android.play_permissions.restricted]]
+# Play's Device and Network Abuse policy: "An app distributed via Google Play may not modify,
+# replace, or update itself using any method other than Google Play's update mechanism." No
+# policy page names this permission, but Play Console refuses the upload outright: "Your application
+# cannot use the permission android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION because it is
+# restricted." (quoted in github.com/mdc159/sierra-auto/pull/49, December 2026). No declaration
+# form exists, so this one is a blocker, not a note.
+id = "silent-updates"
+permissions = ["android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"]
+from_target = 0
+refused = true
+need = "Google Play Console refuses uploads that request it: \"Your application cannot use the permission android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION because it is restricted.\" Play's policy says apps from Google Play may update themselves only through Google Play."
+fix = "Remove UPDATE_PACKAGES_WITHOUT_USER_ACTION from the Play build (for example with tools:node=\"remove\" in a Play-only manifest); keep it only in builds you distribute yourself."
+source = "https://support.google.com/googleplay/android-developer/answer/9888379"
+
+[[android.play_permissions.restricted]]
 # Play's policy lists these "for example"; these are the permissions its Help tables name.
 id = "sms-call-log"
 permissions = [
@@ -409,6 +424,13 @@ sqflite_darwin = "sqflite"
 # and Libcrypto (github.com/mpvkit/openssl-build/blob/main/Package.swift).
 Libssl = "OpenSSL"
 Libcrypto = "OpenSSL"
+# CPython on iOS ships each binary module as a framework named after it, and BeeWare's
+# Python-Apple-support links the static OpenSSL libraries (libssl.a, libcrypto.a) into the
+# _ssl and _hashlib modules (github.com/beeware/Python-Apple-support/blob/main/Makefile).
+# App Store Connect refused such an app with ITMS-91061 for these two frameworks
+# (github.com/Nicolapps/dolphin/pull/19).
+_ssl = "OpenSSL"
+_hashlib = "OpenSSL"
 
 [ios.privacy.reasons]
 # Approved reason codes per category (NSPrivacyAccessedAPIType, Apple's possible values).
