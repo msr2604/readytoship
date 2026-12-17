@@ -524,6 +524,14 @@ def test_saving_photos_needs_only_the_add_only_key(tmp_path: Path, ctx: Ctx) -> 
     reads = {"Example": macho(["_OBJC_CLASS_$_PHPhotoLibrary", "_OBJC_CLASS_$_PHAsset"])}
     found = UsageDescriptions().run(_app(tmp_path / "b", reads, **add_only), ctx())
     assert [f.subject for f in found] == ["NSPhotoLibraryUsageDescription"]
+    # Saving into an album needs full access too (Dienstplan 0.19.0 was refused for this).
+    album = ["_OBJC_CLASS_$_PHPhotoLibrary", "_OBJC_CLASS_$_PHAssetCollectionChangeRequest"]
+    found = UsageDescriptions().run(
+        _app(tmp_path / "c", {"Example": macho(album)}, **add_only), ctx()
+    )
+    assert [(f.subject, f.level) for f in found] == [
+        ("NSPhotoLibraryUsageDescription", Level.BLOCKER)
+    ]
 
 
 def test_purpose_key_only_in_localized_strings_is_a_note(tmp_path: Path, ctx: Ctx) -> None:

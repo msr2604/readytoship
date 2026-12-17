@@ -184,10 +184,14 @@ def test_microphone_evidence(tmp_path: Path, ctx: Ctx) -> None:
     output = macho(_classes("AVCaptureSession", "AVCaptureAudioDataOutput"))
     (f,) = UsageDescriptions().run(_app(tmp_path / "a", {"Example": output}), ctx())
     assert (f.level, f.subject) == (Level.BLOCKER, "NSMicrophoneUsageDescription")
-    # AVAudioApplication's request (iOS 17) is a selector name, so a note like AVAudioSession's.
-    request = macho([], extra=_selectors("requestRecordPermissionWithCompletionHandler:"))
-    (f,) = UsageDescriptions().run(_app(tmp_path / "b", {"Example": request}), ctx())
-    assert (f.level, f.subject) == (Level.NOTE, "NSMicrophoneUsageDescription")
+    # A request for access is use: App Store Connect refused Nimiq Pay 2.22.0, whose only
+    # evidence was AVAudioSession's request in a camera plugin.
+    for i, name in enumerate(
+        ("requestRecordPermission:", "requestRecordPermissionWithCompletionHandler:")
+    ):
+        request = macho([], extra=_selectors(name))
+        (f,) = UsageDescriptions().run(_app(tmp_path / f"b{i}", {"Example": request}), ctx())
+        assert (f.level, f.subject) == (Level.BLOCKER, "NSMicrophoneUsageDescription")
 
 
 # --- 3. the second tracking request -------------------------------------------------------
