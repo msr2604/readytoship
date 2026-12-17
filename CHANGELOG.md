@@ -4,6 +4,14 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
+## Unreleased
+
+### Changed
+
+- `target-api` and `play-billing`: during Google Play's extension period a build below the rule
+  is now a blocker, not due. The detail says an extension would delay it. In a recall study,
+  4 refusals in September 2026 came from apps with no extension, and readytoship called them due.
+
 ## 0.9.0 - 2026-12-17
 
 Two new App Store checks and fixes from a recall study of real store refusals. The new checks

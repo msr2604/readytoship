@@ -161,16 +161,25 @@ class PlayBilling:
         target: int = step["min_version"]
         deadline: date = step["deadline"]
         extension: date = step["extension_until"]
-        # An extension runs to its last day, inclusive.
-        late = ctx.today > extension
+        # Past the deadline the store refuses the build unless the developer asked for an
+        # extension, which a build can't show. An extension runs to its last day, inclusive.
+        started = ctx.today >= deadline
         title = f"Uses Play Billing Library {version}; Google Play needs version {target} or later"
+        if not started:
+            detail = f"Required from {deadline}; extensions run to {extension}."
+        elif ctx.today > extension:
+            detail = (
+                f"Required of new apps and updates since {deadline}; extensions ended {extension}."
+            )
+        else:
+            detail = (
+                f"Required of new apps and updates since {deadline}, unless you asked Google for an "
+                f"extension (they run to {extension})."
+            )
         return finding(
-            Level.BLOCKER if late else Level.DUE,
+            Level.BLOCKER if started else Level.DUE,
             f"{title}." if step is current else f"{title} from {deadline}.",
-            f"Required of new apps and updates since {deadline}; extensions ended {extension}."
-            if late
-            else f"Required {'since' if ctx.today >= deadline else 'from'} {deadline}; extensions "
-            f"run to {extension}.",
+            detail,
             "Update com.android.billingclient:billing, or the SDK that brings it in, to version "
             f"{(coming or step)['min_version']}.",
             version,

@@ -175,8 +175,9 @@ def test_bundle_must_be_alone(tmp_path: Path) -> None:
     ("today", "level"),
     [
         (date(2026, 8, 1), Level.DUE),
-        (date(2026, 9, 15), Level.DUE),
-        (date(2026, 11, 1), Level.DUE),  # the last day of the extension
+        # Past the deadline: refused unless the developer asked for an extension.
+        (date(2026, 9, 15), Level.BLOCKER),
+        (date(2026, 11, 1), Level.BLOCKER),  # the last day of the extension
         (date(2026, 11, 2), Level.BLOCKER),
     ],
 )
