@@ -19,6 +19,7 @@ from readytoship.ios.model import IosApp
 
 Ctx = Callable[..., Context]
 ICONS = {"CFBundleIcons": {"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon"}}}
+Rendition = tuple[str, int, bool | None, int, str]
 FOUR = [
     "UIInterfaceOrientationPortrait",
     "UIInterfaceOrientationPortraitUpsideDown",
@@ -31,7 +32,7 @@ def _app(tmp_path: Path, files: dict[str, bytes], **plist: object) -> IosApp:
     return load([write_app(tmp_path / "Example.app", app_files(info(**plist), files))])
 
 
-def _icon_app(tmp_path: Path, *renditions: tuple[str, int, bool | None, int, str]) -> IosApp:
+def _icon_app(tmp_path: Path, *renditions: Rendition) -> IosApp:
     return _app(tmp_path, {"Assets.car": assets_car(*renditions)}, **ICONS)
 
 
@@ -93,7 +94,7 @@ def test_a_large_icon_with_an_alpha_channel_is_a_blocker(tmp_path: Path, ctx: Ct
         [("AppIcon", 1024, True, 0, "icon.png"), ("AppIcon", 120, None, 0, "icon-60.png")],
     ],
 )
-def test_an_opaque_large_icon_passes(tmp_path: Path, ctx: Ctx, renditions: list) -> None:
+def test_an_opaque_large_icon_passes(tmp_path: Path, ctx: Ctx, renditions: list[Rendition]) -> None:
     (f,) = AppIcon().run(_icon_app(tmp_path, *renditions), ctx())
     assert f.level is Level.OK and "no alpha" in f.title
 
@@ -155,7 +156,7 @@ def test_a_portrait_only_ipad_app_is_a_blocker(tmp_path: Path, ctx: Ctx) -> None
         {"UIDeviceFamily": [1, 2], "DTSDKName": "appletvos26.0"},
     ],
 )
-def test_these_ipad_setups_pass(tmp_path: Path, ctx: Ctx, plist: dict) -> None:
+def test_these_ipad_setups_pass(tmp_path: Path, ctx: Ctx, plist: dict[str, object]) -> None:
     (f,) = IpadOrientations().run(_app(tmp_path, {}, **plist), ctx())
     assert f.level is Level.OK
 
