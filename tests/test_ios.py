@@ -5,6 +5,7 @@ import zipfile
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -441,10 +442,11 @@ def test_tracking_rules(tmp_path: Path, ctx: Ctx) -> None:
     ]
     assert any("no tracking domains" in t for t in titles)
     # App Store Connect refuses both TN3181 combinations (ITMS-91064; AEKHub build 40).
-    for i, combo in enumerate(
-        ({"NSPrivacyTracking": True}, {"NSPrivacyTracking": False,
-                                       "NSPrivacyTrackingDomains": ["ads.example.com"]})
-    ):  # fmt: skip
+    combos: list[dict[str, Any]] = [
+        {"NSPrivacyTracking": True},
+        {"NSPrivacyTracking": False, "NSPrivacyTrackingDomains": ["ads.example.com"]},
+    ]
+    for i, combo in enumerate(combos):
         files = {"PrivacyInfo.xcprivacy": plistlib.dumps(combo)}
         (f,) = PrivacyReasons().run(_app(tmp_path / f"t{i}", files), ctx())
         assert f.level is Level.BLOCKER and "ITMS-91064" in f.detail, f.title

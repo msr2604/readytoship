@@ -72,8 +72,8 @@ class SdkManifests:
         stray: dict[tuple[str, str], str] = {}
         for bundle in app.bundles:
             if bundle.kind == "framework" and bundle.name in listed:
-                names = (bundle.name, listed[bundle.name])
-                own = [m for m in bundle.manifests if _counts(m.path, bundle.path, names)]
+                sdk_names = (bundle.name, listed[bundle.name])
+                own = [m for m in bundle.manifests if _counts(m.path, bundle.path, sdk_names)]
                 found[(bundle.host, bundle.name)] = (bundle.path, bool(own))
                 if bundle.manifests and not own:
                     stray[(bundle.host, bundle.name)] = bundle.manifests[0].path
