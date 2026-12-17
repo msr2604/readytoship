@@ -7,7 +7,11 @@ categories and unapproved reasons are blockers, and so is "--" inside an XML com
 accepts it, but App Store Connect refused ServerBox 1.0.1574 for it (ITMS-91056,
 github.com/lollipopkit/ServerBox/pull/1411). Popular SDKs inside App Store apps ship empty
 NSPrivacyAccessedAPITypes arrays (seen in Mattermost 2.46: Starscream, SwiftyJSON,
-SQLite.swift), so the structural rules are notes. An unknown top-level key and a collected-data
+SQLite.swift), so the structural rules are notes. The two tracking combinations TN3181 calls
+invalid (NSPrivacyTracking YES with no domains, NO with domains) are blockers: App Store Connect
+refuses them as invalid tracking information (ITMS-91064), for example AEKHub build 40 in
+November 2026 (github.com/vagnt/aekhub-ios/commit/666dacc) and XCGLogger's manifest in 2024
+(github.com/DaveWoodCom/XCGLogger/issues/339). An unknown top-level key and a collected-data
 entry that isn't a dictionary are notes too: TN3181 calls "invalid keys or values" invalid, but
 readytoship has no upload that shows App Store Connect refusing them.
 """
@@ -44,6 +48,7 @@ TOP_LEVEL = (
     "NSPrivacyCollectedDataTypes",
     "NSPrivacyAccessedAPITypes",
 )
+TRACKING = "ITMS-91064"
 MAX_SHOWN = 64  # characters of a manifest's own text shown in a finding
 
 
@@ -52,14 +57,16 @@ DOC = CheckDoc(
     what="Validates every privacy manifest in the app: that it is a readable property list, that "
     "its top-level keys are Apple's four and have the right types, that its categories exist, "
     "and that every reason code is one Apple approves for its category.",
-    why="App Store Connect rejects apps with invalid privacy manifests (ITMS-91056).",
+    why="App Store Connect rejects apps with invalid privacy manifests (ITMS-91056), and "
+    "refuses a manifest whose `NSPrivacyTracking` is YES with no tracking domains, or NO with "
+    "some, as invalid tracking information (ITMS-91064).",
     fix="Correct the file using Apple's reason codes, then check it with `plutil -lint`.",
     example="""BLOCKER: the store refuses it now
 
   PrivacyInfo.xcprivacy: UserDefaults reason 'C617.1' isn't approved  [privacy-reasons]""",
     limitations=(
         "Some rules in Apple's TN3181 are broken by accepted App Store apps, such as an empty "
-        "`NSPrivacyAccessedAPITypes` array and some tracking-domain combinations. Those are "
+        "`NSPrivacyAccessedAPITypes` array and a tracking domain with a path. Those are "
         "reported as notes.",
         "The entries of `NSPrivacyCollectedDataTypes` are only checked to be dictionaries; the "
         "keys and values inside them are not validated.",
@@ -75,6 +82,7 @@ class Problem:
     fix: str
     enforced: bool = True  # False: documented by Apple but seen in accepted apps
     detail: str = DOCUMENTED_ONLY  # why a problem that isn't enforced is still reported
+    code: str = "ITMS-91056"  # the upload error App Store Connect gives for an enforced one
     tags: tuple[str, ...] = ()
 
 
@@ -112,7 +120,12 @@ def _finding(check: str, m: PrivacyManifest, p: Problem, source: str) -> Finding
         Level.BLOCKER if p.enforced else Level.NOTE,
         subject=f"{m.path}:{p.key}",
         title=f"{m.path}: {p.what}",
-        detail="App Store Connect rejects apps whose privacy manifests are invalid (ITMS-91056)."
+        detail=(
+            "App Store Connect refuses uploads whose privacy manifest has invalid tracking "
+            "information (ITMS-91064)."
+            if p.code == TRACKING
+            else "App Store Connect rejects apps whose privacy manifests are invalid (ITMS-91056)."
+        )
         if p.enforced
         else p.detail,
         evidence=(Evidence("manifest", p.what, m.path),),
@@ -222,15 +235,16 @@ def _tracking(c: Mapping[str, Any]) -> Iterator[Problem]:
         yield Problem(
             "tracking-without-domains",
             "NSPrivacyTracking is YES but no tracking domains are listed",
-            "List the domains used for tracking.",
-            enforced=False,
+            "List the domains used for tracking, or set NSPrivacyTracking to NO if the app or "
+            "SDK doesn't track.",
+            code=TRACKING,
         )
     if tracking is False and has_domains:
         yield Problem(
             "domains-without-tracking",
             "tracking domains are listed but NSPrivacyTracking is NO",
             "Set NSPrivacyTracking to YES or remove the domains.",
-            enforced=False,
+            code=TRACKING,
         )
 
 
@@ -257,7 +271,22 @@ def _api_types(c: Mapping[str, Any], approved: Mapping[str, Sequence[str]]) -> I
             yield Problem(f"entry{i}", f"API entry {i + 1} is not a dictionary", "Fix the entry.")
             continue
         category = entry.get("NSPrivacyAccessedAPIType")
-        if not isinstance(category, str) or category not in approved:
+        if category is None:
+            yield Problem(
+                f"entry{i}:no-type",
+                f"API entry {i + 1} has no API category (NSPrivacyAccessedAPIType)",
+                "Give each entry an NSPrivacyAccessedAPIType, or remove the empty entry.",
+            )
+            continue
+        if not isinstance(category, str):
+            yield Problem(
+                f"entry{i}:type",
+                f"API entry {i + 1} has an API category that is a {type(category).__name__}, "
+                "not text",
+                "Use one of Apple's NSPrivacyAccessedAPIType values.",
+            )
+            continue
+        if category not in approved:
             shown = _shown(category)
             yield Problem(
                 f"type:{shown}",

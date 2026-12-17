@@ -370,6 +370,13 @@ def test_privacy_manifest_validation(tmp_path: Path, ctx: Ctx) -> None:
     ]
     assert any("NSPrivacyTracking must be a Boolean" in t for t in titles)
     assert any("unknown API category" in t for t in titles)
+    # An empty dictionary has no category; the title says so instead of naming a type.
+    empty = plistlib.dumps({"NSPrivacyAccessedAPITypes": [{}]})
+    (f,) = check.run(_app(tmp_path / "e", {"PrivacyInfo.xcprivacy": empty}), ctx())
+    assert f.title == (
+        "PrivacyInfo.xcprivacy: API entry 1 has no API category (NSPrivacyAccessedAPIType)"
+    )
+    assert "NoneType" not in f.title + f.detail
     broken = _app(tmp_path / "d", {"PrivacyInfo.xcprivacy": b"nope"})
     assert "not a readable property list" in check.run(broken, ctx())[0].title
 
@@ -433,6 +440,14 @@ def test_tracking_rules(tmp_path: Path, ctx: Ctx) -> None:
         for f in PrivacyReasons().run(_app(tmp_path / "a", {"PrivacyInfo.xcprivacy": bad}), ctx())
     ]
     assert any("no tracking domains" in t for t in titles)
+    # App Store Connect refuses both TN3181 combinations (ITMS-91064; AEKHub build 40).
+    for i, combo in enumerate(
+        ({"NSPrivacyTracking": True}, {"NSPrivacyTracking": False,
+                                       "NSPrivacyTrackingDomains": ["ads.example.com"]})
+    ):  # fmt: skip
+        files = {"PrivacyInfo.xcprivacy": plistlib.dumps(combo)}
+        (f,) = PrivacyReasons().run(_app(tmp_path / f"t{i}", files), ctx())
+        assert f.level is Level.BLOCKER and "ITMS-91064" in f.detail, f.title
     paths = plistlib.dumps(
         {"NSPrivacyTracking": True, "NSPrivacyTrackingDomains": ["ads.example.com/track"]}
     )

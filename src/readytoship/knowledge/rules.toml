@@ -509,6 +509,10 @@ Libcrypto = "OpenSSL"
 # (github.com/Nicolapps/dolphin/pull/19).
 _ssl = "OpenSSL"
 _hashlib = "OpenSSL"
+# wakelock_plus README: "A continuation of the original wakelock Flutter Plugin"
+# (github.com/fluttercommunity/wakelock_plus). App Store Connect refused BRM View 1.5.5 with
+# ITMS-91061 naming wakelock_plus (github.com/RODRIKETU/brmview/pull/43).
+wakelock_plus = "wakelock"
 
 [ios.privacy.reasons]
 # Approved reason codes per category (NSPrivacyAccessedAPIType, Apple's possible values).

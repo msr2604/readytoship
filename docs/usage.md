@@ -22,7 +22,7 @@ Checks a built app and prints a report.
 | Platform | What to pass |
 |---|---|
 | Android | One `.aab`, one universal `.apk`, or a base `.apk` plus its split `.apk` files (any order) |
-| iOS | One `.ipa`, or one `.app` folder (from an archive or a simulator build) |
+| iOS | One `.ipa`, one `.app` folder (from an archive or a simulator build), or one `.zip` holding a `.app` (in `Payload/` or not) or an Xcode archive |
 
 Android and iOS files can't be mixed in one run.
 

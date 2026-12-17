@@ -516,10 +516,13 @@ def test_rejected_paths_are_named(tmp_path: Path, capsys: pytest.CaptureFixture[
     (tmp_path / "somedir").mkdir()
     (tmp_path / "notes.txt").write_text("hi")
     (tmp_path / "random.zip").write_text("x")
+    with zipfile.ZipFile(tmp_path / "docs.zip", "w") as zf:
+        zf.writestr("readme.txt", "hi")
     for name, expected in (
         ("somedir", "somedir is a folder"),
         ("notes.txt", "notes.txt is a .txt file"),
-        ("random.zip", "random.zip is a .zip file"),
+        ("random.zip", "cannot open"),  # a .zip is read as a zipped iOS app
+        ("docs.zip", "docs.zip must hold exactly one .app (in Payload/ or not)"),
         ("missing.apk", "missing.apk: No such file or directory"),
     ):
         assert main(["check", str(tmp_path / name)]) == policy.USAGE

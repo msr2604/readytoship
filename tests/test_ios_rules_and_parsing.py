@@ -323,6 +323,7 @@ def test_sdk_aliases_point_at_names_on_apples_list() -> None:
         "Libcrypto": "OpenSSL",
         "_ssl": "OpenSSL",
         "_hashlib": "OpenSSL",
+        "wakelock_plus": "wakelock",
     }
     assert set(aliases.values()) <= listed and not set(aliases) & listed
 
@@ -337,6 +338,7 @@ def test_sdk_aliases_point_at_names_on_apples_list() -> None:
         ("sqflite_darwin", "sqflite"),
         ("_ssl", "OpenSSL"),  # CPython's modules on iOS, built with OpenSSL linked in
         ("_hashlib", "OpenSSL"),
+        ("wakelock_plus", "wakelock"),
     ],
 )
 def test_renamed_sdk_without_a_manifest_is_reported(
@@ -350,6 +352,26 @@ def test_renamed_sdk_without_a_manifest_is_reported(
     files = {binary: macho([]), f"Frameworks/{name}.framework/PrivacyInfo.xcprivacy": manifest()}
     (ok,) = SdkManifests().run(_app(tmp_path / "b", files), ctx())
     assert ok.level is Level.OK and name in ok.title
+
+
+def test_a_framework_manifest_in_a_bundle_named_for_something_else_does_not_count(
+    tmp_path: Path, ctx: Ctx
+) -> None:
+    """App Store Connect refused wakelock_plus 1.2.1 (ITMS-91061; BRM View), whose only
+    manifest was in thermal.bundle; 1.2.9 renamed the bundle wakelock_plus_privacy."""
+    binary = "Frameworks/wakelock_plus.framework/wakelock_plus"
+    stray = {binary: macho([]), "Frameworks/wakelock_plus.framework/thermal.bundle/"
+             "PrivacyInfo.xcprivacy": manifest()}  # fmt: skip
+    (f,) = SdkManifests().run(_app(tmp_path / "a", stray), ctx())
+    assert (f.level, f.subject) == (Level.NOTE, "sdk:wakelock_plus")
+    assert "thermal.bundle/PrivacyInfo.xcprivacy, in a bundle not named after" in f.detail
+    for i, folder in enumerate(("wakelock_plus_privacy", "Privacy", "CapacitorWakelock_Plus")):
+        files = {
+            binary: macho([]),
+            f"Frameworks/wakelock_plus.framework/{folder}.bundle/PrivacyInfo.xcprivacy": manifest(),
+        }
+        (ok,) = SdkManifests().run(_app(tmp_path / str(i), files), ctx())
+        assert ok.level is Level.OK, folder
 
 
 def test_sdk_bundles_in_many_extensions_are_matched_in_linear_time(ctx: Ctx) -> None:
@@ -591,6 +613,24 @@ def test_the_companion_files_of_ditto_are_not_a_second_app(tmp_path: Path) -> No
     with zipfile.ZipFile(path, "a") as zf:
         zf.writestr("Payload/._Example.app", b"attributes")
     assert load([path]).identity.app_id == "com.example.app"
+
+
+@pytest.mark.parametrize(
+    "root",
+    ["Payload/Tarn.app", "Tarn.app", "Tarn 2026-11-21.xcarchive/Products/Applications/Tarn.app"],
+)
+def test_a_zip_of_an_app_is_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], root: str
+) -> None:
+    """Some release scripts zip the .app itself (Tarn 0.1.5) or the Xcode archive."""
+    path = tmp_path / "Tarn-ios-unsigned.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in app_files(info(), {}).items():
+            zf.writestr(f"{root}/{name}", data)
+        zf.writestr("Tarn 2026-11-21.xcarchive/dSYMs/Tarn.app.dSYM/Contents/Info.plist", b"")
+    assert load([path]).identity.app_id == "com.example.app"
+    assert main(["check", "--only", "xcode-sdk", str(path)]) in (0, 1)
+    assert "com.example.app" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
