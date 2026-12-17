@@ -4,8 +4,15 @@
 
 **[Docs](docs/index.md) | [Checks](docs/checks/index.md) | [Deadlines](docs/deadlines.md) | [GitHub Action](https://github.com/marketplace/actions/readytoship-check)**
 
-Find out what Google Play or the App Store will refuse in your Android or iOS build, before
-you upload it.
+**Will Google Play refuse your next update on 1 February?** From that day Play refuses updates
+whose native code doesn't support 16 KB memory pages. readytoship tells you before you upload,
+and does the same for the other rules of Google Play and the App Store.
+
+- **Dated, sourced rules.** Every rule carries its date and the official page it comes from
+  (`readytoship rules`).
+- **Blames the right code.** Names the library behind a failing native file (`--gradle-home`).
+- **Measured.** 92 of 94 sampled findings were correct
+  ([precision study](studies/precision/README.md)).
 
 Both stores add required changes every year: a new target API level, 16 KB memory pages,
 privacy manifests, purpose strings. A build can break one of them, often through an SDK, and
