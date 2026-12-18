@@ -27,6 +27,11 @@ Mark the version match as uncertain when it isn't exact.
 - No store downloads: public GitHub or F-Droid URLs only.
 - Skip any repository in the pilot.
 
+## Budget
+
+Each of the four search groups stops at about 15 usable cases, or when its searches are exhausted.
+At most 1 GB of builds per group; a single build over 250 MB is skipped and logged.
+
 ## Running readytoship
 
     uvx readytoship@0.7.0 check --json --fail-on note --as-of <refusal date> FILES
@@ -41,6 +46,14 @@ Classify each known problem:
 - `no-check`: no readytoship check covers this kind of problem.
 
 Blockers the store didn't mention are recorded but not judged.
+
+## What differed from this protocol
+
+- 0.7.0 and 0.7.1 gave the same result on every problem, so the write-up reports 0.7.1.
+- `caught-blocker` above includes due findings. The data now has them apart (`level_071`).
+- 8 rows were warnings on builds the store accepted. They are in `warnings.csv`, not in the counts.
+- The budget section was in the working protocol from the start but was left out of the first
+  published copy.
 
 ## Later re-tally (2026-12-17)
 

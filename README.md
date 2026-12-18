@@ -95,8 +95,10 @@ findings say about the build, and a hand review 92 ([details and
 limits](docs/faq.md#how-far-can-i-trust-the-findings)).
 
 To measure what it misses, a [recall study](studies/recall/README.md) took 59 real store refusals from
-public GitHub issues. On cases not used to build it, readytoship 0.7.1 reported a finding for
-62% of the problems and missed none it had a check for. The rest had no check yet.
+public GitHub issues. On cases not used to change its code, readytoship 0.7.1 reported a finding for
+62% of the problems, 29% as a blocker. Where it had a check, a finding named the store's reason for
+41 of 47 problems and a different cause for the other 6. The rest had no check yet. It is a small
+study with one rater and no other tool run for comparison.
 
 The precision study is written up in the preprint *Not Your Code, Still Your Problem: Inherited Store-Rule
 Violations in Built Android and iOS Apps* (December 2026):
