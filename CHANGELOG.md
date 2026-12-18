@@ -4,6 +4,15 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
+## Unreleased
+
+### Fixed
+
+- `sdk-manifests`: React Native's Hermes engine (`hermes.framework`, `hermesvm.framework`) is
+  no longer reported as the hermes on Apple's SDK list. An Apple engineer says that entry is
+  Imgur's SDK ([forum thread 759394](https://developer.apple.com/forums/thread/759394)).
+  Imgur's `Hermes.framework` is recognised instead.
+
 ## 0.9.1 - 2026-12-17
 
 Google Play's extension period is now reported as a blocker.

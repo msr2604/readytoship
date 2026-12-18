@@ -318,7 +318,7 @@ def test_sdk_aliases_point_at_names_on_apples_list() -> None:
     rule = RuleBook.load().rule("ios.privacy")
     listed, aliases = set(rule["sdks"]), rule["sdk_aliases"]
     assert dict(aliases) == {
-        "hermesvm": "hermes",
+        "Hermes": "hermes",
         "DGCharts": "Charts",
         "absl": "Abseil",
         "path_provider_foundation": "path_provider_ios",
@@ -335,7 +335,7 @@ def test_sdk_aliases_point_at_names_on_apples_list() -> None:
 @pytest.mark.parametrize(
     ("name", "listed"),
     [
-        ("hermesvm", "hermes"),
+        ("Hermes", "hermes"),  # Imgur's SDK, under the name its Xcode project builds
         ("DGCharts", "Charts"),
         ("absl", "Abseil"),
         ("path_provider_foundation", "path_provider_ios"),
@@ -356,6 +356,38 @@ def test_renamed_sdk_without_a_manifest_is_reported(
     files = {binary: macho([]), f"Frameworks/{name}.framework/PrivacyInfo.xcprivacy": manifest()}
     (ok,) = SdkManifests().run(_app(tmp_path / "b", files), ctx())
     assert ok.level is Level.OK and name in ok.title
+
+
+def test_sdk_namesakes_are_names_on_apples_list() -> None:
+    rule = RuleBook.load().rule("ios.privacy")
+    assert list(rule["sdk_namesakes"]) == ["hermes"]
+    assert set(rule["sdk_namesakes"]) <= set(rule["sdks"])
+
+
+@pytest.mark.parametrize("name", ["hermes", "hermesvm"])
+def test_react_natives_hermes_engine_is_not_the_hermes_on_apples_list(
+    tmp_path: Path, ctx: Ctx, name: str
+) -> None:
+    """The "hermes" on Apple's list is Imgur's SDK, an Apple engineer says
+    (developer.apple.com/forums/thread/759394). React Native's JavaScript engine ships as
+    hermes.framework, and as hermesvm.framework from 0.82, and is not that SDK."""
+    engine = {
+        "Frameworks/React.framework/React": macho([]),
+        f"Frameworks/{name}.framework/{name}": macho([]),
+        f"{name}.bundle/Info.plist": b"x",
+    }
+    (none,) = SdkManifests().run(_app(tmp_path / "a", engine), ctx())
+    assert (none.level, none.title) == (Level.OK, "No SDK from Apple's list found.")
+    # Beside a listed SDK, the engine is neither reported nor counted.
+    with_sdk = engine | {"Frameworks/Alamofire.framework/Alamofire": macho([])}
+    (f,) = SdkManifests().run(_app(tmp_path / "b", with_sdk), ctx())
+    assert (f.level, f.subject) == (Level.NOTE, "sdk:Alamofire")
+    manifest_too = with_sdk | {"Frameworks/Alamofire.framework/PrivacyInfo.xcprivacy": manifest()}
+    (ok,) = SdkManifests().run(_app(tmp_path / "c", manifest_too), ctx())
+    assert ok.title == "1 SDK from Apple's list, each with a privacy manifest: Alamofire."
+    # Nor is it a blocker for a new app.
+    (new,) = SdkManifests().run(_app(tmp_path / "d", engine), ctx(new_app=True))
+    assert new.level is Level.OK
 
 
 def test_a_framework_manifest_in_a_bundle_named_for_something_else_does_not_count(

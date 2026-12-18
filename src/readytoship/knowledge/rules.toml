@@ -485,14 +485,26 @@ sdks = [
   "SVProgressHUD", "SwiftyGif", "SwiftyJSON", "Toast", "UnityFramework", "url_launcher",
   "url_launcher_ios", "video_player_avfoundation", "wakelock", "webview_flutter_wkwebview",
 ]
+# Names on Apple's list that another product also ships under. A framework or bundle with
+# exactly this name is not matched. The "hermes" on the list is Imgur's in-app notification SDK,
+# not React Native's JavaScript engine: the accepted answer from an Apple engineer says the
+# entry "refers to Imgur's SDK" (developer.apple.com/forums/thread/759394), and Meta says Apple
+# told them the same
+# (github.com/react-native-community/discussions-and-proposals/discussions/776). The build
+# tells the two apart by name. Meta's engine builds hermes.framework (OUTPUT_NAME hermes,
+# github.com/facebook/hermes/blob/rn/0.76-stable/API/hermes/CMakeLists.txt) and, from React
+# Native 0.82, hermesvm.framework; neither is reported. Imgur's builds Hermes.framework, which
+# is matched through sdk_aliases below.
+sdk_namesakes = ["hermes"]
 
 [ios.privacy.sdk_aliases]
 # Apple: "Any version of a listed SDK, as well as any SDKs that repackage those on the list,
 # are included in the requirement." Each line is the name a listed SDK ships under today, then
 # its name on Apple's list, with the project's own page that states the rename.
-# React Native 0.82 changelog: "Change leftover references to hermes.framework to
-# hermesvm.framework" (github.com/facebook/react-native/blob/main/CHANGELOG.md).
-hermesvm = "hermes"
+# Imgur's SDK builds Hermes.framework, with a capital H: productName = Hermes
+# (github.com/Imgur/Hermes/blob/master/Hermes.xcodeproj/project.pbxproj). Apple's page writes
+# the name in lower case.
+Hermes = "hermes"
 # Charts 5.0.0 release notes: "Charts is now called DGCharts"
 # (github.com/ChartsOrg/Charts/releases/tag/5.0.0).
 DGCharts = "Charts"

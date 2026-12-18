@@ -390,8 +390,8 @@ def test_listed_sdks_need_manifests(tmp_path: Path, ctx: Ctx) -> None:
         tmp_path,
         {
             "Frameworks/Flutter.framework/Flutter": macho([]),
-            "Frameworks/hermes.framework/hermes": macho([]),
-            "Frameworks/hermes.framework/PrivacyInfo.xcprivacy": manifest(),
+            "Frameworks/Alamofire.framework/Alamofire": macho([]),
+            "Frameworks/Alamofire.framework/PrivacyInfo.xcprivacy": manifest(),
             "Frameworks/MyOwn.framework/MyOwn": macho([]),
             "Kingfisher_Kingfisher.bundle/image.png": b"png",
             "url_launcher_ios_url_launcher_ios.bundle/PrivacyInfo.xcprivacy": manifest(),

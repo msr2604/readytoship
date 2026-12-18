@@ -16,8 +16,10 @@ DOC = CheckDoc(
     what="Recognises the SDKs on Apple's list of commonly used third-party SDKs, as embedded "
     "frameworks or as resource bundles named after them, and checks that each copy (in the app, "
     "an extension, an App Clip or a Watch app) ships a privacy manifest. A listed SDK that now "
-    "ships under another name (hermes as hermesvm, Charts as DGCharts, wakelock as "
-    "wakelock_plus) is recognised by the new name. A framework's manifest counts when it is at "
+    "ships under another name (Charts as DGCharts, sqflite as sqflite_darwin, wakelock as "
+    "wakelock_plus) is recognised by the new name. React Native's JavaScript engine "
+    "(`hermes.framework`, `hermesvm.framework`) is not reported: the hermes on Apple's list is "
+    "Imgur's SDK, which ships as `Hermes.framework`. A framework's manifest counts when it is at "
     "the framework's root or in a resource bundle whose name holds the SDK's name or says "
     "privacy: App Store Connect refused wakelock_plus 1.2.1, whose only manifest was in "
     "`thermal.bundle`.",
@@ -35,6 +37,9 @@ DOC = CheckDoc(
     limitations=(
         "A static SDK is recognised only if it ships a resource bundle named after it. An SDK "
         "merged into another framework is not recognised.",
+        "An SDK is recognised by its name alone. Another product that ships under a listed "
+        "SDK's name is reported as that SDK; only the ones in readytoship's rule data (React "
+        "Native's hermes) are left out.",
         "Apple's rule also covers SDKs that repackage a listed one. Only the renames in "
         "readytoship's rule data are recognised, not other repackaged copies.",
         "Whether the app is new or the update adds the SDK can't be told from the build, so a "
@@ -62,7 +67,11 @@ class SdkManifests:
         # The name an SDK ships under -> its name on Apple's list. The rule covers "any SDKs
         # that repackage those on the list", so a listed SDK under a new name still counts.
         aliases: Mapping[str, str] = rule.get("sdk_aliases", {})
-        listed = {name: name for name in rule["sdks"]} | dict(aliases)
+        # A listed name that another product ships under is not matched: Apple's "hermes" is
+        # Imgur's SDK (developer.apple.com/forums/thread/759394), and hermes.framework is React
+        # Native's JavaScript engine.
+        namesakes = frozenset[str](rule.get("sdk_namesakes", ()))
+        listed = {name: name for name in rule["sdks"] if name not in namesakes} | dict(aliases)
         known = set(listed)
         hosts = {b.path for b in app.bundles if b.kind in ("extension", "nested-app") and b.path}
         # (container, sdk) -> (where, has manifest); container "" is the app
