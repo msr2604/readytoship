@@ -103,6 +103,34 @@ def test_measured_16kb_fixes_name_the_owner_and_release() -> None:
     assert "5.17.0" in enrich(Finding("16kb-pages", Level.DUE, jna, "t", evidence=relro)).fix
 
 
+def test_play_study_16kb_fixes_name_the_owner_and_release() -> None:
+    enrich = advice.advisor([])
+    load = "LOAD segment aligned to 4096 bytes, need 16384"
+    relro = "GNU_RELRO ends at 0x203000, not a multiple of 0x4000, and other data is mapped"
+    cases = {
+        ("libfabricjni.so", load): ("sdk:React Native", "0.77"),
+        ("librrc_view.so", load): ("sdk:React Native", "0.77"),
+        ("libhermes_executor.so", load): ("sdk:React Native", "0.77"),
+        ("libsqlcipher.so", relro): ("sdk:SQLCipher", "sqlcipher-android 4.19.1"),
+        ("libstlport_shared.so", relro): ("ndk", "NDK r28+"),
+        ("libgnustl_shared.so", load): ("ndk", "NDK r28+"),
+        ("libbarhopper_v3.so", load): ("sdk:ML Kit", "barcode-scanning to 17.3.0"),
+        ("libopencv_java4.so", load): ("sdk:OpenCV", "4.11.0"),
+    }
+    for (name, detail), (owner, version) in cases.items():
+        lib = f"lib/arm64-v8a/{name}"
+        found = enrich(
+            Finding("16kb-pages", Level.DUE, lib, "t", evidence=(Evidence("elf", detail, lib),))
+        )
+        assert found.owner == owner and version in found.fix, name
+    # A library with both problems gets the LOAD advice, which names the first aligned release.
+    both = (Evidence("elf", load), Evidence("elf", relro))
+    sqlcipher = enrich(
+        Finding("16kb-pages", Level.DUE, "lib/arm64-v8a/libsqlcipher.so", "t", evidence=both)
+    )
+    assert "4.6.1" in sqlcipher.fix
+
+
 def test_every_known_fix_cites_a_source() -> None:
     for fix in advice.load_fixes():
         assert fix.source.startswith("https://"), fix
