@@ -4,6 +4,23 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
+## Unreleased
+
+More 16 KB findings now name the library's owner and the release that fixes it.
+
+### Added
+
+- `16kb-pages` fix advice for CameraX (1.4.0), SQLCipher (the `sqlcipher-android` package from
+  4.6.1), libGDX (1.13.0) and Go mobile's `libgojni.so` (rebuild with NDK r28+), each with its
+  maintainers' source. JNA's `GNU_RELRO` finding now points to 5.17.0.
+
+### Changed
+
+- The advice for `libc++_shared.so` says that a dependency's archive can bundle the copy, and the
+  Conscrypt advice says what 2.6.0 fixes beyond 2.5.3. A study of 169 F-Droid apps with a
+  misaligned library found the shipped release older than the first aligned one in 73 of 74
+  identified cases ([data](https://doi.org/10.5281/zenodo.24734294)).
+
 ## 0.9.2 - 2026-12-17
 
 React Native's Hermes engine is no longer reported as an SDK on Apple's list.

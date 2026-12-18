@@ -17,6 +17,7 @@ counts 2,093,244 rejected submissions.
 | Xcode's privacy report | An archive | Seeing what the privacy manifests in your app declare |
 | [Greenlight](https://github.com/RevylAI/greenlight) | Your source, or a built app for either store | More policy and source checks, such as private APIs and app icons |
 | [gpc preflight](https://yasserstudio.github.io/gpc/commands/preflight) | A built Android app | Many Android checks next to a Play Console command line |
+| [fastlane precheck](https://docs.fastlane.tools/actions/precheck/) | Your App Store listing text, through App Store Connect | Catching listing problems, such as placeholder text or mentions of other platforms |
 | Play Console, App Store Connect | The uploaded build | The stores' own verdict |
 
 They are worth using. A [study](../studies/tool-comparison/README.md) ran readytoship and seven
