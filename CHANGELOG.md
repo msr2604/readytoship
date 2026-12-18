@@ -4,7 +4,7 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
-## Unreleased
+## 0.9.3 - 2026-12-18
 
 More 16 KB findings now name the library's owner and the release that fixes it.
 
