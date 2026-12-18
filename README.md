@@ -73,7 +73,7 @@ looks at that no build shows ([review checklist](docs/checklist.md)).
 ## In CI
 
 ```yaml
-- uses: msr2604/readytoship@v0.9.2
+- uses: msr2604/readytoship@v0.9.3
   with:
     app: app-release.aab
 ```
