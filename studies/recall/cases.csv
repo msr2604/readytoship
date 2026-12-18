@@ -1,67 +1,67 @@
-id,store,lane,refusal_month,refusal_code,expected_check,build_match,result_071,result_090
-R01,Apple,apple-other,2024-08,,app-icon,certain,no-check,missed
-R02,Apple,apple-other,2026-04,,app-icon,certain,no-check,caught-blocker
-R03,Apple,apple-other,2026-04,,none,certain,no-check,no-check
-R04,Apple,apple-other,2026-04,,xcode-sdk,uncertain,caught-blocker,caught-blocker
-R05,Apple,apple-other,2026-06,,app-icon,uncertain,no-check,caught-blocker
-R06,Apple,apple-other,2026-06,ITMS-90717,app-icon,uncertain,no-check,caught-blocker
-R07,Apple,apple-other,2026-06,,xcode-sdk,certain,caught-blocker,caught-blocker
-R08,Apple,apple-other,2026-07,ITMS-90474,ipad-orientations,uncertain,no-check,caught-blocker
-R09,Apple,apple-other,2026-08,,xcode-sdk,uncertain,caught-blocker,caught-blocker
-R10,Apple,apple-other,2026-08,,xcode-sdk,certain,partial,caught-blocker
-R11,Apple,apple-other,2026-08,,xcode-sdk,certain,caught-blocker,caught-blocker
-R12,Apple,apple-other,2026-09,ITMS-90068,xcode-sdk,certain,caught-blocker,caught-blocker
-R13,Apple,apple-other,2026-10,,app-icon,certain,no-check,caught-blocker
-R14,Apple,apple-other,2026-10,,app-icon,uncertain,no-check,caught-blocker
-R15,Apple,apple-other,2026-11,ITMS-90474,ipad-orientations,certain,no-check,caught-blocker
-R16,Apple,apple-other,2026-11,,none,certain,no-check,no-check
-R17,Apple,apple-other,2026-12,ITMS-90474,ipad-orientations,uncertain,no-check,caught-blocker
-R18,Apple,apple-other,2026-12,ITMS-90626,none,certain,no-check,no-check
-R19,Apple,apple-privacy,2023-10,ITMS-90078,none,certain,no-check,no-check
-R20,Apple,apple-privacy,2023-10,ITMS-90683,usage-descriptions,certain,caught-blocker,caught-blocker
-R21,Apple,apple-privacy,2026-05,ITMS-90683,usage-descriptions,uncertain,caught-blocker,caught-blocker
-R22,Apple,apple-privacy,2026-06,ITMS-90683,usage-descriptions,uncertain,caught-blocker,caught-blocker
-R23,Apple,apple-privacy,2026-07,ITMS-90683,usage-descriptions,uncertain,caught-blocker,caught-blocker
-R24,Apple,apple-privacy,2026-10,ITMS-90683,usage-descriptions,certain,partial,caught-blocker
-R25,Apple,apple-privacy,2026-10,ITMS-90683,usage-descriptions,certain,caught-note,caught-blocker
-R26,Apple,apple-privacy,2026-10,ITMS-90683,usage-descriptions,certain,caught-note,caught-note
-R27,Apple,apple-privacy,2026-10,ITMS-90683,usage-descriptions,certain,caught-blocker,caught-blocker
-R28,Apple,apple-privacy,2026-11,ITMS-91054,privacy-reasons,certain,caught-blocker,caught-blocker
-R29,Apple,apple-privacy,2026-11,ITMS-91064,privacy-reasons,certain,caught-note,caught-blocker
-R30,Apple,apple-privacy,2026-11,ITMS-90683,usage-descriptions,certain,caught-blocker,caught-blocker
-R31,Apple,apple-privacy,2026-11,ITMS-90683,usage-descriptions,certain,caught-blocker,caught-blocker
-R32,Apple,apple-privacy,2026-11,ITMS-90683,usage-descriptions,certain,caught-blocker,caught-blocker
-R33,Apple,apple-privacy,2026-12,ITMS-91061,sdk-manifests,certain,caught-note,caught-note
-R34,Apple,apple-privacy,2026-12,ITMS-90683,usage-descriptions,uncertain,caught-note,caught-note
-R35,Google Play,play-policy,2024-09,,play-permissions,uncertain,partial,partial
-R36,Google Play,play-policy,2025-04,,play-permissions,uncertain,caught-note,caught-note
-R37,Google Play,play-policy,2026-07,,play-permissions,uncertain,caught-note,caught-note
-R38,Google Play,play-policy,2026-08,,play-permissions,uncertain,partial,partial
-R39,Google Play,play-policy,2026-09,,play-permissions,certain,caught-note,caught-note
-R40,Google Play,play-policy,2026-09,,play-permissions,certain,caught-note,caught-note
-R41,Google Play,play-policy,2026-10,,foreground-services,certain,caught-note,caught-note
-R42,Google Play,play-policy,2026-10,,play-permissions,uncertain,caught-note,caught-note
-R43,Google Play,play-policy,2026-10,,play-permissions,uncertain,partial,partial
-R44,Google Play,play-policy,2026-10,,play-permissions,uncertain,caught-note,caught-note
-R45,Google Play,play-policy,2026-11,,foreground-services,uncertain,caught-note,caught-note
-R46,Google Play,play-policy,2026-11,,foreground-services,certain,caught-note,caught-note
-R47,Google Play,play-policy,2026-11,,play-permissions,certain,caught-note,caught-note
-R48,Google Play,play-policy,2026-11,,play-permissions,uncertain,caught-note,caught-note
-R49,Google Play,play-policy,2026-11,,play-permissions,uncertain,caught-note,caught-note
-R50,Google Play,play-technical,2024-07,,play-billing,uncertain,partial,caught-blocker
-R51,Google Play,play-technical,2026-01,,target-api,certain,caught-blocker,caught-blocker
-R52,Google Play,play-technical,2026-04,,none,uncertain,no-check,no-check
-R53,Google Play,play-technical,2026-06,,wear-feature,certain,no-check,caught-blocker
-R54,Google Play,play-technical,2026-09,,play-billing,uncertain,caught-blocker,caught-due
-R55,Google Play,play-technical,2026-09,,release-build,certain,no-check,caught-blocker
-R56,Google Play,play-technical,2026-09,,target-api,certain,caught-blocker,caught-due
-R57,Google Play,play-technical,2026-09,,target-api,uncertain,caught-blocker,caught-due
-R58,Google Play,play-technical,2026-09,,target-api,uncertain,caught-blocker,caught-due
-R59,Google Play,play-technical,2026-10,,none,certain,no-check,no-check
-R60,Google Play,play-technical,2026-11,,none,certain,no-check,no-check
-R61,Google Play,play-technical,2026-11,,none,uncertain,no-check,no-check
-R62,Google Play,play-technical,2026-11,,target-api,certain,caught-blocker,caught-blocker
-R63,Google Play,play-technical,2026-11,,target-api,uncertain,caught-blocker,caught-blocker
-R64,Google Play,play-technical,2026-12,,target-api,certain,caught-blocker,caught-blocker
-R65,Google Play,play-technical,2026-12,,target-api,certain,caught-blocker,caught-blocker
-R66,Google Play,play-technical,2026-12,,target-api,certain,caught-blocker,caught-blocker
+id,refusal,store,lane,refusal_month,refusal_code,expected_check,build_match,result_070,result_071,level_071,result_090
+R01,F01,Apple,apple-other,2024-08,,app-icon,certain,no-check,no-check,no-check,missed
+R02,F02,Apple,apple-other,2026-04,,app-icon,certain,no-check,no-check,no-check,caught-blocker
+R03,F02,Apple,apple-other,2026-04,,none,certain,no-check,no-check,no-check,no-check
+R04,F03,Apple,apple-other,2026-04,,xcode-sdk,uncertain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R05,F04,Apple,apple-other,2026-06,,app-icon,uncertain,no-check,no-check,no-check,caught-blocker
+R06,F05,Apple,apple-other,2026-06,ITMS-90717,app-icon,uncertain,no-check,no-check,no-check,caught-blocker
+R07,F06,Apple,apple-other,2026-06,,xcode-sdk,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R08,F07,Apple,apple-other,2026-07,ITMS-90474,ipad-orientations,uncertain,no-check,no-check,no-check,caught-blocker
+R09,F08,Apple,apple-other,2026-08,,xcode-sdk,uncertain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R10,F09,Apple,apple-other,2026-08,,xcode-sdk,certain,partial,partial,partial,caught-blocker
+R11,F10,Apple,apple-other,2026-08,,xcode-sdk,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R12,F11,Apple,apple-other,2026-09,ITMS-90068,xcode-sdk,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R13,F12,Apple,apple-other,2026-10,,app-icon,certain,no-check,no-check,no-check,caught-blocker
+R14,F13,Apple,apple-other,2026-10,,app-icon,uncertain,no-check,no-check,no-check,caught-blocker
+R15,F14,Apple,apple-other,2026-11,ITMS-90474,ipad-orientations,certain,no-check,no-check,no-check,caught-blocker
+R16,F15,Apple,apple-other,2026-11,,none,certain,no-check,no-check,no-check,no-check
+R17,F16,Apple,apple-other,2026-12,ITMS-90474,ipad-orientations,uncertain,no-check,no-check,no-check,caught-blocker
+R18,F17,Apple,apple-other,2026-12,ITMS-90626,none,certain,no-check,no-check,no-check,no-check
+R19,F18,Apple,apple-privacy,2023-10,ITMS-90078,none,certain,no-check,no-check,no-check,no-check
+R20,F18,Apple,apple-privacy,2023-10,ITMS-90683,usage-descriptions,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R21,F19,Apple,apple-privacy,2026-05,ITMS-90683,usage-descriptions,uncertain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R22,F20,Apple,apple-privacy,2026-06,ITMS-90683,usage-descriptions,uncertain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R23,F21,Apple,apple-privacy,2026-07,ITMS-90683,usage-descriptions,uncertain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R24,F22,Apple,apple-privacy,2026-10,ITMS-90683,usage-descriptions,certain,partial,partial,partial,caught-blocker
+R25,F23,Apple,apple-privacy,2026-10,ITMS-90683,usage-descriptions,certain,caught-note,caught-note,caught-note,caught-blocker
+R26,F24,Apple,apple-privacy,2026-10,ITMS-90683,usage-descriptions,certain,caught-note,caught-note,caught-note,caught-note
+R27,F25,Apple,apple-privacy,2026-10,ITMS-90683,usage-descriptions,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R28,F26,Apple,apple-privacy,2026-11,ITMS-91054,privacy-reasons,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R29,F27,Apple,apple-privacy,2026-11,ITMS-91064,privacy-reasons,certain,caught-note,caught-note,caught-note,caught-blocker
+R30,F28,Apple,apple-privacy,2026-11,ITMS-90683,usage-descriptions,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R31,F28,Apple,apple-privacy,2026-11,ITMS-90683,usage-descriptions,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R32,F28,Apple,apple-privacy,2026-11,ITMS-90683,usage-descriptions,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R33,F29,Apple,apple-privacy,2026-12,ITMS-91061,sdk-manifests,certain,caught-note,caught-note,caught-note,caught-note
+R34,F30,Apple,apple-privacy,2026-12,ITMS-90683,usage-descriptions,uncertain,caught-note,caught-note,caught-note,caught-note
+R35,F31,Google Play,play-policy,2024-09,,play-permissions,uncertain,partial,partial,partial,partial
+R36,F32,Google Play,play-policy,2025-04,,play-permissions,uncertain,caught-note,caught-note,caught-note,caught-note
+R37,F33,Google Play,play-policy,2026-07,,play-permissions,uncertain,caught-note,caught-note,caught-note,caught-note
+R38,F34,Google Play,play-policy,2026-08,,play-permissions,uncertain,partial,partial,partial,partial
+R39,F35,Google Play,play-policy,2026-09,,play-permissions,certain,caught-note,caught-note,caught-note,caught-note
+R40,F36,Google Play,play-policy,2026-09,,play-permissions,certain,caught-note,caught-note,caught-note,caught-note
+R41,F37,Google Play,play-policy,2026-10,,foreground-services,certain,caught-note,caught-note,caught-note,caught-note
+R42,F38,Google Play,play-policy,2026-10,,play-permissions,uncertain,caught-note,caught-note,caught-note,caught-note
+R43,F38,Google Play,play-policy,2026-10,,play-permissions,uncertain,partial,partial,partial,partial
+R44,F39,Google Play,play-policy,2026-10,,play-permissions,uncertain,caught-note,caught-note,caught-note,caught-note
+R45,F40,Google Play,play-policy,2026-11,,foreground-services,uncertain,caught-note,caught-note,caught-note,caught-note
+R46,F41,Google Play,play-policy,2026-11,,foreground-services,certain,caught-note,caught-note,caught-note,caught-note
+R47,F42,Google Play,play-policy,2026-11,,play-permissions,certain,caught-note,caught-note,caught-note,caught-note
+R48,F43,Google Play,play-policy,2026-11,,play-permissions,uncertain,caught-note,caught-note,caught-note,caught-note
+R49,F43,Google Play,play-policy,2026-11,,play-permissions,uncertain,caught-note,caught-note,caught-note,caught-note
+R50,F44,Google Play,play-technical,2024-07,,play-billing,uncertain,partial,partial,partial,caught-blocker
+R51,F45,Google Play,play-technical,2026-01,,target-api,certain,caught-blocker,caught-blocker,caught-due,caught-blocker
+R52,F46,Google Play,play-technical,2026-04,,none,uncertain,no-check,no-check,no-check,no-check
+R53,F47,Google Play,play-technical,2026-06,,wear-feature,certain,no-check,no-check,no-check,caught-blocker
+R54,F48,Google Play,play-technical,2026-09,,play-billing,uncertain,caught-blocker,caught-blocker,caught-due,caught-due
+R55,F49,Google Play,play-technical,2026-09,,release-build,certain,no-check,no-check,no-check,caught-blocker
+R56,F50,Google Play,play-technical,2026-09,,target-api,certain,caught-blocker,caught-blocker,caught-due,caught-due
+R57,F48,Google Play,play-technical,2026-09,,target-api,uncertain,caught-blocker,caught-blocker,caught-due,caught-due
+R58,F51,Google Play,play-technical,2026-09,,target-api,uncertain,caught-blocker,caught-blocker,caught-due,caught-due
+R59,F52,Google Play,play-technical,2026-10,,none,certain,no-check,no-check,no-check,no-check
+R60,F53,Google Play,play-technical,2026-11,,none,certain,no-check,no-check,no-check,no-check
+R61,F54,Google Play,play-technical,2026-11,,none,uncertain,no-check,no-check,no-check,no-check
+R62,F55,Google Play,play-technical,2026-11,,target-api,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R63,F56,Google Play,play-technical,2026-11,,target-api,uncertain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R64,F57,Google Play,play-technical,2026-12,,target-api,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R65,F58,Google Play,play-technical,2026-12,,target-api,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker
+R66,F59,Google Play,play-technical,2026-12,,target-api,certain,caught-blocker,caught-blocker,caught-blocker,caught-blocker

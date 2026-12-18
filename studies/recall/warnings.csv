@@ -1,0 +1,9 @@
+id,store,lane,warning_month,warning_code,expected_check,result_071
+W1,Apple,apple-privacy,2024-03,ITMS-91053,privacy-manifest,caught-note
+W2,Apple,apple-privacy,2024-03,ITMS-91053,privacy-manifest,caught-note
+W3,Apple,apple-privacy,2024-03,ITMS-91053,privacy-manifest,caught-note
+W4,Apple,apple-privacy,2024-09,ITMS-91108,privacy-reasons,caught-blocker
+W5,Apple,apple-privacy,2026-05,ITMS-90683,usage-descriptions,caught-note
+W6,Apple,apple-privacy,2026-05,ITMS-90683,usage-descriptions,caught-blocker
+W7,Apple,apple-privacy,2026-10,ITMS-90683,usage-descriptions,caught-blocker
+W8,Apple,apple-privacy,2026-11,ITMS-90683,usage-descriptions,caught-blocker
