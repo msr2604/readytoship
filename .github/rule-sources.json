@@ -39,12 +39,15 @@
  "https://developer.apple.com/support/third-party-SDK-requirements/": "00a0914ab9a96a7ef0c2d41edfeafc957ef419baf269f579135d6fdb9d3f77a8",
  "https://developer.apple.com/support/upcoming-requirements/": "98a08983b4a084e4b6ac6399c3fc7fe37f57bdfe3570c42f9c933e468aa0616f",
  "https://docs.expo.dev/versions/latest/config/app/#orientation": "ede30bae8cec53bd4f104be07692b7c30b1e2859633dcbc5c9fe26f9d41490bb",
+ "https://github.com/androidx/androidx/commit/0c79faa8042a369e9d12f2198cf4b9263a2d54f2": "edaed8979ecd96677c6d7907429609b8ab9b1faec35d364a7073a64e16a0fd83",
  "https://github.com/ericdalling/cpap-sync-ios/pull/32": "61137ed56c70e5f95e1437365b13e42a172d2657a4d124b55a841f42c5d5c282",
  "https://github.com/facebook/fresco/releases/tag/v3.4.0": "32b24d4a080081716a3703075c0371efb755d795d173a9cfb2faba75c376d442",
  "https://github.com/flutter/website/blob/main/sites/www/content/blog/whats-new-in-flutter-3-38/index.md": "e1568b1a5fc204398549dae1d39a8ac2a04bcb4c44d6f665d0e8ddb54d70b658",
+ "https://github.com/golang/go/issues/74839": "605092d2329b66d3a3fed500f4c95633f538315c0fe4a67a218fe9b55e4fe37b",
  "https://github.com/google/conscrypt/issues/1558": "15cc9c098ed723a429c4f0dd97a405daae578136d3dfc8923c7ee5d43a8be551",
  "https://github.com/google/conscrypt/releases/tag/2.6.0": "42eaf2bd597ccd4271a405dea04e8015acc83ba08f054607eb0c5aaf7f134f61",
  "https://github.com/java-native-access/jna/blob/master/CHANGES.md": "c56c5892921a96f36ad8bc1334176beec3dd043a2862b936f33e258f6efd4bfd",
+ "https://github.com/libgdx/libgdx/issues/7690": "1764d142be15c46d1ffae77d7a1fbd74800a049cd9783b1718b82eb82d1a745e",
  "https://github.com/yattee/yattee/pull/755": "f1f7b6e1f6245b44a4099b4fcc83ff5cdf0c9fc05a03507c0eb7393a77450307",
  "https://reactnative.dev/blog/2025/01/21/version-0.77": "e136da1892655f841f4b0c9ae036c0b0b751712c64e9e4731de4d7497c96a950",
  "https://support.google.com/googleplay/android-developer/answer/10144311": "3291c737de162d637fb159c283d5561105dfa4a55f6cdf86a8c4c0df362db1dc",
@@ -71,5 +74,6 @@
  "https://support.google.com/googleplay/android-developer/answer/9888379": "f5d376d4cd9d3f0c205ece8877045504c9100765b8df3a25051b09eaf1fdb871",
  "https://support.google.com/googleplay/android-developer/answer/9893335": "ab804e8451bcddefccde9fc3871a4d146c3001f846333636e15e72a2577d508b",
  "https://support.google.com/googleplay/android-developer/answer/9898842": "204596f00869b566dc79b0f26b2715aba4462467c4631d48ef12b4983d807382",
- "https://support.google.com/googleplay/android-developer/answer/9898843": "3609483f7753d01332712f8475edb424f282b680d2329fd74d8337333e9e597f"
+ "https://support.google.com/googleplay/android-developer/answer/9898843": "3609483f7753d01332712f8475edb424f282b680d2329fd74d8337333e9e597f",
+ "https://www.zetetic.net/blog/2025/06/26/sqlcipher-for-android-16kb-page-size-support/": "86bdb5457af7ec7b94f91dc3b1c0baedc6a5e6eb223b4714b9cb815c04140b36"
 }

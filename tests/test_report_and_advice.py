@@ -82,6 +82,27 @@ def test_conscrypt_relro_finding_gets_the_upgrade_fix() -> None:
     assert found.owner == "sdk:Conscrypt" and "2.6.0" in found.fix
 
 
+def test_measured_16kb_fixes_name_the_owner_and_release() -> None:
+    enrich = advice.advisor([])
+    cases = {
+        "libimage_processing_util_jni.so": ("sdk:CameraX", "1.4.0"),
+        "libsqlcipher.so": ("sdk:SQLCipher", "sqlcipher-android 4.6.1"),
+        "libgdx.so": ("sdk:libGDX", "1.13.0"),
+        "libgojni.so": ("ndk", "NDK r28+"),
+    }
+    for name, (owner, version) in cases.items():
+        lib = f"lib/arm64-v8a/{name}"
+        load = (Evidence("elf", "LOAD segment aligned to 4096 bytes, need 16384", lib),)
+        found = enrich(Finding("16kb-pages", Level.DUE, lib, "t", evidence=load))
+        assert found.owner == owner and version in found.fix, name
+        # The same file at an unaligned zip offset is the app's packaging, not the library's.
+        offset = (Evidence("zip", "data offset 1234 is not 16384-aligned", lib),)
+        assert enrich(Finding("16kb-pages", Level.DUE, lib, "t", evidence=offset)).owner == "app"
+    jna = "lib/x86_64/libjnidispatch.so"
+    relro = (Evidence("elf", "GNU_RELRO ends at 0x203000, not a multiple of 0x4000"),)
+    assert "5.17.0" in enrich(Finding("16kb-pages", Level.DUE, jna, "t", evidence=relro)).fix
+
+
 def test_every_known_fix_cites_a_source() -> None:
     for fix in advice.load_fixes():
         assert fix.source.startswith("https://"), fix

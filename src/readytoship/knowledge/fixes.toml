@@ -12,7 +12,7 @@ check = "16kb-pages"
 evidence = "LOAD segment"
 subject_glob = "*/libc++_shared.so"
 owner = "ndk"
-text = "libc++_shared.so comes from the NDK; NDKs r26 and lower ship some unaligned copies. Rebuild with NDK r28+, which builds 16 KB aligned by default."
+text = "libc++_shared.so is the NDK's C++ runtime; NDKs r26 and lower ship some unaligned copies. Rebuild with NDK r28+, which builds 16 KB aligned by default. If your own build has no native code, the archive of a dependency bundles this copy: update that dependency."
 source = "https://developer.android.com/guide/practices/page-sizes"
 inferred = true
 
@@ -55,7 +55,7 @@ check = "16kb-pages"
 evidence = "LOAD segment"
 subject_glob = "*/libconscrypt_jni.so"
 owner = "sdk:Conscrypt"
-text = "Upgrade conscrypt-android to 2.6.0 or newer, which is 16 KB aligned."
+text = "Upgrade conscrypt-android to 2.6.0 or newer, which is 16 KB aligned and also has the GNU_RELRO layout that 2.5.3 lacks."
 source = "https://github.com/google/conscrypt/releases/tag/2.6.0"
 
 [[fix]]
@@ -73,6 +73,48 @@ subject_glob = "*/libjnidispatch.so"
 owner = "sdk:JNA"
 text = "Upgrade JNA to 5.17.0 or newer (16 KB fixes in 5.16.0 and 5.17.0)."
 source = "https://github.com/java-native-access/jna/blob/master/CHANGES.md"
+
+[[fix]]
+check = "16kb-pages"
+evidence = "GNU_RELRO"
+subject_glob = "*/libjnidispatch.so"
+owner = "sdk:JNA"
+text = "Upgrade JNA to 5.17.0 or newer. Version 5.16.0 is 16 KB aligned but its GNU_RELRO segment shares a page with writable data; 5.17.0 has the second part of JNA's 16 KB fix."
+source = "https://github.com/java-native-access/jna/blob/master/CHANGES.md"
+inferred = true
+
+[[fix]]
+check = "16kb-pages"
+evidence = "LOAD segment"
+subject_glob = "*/libimage_processing_util_jni.so"
+owner = "sdk:CameraX"
+text = "Upgrade CameraX (androidx.camera) to 1.4.0 or newer, the first stable release with the change that aligns its native library to 16 KB."
+source = "https://github.com/androidx/androidx/commit/0c79faa8042a369e9d12f2198cf4b9263a2d54f2"
+inferred = true
+
+[[fix]]
+check = "16kb-pages"
+evidence = "LOAD segment"
+subject_glob = "*/libsqlcipher.so"
+owner = "sdk:SQLCipher"
+text = "Move to net.zetetic:sqlcipher-android 4.6.1 or newer, which supports 16 KB pages. The older android-database-sqlcipher package is end-of-life and has no free release with 16 KB support, so this is a migration to the new library."
+source = "https://www.zetetic.net/blog/2025/06/26/sqlcipher-for-android-16kb-page-size-support/"
+
+[[fix]]
+check = "16kb-pages"
+evidence = "LOAD segment"
+subject_glob = "*/libgdx.so"
+owner = "sdk:libGDX"
+text = "Upgrade libGDX to 1.13.0 or newer, which supports 16 KB pages."
+source = "https://github.com/libgdx/libgdx/issues/7690"
+
+[[fix]]
+check = "16kb-pages"
+evidence = "LOAD segment"
+subject_glob = "*/libgojni.so"
+owner = "ndk"
+text = "libgojni.so holds your Go code, built by gomobile with the NDK you have installed. Rebuild it with NDK r28+; the Go team found that this fixes the alignment."
+source = "https://github.com/golang/go/issues/74839"
 
 [[fix]]
 check = "large-screens"
