@@ -4,6 +4,21 @@ All notable changes to readytoship are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org) as described in [docs/versioning.md](docs/versioning.md).
 
+## Unreleased
+
+### Added
+
+- `16kb-pages` fix advice for libraries that failed in a study of Google Play apps: ML Kit's
+  barcode scanner (`barcode-scanning` 17.3.0), OpenCV (4.11.0), and the NDK's old STLport and
+  GNU libstdc++ runtimes (rebuild against libc++ with NDK r28+). SQLCipher's `GNU_RELRO`
+  finding points to `sqlcipher-android` 4.19.1, the first release linked with
+  `-z common-page-size=16384`.
+
+### Changed
+
+- More of React Native's own libraries (`libfabricjni.so`, `librrc_*.so`, `libhermes_executor.so`
+  and others) are attributed to React Native, with its 0.77 fix, instead of to the app.
+
 ## 0.9.3 - 2026-12-18
 
 More 16 KB findings now name the library's owner and the release that fixes it.
