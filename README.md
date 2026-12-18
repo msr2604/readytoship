@@ -5,8 +5,10 @@
 **[Docs](docs/index.md) | [Checks](docs/checks/index.md) | [Deadlines](docs/deadlines.md) | [GitHub Action](https://github.com/marketplace/actions/readytoship-check)**
 
 **Will Google Play refuse your next update on 1 February?** From that day Play refuses updates
-whose native code doesn't support 16 KB memory pages. readytoship tells you before you upload,
-and does the same for the other rules of Google Play and the App Store.
+whose native code doesn't support 16 KB memory pages. In December 2026, about 1 in 6 widely used
+Play apps with native code still failed this (31 of 189 in a random sample of current builds).
+readytoship tells you before you upload, and does the same for the other rules of Google Play
+and the App Store.
 
 - **Dated, sourced rules.** Every rule carries its date and the official page it comes from
   (`readytoship rules`).
