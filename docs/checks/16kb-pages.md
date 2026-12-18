@@ -43,10 +43,10 @@ Build native code with NDK r28 or newer, or link with `-Wl,-z,max-page-size=1638
 
 ## References
 
-- <https://developer.android.com/guide/practices/page-sizes> (checked 2026-12-15)
-- <https://android-developers.googleblog.com/2025/05/prepare-play-apps-for-devices-with-16kb-page-size.html> (checked 2026-12-15)
-- <https://support.google.com/googleplay/android-developer/answer/17492799> (checked 2026-12-15)
-- <https://developer.android.com/google/play/requirements/64-bit> (checked 2026-12-15)
-- <https://support.google.com/googleplay/android-developer/answer/17492799> (checked 2026-12-15)
+- <https://developer.android.com/guide/practices/page-sizes> (checked 2026-12-18)
+- <https://android-developers.googleblog.com/2025/05/prepare-play-apps-for-devices-with-16kb-page-size.html> (checked 2026-12-18)
+- <https://support.google.com/googleplay/android-developer/answer/17492799> (checked 2026-12-18)
+- <https://developer.android.com/google/play/requirements/64-bit> (checked 2026-12-18)
+- <https://support.google.com/googleplay/android-developer/answer/17492799> (checked 2026-12-18)
 
 Also: `readytoship explain 16kb-pages`.

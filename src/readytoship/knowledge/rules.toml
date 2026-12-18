@@ -68,7 +68,7 @@ new_apps_source = "https://android-developers.googleblog.com/2025/05/prepare-pla
 form_factor_deadlines = { tv = 2026-08-01, wear = 2026-09-15 }
 form_factors_source = "https://support.google.com/googleplay/android-developer/answer/17492799"
 source = "https://developer.android.com/guide/practices/page-sizes"
-checked = 2026-12-15
+checked = 2026-12-18
 
 [android.native_64bit]
 # "For each native 32-bit architecture you support you must include the corresponding 64-bit
@@ -80,7 +80,7 @@ since = { phone = 2019-08-01, tv = 2026-08-01, wear = 2026-09-15 }
 form_factors_source = "https://support.google.com/googleplay/android-developer/answer/17492799"
 exempt_max_sdk = 27
 source = "https://developer.android.com/google/play/requirements/64-bit"
-checked = 2026-12-15
+checked = 2026-12-18
 
 [android.play_billing]
 # "All new apps and updates to existing apps must use Billing Library version 8 or later", with
@@ -99,7 +99,7 @@ next_version = 9
 next_deadline = 2027-08-31
 next_extension_until = 2027-11-01
 source = "https://developer.android.com/google/play/billing/deprecation-faq"
-checked = 2026-12-15
+checked = 2026-12-18
 
 [android.exported]
 # An activity, service or receiver with an intent filter must set android:exported in apps that
@@ -116,7 +116,7 @@ enforced_from_target = 35
 opt_out_removed_at_target = 36
 source = "https://developer.android.com/reference/android/R.attr#windowOptOutEdgeToEdgeEnforcement"
 android16_source = "https://developer.android.com/about/versions/16/behavior-changes-16"
-checked = 2026-12-15
+checked = 2026-12-18
 
 [android.release_build]
 # App stores don't accept apps marked debuggable (stated on the network security config page,
@@ -161,7 +161,7 @@ play_adaptive_since = 2027-04-30   # "April 2027": Google gives the month; the d
 play_games_since = 2027-08-31      # "August 2027", likewise
 play_source = "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards"
 play_games_source = "https://developer.android.com/blog/posts/elevating-game-quality-foldables-large-screens-google-play"
-checked = 2026-12-15
+checked = 2026-12-18
 
 [android.foreground_services]
 # Apps that target API 34+ must give each foreground service a type and request the matching

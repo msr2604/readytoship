@@ -41,7 +41,7 @@ Update `com.android.billingclient:billing`, or the SDK that brings it in, and fo
 
 ## References
 
-- <https://developer.android.com/google/play/billing/deprecation-faq> (checked 2026-12-15)
+- <https://developer.android.com/google/play/billing/deprecation-faq> (checked 2026-12-18)
 - <https://support.google.com/googleplay/android-developer/answer/11926878> (checked 2026-12-16)
 - <https://developer.android.com/blog/posts/google-play-adaptive-quality-standards> (checked 2026-12-16)
 
