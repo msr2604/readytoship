@@ -6,6 +6,10 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.9.5 - 2026-12-20
+
+Two checks for Google Play's 2027 technical quality requirements.
+
 ### Added
 
 - `dex-optimization`: Google Play requires apps with more than 10 MB of DEX code (games: 50 MB)
