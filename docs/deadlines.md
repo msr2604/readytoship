@@ -20,11 +20,14 @@ to **blocker** when a date passes.
 | 2026-08-31 | Google Play | Android XR apps must target API 34 | [`target-api`](checks/target-api.md) |
 | 2026-09-09 | App Store | Uploads must set a minimum iOS version of 13.0 or later | [`xcode-sdk`](checks/xcode-sdk.md) |
 | 2026-09-15 | Google Play | Wear OS apps and updates must ship a 64-bit version of 32-bit native code and, if they target API 35 or higher, support 16 KB pages | [`16kb-pages`](checks/16kb-pages.md) |
+| 2026-09-30 | Google Play | Last day for Block Store to be in production to count for sign-in restoration | [`sign-in-restore`](checks/sign-in-restore.md) |
 | 2026-11-01 | Google Play | Extensions to the API 36 requirement end | [`target-api`](checks/target-api.md) |
 | 2027-01-27 | Google Play | New limits on `ACCESS_FINE_LOCATION` and `READ_CONTACTS`: use the system's picker or button where it works, or complete a Play Console declaration | [`play-permissions`](checks/play-permissions.md) |
 | 2027-02-01 | Google Play | Updates without 16 KB page support are refused | [`16kb-pages`](checks/16kb-pages.md) |
+| 2027-02-15 | Google Play | Apps with more than 10 MB of DEX code (games: 50 MB) need at least 25% each for obfuscation, optimization and shrinking | [`dex-optimization`](checks/dex-optimization.md) |
 | 2027-04 | App Store | Uploads need the iOS 27 SDK (and the tvOS, visionOS and watchOS 27 SDKs) and a minimum iOS version of 15.0 or later | [`xcode-sdk`](checks/xcode-sdk.md) |
 | 2027-04 | Google Play | New apps and updates must meet adaptive quality Tier 3 on foldables (no letterboxing); apps and games need 3 foldable screenshots | [`large-screens`](checks/large-screens.md) |
+| 2027-04 | Google Play | Phone and tablet apps with sign-in must restore it on a new device (Restore Credentials API) | [`sign-in-restore`](checks/sign-in-restore.md) |
 | 2027-08-25 | Google Play | New limits on `MANAGE_CONTACTS` and `ACCESS_LOCAL_NETWORK`: use the system's picker or button where it works, or complete a Play Console declaration | [`play-permissions`](checks/play-permissions.md) |
 | 2027-08-31 | Google Play | Apps with Play Billing must use version 9 of the library or later (extensions to 2027-11-01) | [`play-billing`](checks/play-billing.md) |
 | 2027-08 | Google Play | New apps and updates must target API 37 | [`target-api`](checks/target-api.md) |

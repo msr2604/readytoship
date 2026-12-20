@@ -200,3 +200,44 @@ def with_signing_block(path: Path, block: bytes) -> Path:
     struct.pack_into("<I", tail, eocd - cd_offset + 16, cd_offset + len(block))
     path.write_bytes(data[:cd_offset] + block + bytes(tail))
     return path
+
+
+# --- DEX files ------------------------------------------------------------------------------
+
+
+def dex(classes: tuple[str, ...] = (), markers: tuple[str, ...] = (), pad: int = 0) -> bytes:
+    """A DEX file that defines `classes` (dotted names) and holds the marker strings given
+    (such as '~~R8{"backend":"dex","compilation-mode":"release"}'), padded with `pad` bytes."""
+    strings = sorted({f"L{c.replace('.', '/')};" for c in classes} | set(markers))
+    index = {s: i for i, s in enumerate(strings)}
+    descriptors = sorted(f"L{c.replace('.', '/')};" for c in set(classes))
+    header = 0x70
+    string_ids_off = header
+    type_ids_off = string_ids_off + 4 * len(strings)
+    class_defs_off = type_ids_off + 4 * len(descriptors)
+    data_off = class_defs_off + 32 * len(descriptors)
+    data = bytearray()
+    offsets = []
+    for s in strings:
+        offsets.append(data_off + len(data))
+        raw = s.encode()
+        data += _uleb(len(s)) + raw + b"\0"
+    out = bytearray(header)
+    out[:8] = b"dex\n035\0"
+    struct.pack_into(
+        "<IIII", out, 0x38, len(strings), string_ids_off, len(descriptors), type_ids_off
+    )
+    struct.pack_into("<II", out, 0x60, len(descriptors), class_defs_off)
+    out += b"".join(struct.pack("<I", o) for o in offsets)
+    out += b"".join(struct.pack("<I", index[d]) for d in descriptors)
+    out += b"".join(struct.pack("<I", i) + b"\0" * 28 for i in range(len(descriptors)))
+    out += data + b"\0" * pad
+    return bytes(out)
+
+
+def _uleb(n: int) -> bytes:
+    return _varint(n)
+
+
+R8 = '~~R8{"backend":"dex","compilation-mode":"release","min-api":24}'
+D8 = '~~D8{"backend":"dex","compilation-mode":"release","min-api":24}'

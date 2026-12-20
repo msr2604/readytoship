@@ -6,6 +6,8 @@ refused or skipped, and libraries are read only as far as their ELF headers.
 
 from __future__ import annotations
 
+import contextlib
+import re
 import struct
 import zipfile
 import zlib
@@ -17,10 +19,13 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from readytoship.android import manifest as manifest_mod
-from readytoship.android.formats import arsc, axml, bundle, elf, signing
+from readytoship.android.formats import arsc, axml, bundle, dex, elf, signing
 from readytoship.android.model import (
     AndroidApp,
+    Dex,
+    DexMarker,
     Manifest,
+    MavenLibrary,
     NativeLib,
     NetworkConfig,
     SharedPaths,
@@ -41,6 +46,14 @@ MANIFEST_MAX = 16 * 1024 * 1024
 RESOURCES_MAX = 64 * 1024 * 1024
 DEPENDENCIES_MAX = 4 * 1024 * 1024
 _DEPENDENCIES = "BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb"
+_MAPPING = "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map"
+# A DEX file is read whole to list its classes, one at a time; real ones stay under 64 MiB.
+DEX_MAX = 128 * 1024 * 1024
+VERSION_FILE_MAX = 1024  # a library's version file holds one line or two
+LIBRARY_FILES_MAX = 5000  # version files read in one archive; real apps have a few hundred
+_DEX = re.compile(r"classes[0-9]*\.dex")
+_VERSION_FILE = re.compile(r"META-INF/([^/_]+)_([^/]+)\.version")
+_PROPERTIES = re.compile(r"([^/]+)\.properties")
 
 
 def load(paths: Sequence[Path]) -> AndroidApp:
@@ -73,8 +86,10 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
     split_styles: list[arsc.StyleTable] = []
     configs = _XmlConfigs()
     signers: tuple[Signer, ...] = ()
+    code = _Code()
     for path in paths:
         with _open_zip(path) as zf, path.open("rb") as raw:
+            code.scan(zf, "")
             data = _read(zf, "AndroidManifest.xml", MANIFEST_MAX)
             table = _styles(zf, _ARSC)
             manifest = _manifest(path, partial(axml.parse, data), table)
@@ -108,6 +123,8 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
         network_configs=tuple(configs.network),
         shared_paths=tuple(configs.paths),
         signers=signers,
+        dex=code.dex(),
+        libraries=code.libraries(),
     )
 
 
@@ -164,6 +181,14 @@ def load_bundle(path: Path) -> AndroidApp:
         configs = _XmlConfigs()
         configs.scan(zf, "base/res/", bundle.read_xml)
         signers = _jar_signers(zf)
+        code = _Code()
+        modules = {name.split("/")[0] for name in zf.namelist() if name.count("/") >= 2}
+        for module in sorted(modules - {"BUNDLE-METADATA", "META-INF"}):
+            code.scan(zf, f"{module}/", bundle_module=True)
+        code.mapping = _MAPPING in zf.namelist()
+        if listed is not None:
+            with contextlib.suppress(bundle.ProtoError):  # checks only lose the names
+                code.add_listed(bundle.dependencies(listed).libraries)
     return AndroidApp(
         (path,),
         manifest,
@@ -177,7 +202,93 @@ def load_bundle(path: Path) -> AndroidApp:
         network_configs=tuple(configs.network),
         shared_paths=tuple(configs.paths),
         signers=signers,
+        dex=code.dex(),
+        libraries=code.libraries(),
     )
+
+
+class _Code:
+    """Collects the DEX files and library version files of the archives or modules scanned."""
+
+    def __init__(self) -> None:
+        self.files = self.size = self.unread = self.classes = self.short = 0
+        self.markers: dict[DexMarker, None] = {}
+        self.mapping = False
+        self._libraries: dict[tuple[str, str], MavenLibrary] = {}
+        self._listed: dict[tuple[str, str], MavenLibrary] = {}
+
+    def scan(self, zf: zipfile.ZipFile, prefix: str, bundle_module: bool = False) -> None:
+        """An APK's entries (prefix ""), or one bundle module's: <module>/dex/ and
+        <module>/root/, which bundletool puts at the APK's root."""
+        dex_dir = f"{prefix}dex/" if bundle_module else prefix
+        root = f"{prefix}root/" if bundle_module else prefix
+        version_files = 0
+        for info in zf.infolist():
+            name = info.filename
+            if name.startswith(dex_dir) and _DEX.fullmatch(name[len(dex_dir) :]):
+                self._add_dex(zf, info)
+            elif name.startswith(root) and version_files < LIBRARY_FILES_MAX:
+                rest = name[len(root) :]
+                found = _VERSION_FILE.fullmatch(rest) or _PROPERTIES.fullmatch(rest)
+                if found and info.file_size <= VERSION_FILE_MAX:
+                    version_files += 1
+                    self._add_version_file(found, zf.read(info))
+
+    def _add_dex(self, zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> None:
+        self.files += 1
+        self.size += info.file_size
+        if info.file_size > DEX_MAX:
+            self.unread += 1
+            return
+        try:
+            parsed = dex.parse(_read(zf, info.filename, DEX_MAX))
+        except dex.DexError:
+            self.unread += 1
+            return
+        self.markers.update(dict.fromkeys(parsed.markers))
+        self.classes += len(parsed.classes)
+        self.short += sum(map(dex.is_short_name, parsed.classes))
+
+    def _add_version_file(self, found: re.Match[str], data: bytes) -> None:
+        text = data.decode("utf-8", "replace")
+        if found.re is _VERSION_FILE:
+            group, artifact, version = found[1], found[2], text.strip()
+        else:  # play-services-*.properties, firebase-*.properties: version=..., client=...
+            values = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+            artifact = values.get("client", found[1]).strip()
+            version = values.get("version", "").strip()
+            group = (
+                "com.google.android.gms"
+                if artifact.startswith("play-services")
+                else "com.google.firebase"
+                if artifact.startswith("firebase-")
+                else ""
+            )
+        if artifact and len(version) <= 100:
+            self._libraries.setdefault((group, artifact), MavenLibrary(group, artifact, version))
+
+    def add_listed(self, libraries: Sequence[MavenLibrary]) -> None:
+        for lib in libraries:
+            if lib.artifact:
+                self._listed.setdefault((lib.group, lib.artifact), lib)
+
+    def dex(self) -> Dex:
+        return Dex(
+            self.files,
+            self.size,
+            self.unread,
+            frozenset(self.markers),
+            self.classes,
+            self.short,
+            self.mapping,
+        )
+
+    def libraries(self) -> tuple[MavenLibrary, ...]:
+        """The bundle's own list first; version files add what it doesn't name."""
+        merged = dict(self._listed)
+        for key, lib in self._libraries.items():
+            merged.setdefault(key, lib)
+        return tuple(sorted(merged.values(), key=lambda lib: (lib.group, lib.artifact)))
 
 
 SIGNATURE_MAX = 1024 * 1024  # a JAR signature block; real ones are a few KB
@@ -411,7 +522,7 @@ def _resolve_bools(root: axml.Element, table: arsc.StyleTable) -> None:
 
 # What the loader reads from an archive: manifests and other compiled XML, resource tables,
 # BundleConfig.pb and native libraries.
-_READ = (".xml", ".arsc", ".pb", ".so")
+_READ = (".xml", ".arsc", ".pb", ".so", ".dex", ".version", ".properties")
 
 
 def _open_zip(path: Path) -> zipfile.ZipFile:

@@ -101,6 +101,49 @@ next_extension_until = 2027-11-01
 source = "https://developer.android.com/google/play/billing/deprecation-faq"
 checked = 2026-12-18
 
+[android.dex_optimization]
+# Play Console technical quality requirements: "Beginning February 15, 2027", eligible apps and
+# games must meet DEX code optimization thresholds: at least 25% each for obfuscation,
+# optimization and shrinking, as Play Console's App bundle explorer measures them for each
+# uploaded bundle ("We only evaluate numbers that are available"). Eligible: apps with more
+# than 10 MB of DEX code, games with more than 50 MB. R8 is recommended, not required.
+# Enforcement may reduce visibility, limit updates or pause new installs.
+since = 2027-02-15
+min_percent = 25
+app_bytes = 10_000_000
+game_bytes = 50_000_000
+source = "https://support.google.com/googleplay/android-developer/answer/17492799"
+checked = 2026-12-20
+
+[android.sign_in_restore]
+# Play Console technical quality requirements: "From April 2027", phone and tablet apps that
+# support user sign-in must support Zero-Tap Sign-In restoration when a user moves to a new
+# device, with the Restore Credentials API of Credential Manager ("available in version 1.5.0
+# and higher" of androidx.credentials, on Android 9 and later). Block Store counts only for apps
+# that had it "in production on or before September 30, 2026". Games are out of scope;
+# permanently private and enterprise (MDM) apps are exempt, and some regulated apps may be.
+since = 2027-04-30   # "April 2027": Google gives the month; the day is assumed
+block_store_until = 2026-09-30
+restore_library = "androidx.credentials:credentials"
+restore_from_version = "1.5.0"
+block_store_library = "com.google.android.gms:play-services-auth-blockstore"
+# Libraries whose presence means the app most likely signs users in.
+sign_in_libraries = [
+  "androidx.credentials:credentials",
+  "com.google.android.libraries.identity.googleid:googleid",
+  "com.google.android.gms:play-services-auth",
+  "com.google.firebase:firebase-auth",
+  "com.firebaseui:firebase-ui-auth",
+  "net.openid:appauth",
+  "com.facebook.android:facebook-login",
+  "com.auth0.android:auth0",
+  "com.microsoft.identity.client:msal",
+  "com.amplifyframework:aws-auth-cognito",
+]
+source = "https://support.google.com/googleplay/android-developer/answer/17492799"
+api_source = "https://developer.android.com/identity/sign-in/restore-credentials-implementation"
+checked = 2026-12-20
+
 [android.exported]
 # An activity, service or receiver with an intent filter must set android:exported in apps that
 # target API 31+, or the app can't be installed on Android 12 and later.

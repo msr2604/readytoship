@@ -40,7 +40,7 @@ uv fetches Python 3.12 if you don't have it. No other dependencies.
 ## What it checks
 
 <!-- checks:start -->
-21 checks: 10 for Android, 11 for iOS.
+23 checks: 12 for Android, 11 for iOS.
 
 | Android | iOS |
 |---|---|
@@ -54,7 +54,8 @@ uv fetches Python 3.12 if you don't have it. No other dependencies.
 | [Components with intent filters set android:exported](docs/checks/exported-components.md) | [Listed third-party SDKs ship privacy manifests](docs/checks/sdk-manifests.md) |
 | [Play Billing Library is a supported version](docs/checks/play-billing.md) | [Works without UIDesignRequiresCompatibility](docs/checks/liquid-glass.md) |
 | [Only Wear OS apps declare the watch feature](docs/checks/wear-feature.md) | [Works when iPhone and iPad windows are resized](docs/checks/ipad-multitasking.md) |
-|  | [No code uses UIWebView](docs/checks/uiwebview.md) |
+| [Large DEX code is shrunk, optimized and obfuscated](docs/checks/dex-optimization.md) | [No code uses UIWebView](docs/checks/uiwebview.md) |
+| [Sign-in is restored on a new device](docs/checks/sign-in-restore.md) |  |
 <!-- checks:end -->
 
 Each check links to the Google or Apple page its rule comes from. When a problem comes from
