@@ -6,6 +6,10 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.9.6 - 2026-12-20
+
+Wording fixes for the two 2027 Google Play checks.
+
 ### Fixed
 
 - `dex-optimization` and `sign-in-restore` described Google's enforcement with words Google
