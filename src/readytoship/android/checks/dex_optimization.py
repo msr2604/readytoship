@@ -27,7 +27,7 @@ DOC = CheckDoc(
     why="From {android.dex_optimization.since}, Google Play requires apps with more than 10 MB "
     "of DEX code (games: 50 MB) to reach at least {android.dex_optimization.min_percent}% each "
     "for obfuscation, optimization and shrinking, as Play Console measures them. Apps that "
-    "don't may lose visibility, have updates limited or new installs paused. R8 does all three.",
+    "don't meet it may see their visibility and publishing capabilities affected. R8 does all three.",
     fix="Turn on R8 for the release build (`isMinifyEnabled = true`, with "
     "`proguard-android-optimize.txt`) and don't turn off obfuscation (`-dontobfuscate`). "
     "Check the numbers for each upload in Play Console's App bundle explorer.",
@@ -39,6 +39,8 @@ DOC = CheckDoc(
         "Google measures the three percentages in Play Console for each uploaded bundle; "
         "readytoship can't compute them. It reports apps that R8 didn't build, or built with "
         "obfuscation turned off, which can't reach them.",
+        "R8 is recommended, not required. ProGuard or DexGuard output that D8 then converts "
+        "carries only a D8 marker, so such an app is reported as built without R8.",
         "An app R8 built with obfuscation on is reported as OK, although Google's numbers may "
         "still fall short, for example when keep rules keep most of the code.",
         "The size counts uncompressed DEX files of all modules given; a split APK set needs "
@@ -110,8 +112,8 @@ class DexOptimization:
         level = Level.BLOCKER if started else Level.DUE
         when = f"since {rule['since']}" if started else f"from {rule['since']}"
         consequence = (
-            "Apps that don't meet it may lose visibility on Google Play, have updates limited or "
-            "new installs paused."
+            "Google says missing it may affect the app's visibility and publishing "
+            "capabilities on Google Play."
         )
         if not dex.built_by_r8:
             return finding(

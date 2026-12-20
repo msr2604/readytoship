@@ -6,6 +6,17 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- `dex-optimization` and `sign-in-restore` described Google's enforcement with words Google
+  doesn't use (limited updates, paused installs); they now quote Google: missing a requirement
+  may affect the app's visibility and publishing capabilities.
+- `sign-in-restore` says "April 2027" instead of an assumed day, and reports the rule as coming
+  until April is over, like other rules where Google gives only the month. Its fix advice now
+  mentions restoring in the background from `BackupAgent.onRestoreFinished()`.
+- `dex-optimization` lists ProGuard or DexGuard builds as a limitation, and the rule data now
+  links the page with the thresholds.
+
 ## 0.9.5 - 2026-12-20
 
 Two checks for Google Play's 2027 technical quality requirements.

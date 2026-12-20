@@ -160,6 +160,13 @@ def test_sign_in_without_restore_is_due_then_a_blocker(tmp_path: Path, ctx: Ctx)
     assert after.level is Level.BLOCKER
 
 
+def test_sign_in_restore_is_due_all_of_april(tmp_path: Path, ctx: Ctx) -> None:
+    """Google gave the month only, so it's coming until April is over, and says so."""
+    app = load([_apk(tmp_path, _properties("firebase-auth", "23.1.0"))])
+    [f] = SignInRestore().run(app, ctx(date(2027, 4, 30)))
+    assert f.level is Level.DUE and "from April 2027" in f.title and "2027-04-30" not in f.title
+
+
 def test_old_credential_manager_cant_restore(tmp_path: Path, ctx: Ctx) -> None:
     app = load([_apk(tmp_path, _version_file("androidx.credentials:credentials:1.3.0"))])
     [f] = SignInRestore().run(app, ctx(BEFORE))
