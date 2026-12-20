@@ -6,6 +6,10 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.9.4 - 2026-12-20
+
+More 16 KB fix advice, from a study of current Google Play apps.
+
 ### Added
 
 - `16kb-pages` fix advice for libraries that failed in a study of Google Play apps: ML Kit's
