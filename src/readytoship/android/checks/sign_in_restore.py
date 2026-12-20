@@ -6,6 +6,7 @@ import re
 
 from readytoship.android.model import AndroidApp, FormFactor, MavenLibrary
 from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
+from readytoship.core.rulebook import month_end
 
 DOC = CheckDoc(
     reads=("Library versions",),
@@ -14,19 +15,21 @@ DOC = CheckDoc(
     "libraries that can restore sign-in: `androidx.credentials` "
     "{android.sign_in_restore.restore_from_version} or later (the Restore Credentials API) "
     "and Block Store.",
-    why="From {android.sign_in_restore.since}, Google Play requires phone and tablet apps that "
+    why="From April 2027, Google Play requires phone and tablet apps that "
     "support sign-in to keep users signed in when they move to a new device, with the Restore "
     "Credentials API. Block Store counts only for apps that had it in production on or before "
     "{android.sign_in_restore.block_store_until}. Games are out of scope.",
     fix="Add `androidx.credentials` {android.sign_in_restore.restore_from_version} or later, "
-    "create a restore credential when the user signs in, and read it on the first launch on a "
-    "new device. See Google's Restore Credentials guide.",
+    "create a restore credential when the user signs in, and restore it on the new device "
+    "(Google's guide recommends doing it in the background from "
+    "`BackupAgent.onRestoreFinished()`). See Google's Restore Credentials guide.",
     example="""DUE: the store will refuse it later
 
   Signs users in (com.google.firebase:firebase-auth) but has no library that can restore
-  sign-in on a new device; Google Play needs this from 2027-04-30.  [sign-in-restore]""",
+  sign-in on a new device; Google Play needs this from April 2027.  [sign-in-restore]""",
     limitations=(
-        "Google gives the month (April 2027), not the day; readytoship assumes its last day.",
+        "Google gives the month (April 2027), not the day. readytoship reports it as coming "
+        "until April is over, so plan for the start of April.",
         "It sees libraries, not calls: an app that has the Restore Credentials API may still "
         "not create a restore credential, so that case is a note.",
         "An App Bundle lists all of its libraries. An APK names only those that leave a "
@@ -95,23 +98,26 @@ class SignInRestore:
                 Level.NOTE,
                 f"Restores sign-in with Block Store ({block_store.coordinate}); Google Play "
                 f"accepts it only if it was in production by {rule['block_store_until']}.",
-                f"From {rule['since']}, Google Play requires the Restore Credentials API for "
+                f"From {rule['since']:%B %Y}, Google Play requires the Restore Credentials API for "
                 "sign-in restoration; Block Store counts only for apps that already used it.",
                 f"If Block Store went live after {rule['block_store_until']}, add the Restore "
                 f"Credentials API (androidx.credentials {rule['restore_from_version']} or later).",
                 (block_store,),
             )
-        started = ctx.today >= rule["since"]
+        started = ctx.today > month_end(rule["since"])  # Google gave the month only
         return finding(
             Level.BLOCKER if started else Level.DUE,
             f"Signs users in ({names}) but has no library that can restore sign-in on a new "
-            f"device; Google Play needs this {'since' if started else 'from'} {rule['since']}.",
+            f"device; Google Play needs this {'since' if started else 'from'} "
+            f"{rule['since']:%B %Y}"
+            + ("." if started else " (Google gave the month, not the day)."),
             "Google Play requires phone and tablet apps that support sign-in to restore it on a "
-            "new device with the Restore Credentials API. Apps that don't may lose visibility, "
-            "have updates limited or new installs paused. Private, enterprise (MDM) and some "
+            "new device with the Restore Credentials API; Google says missing it can affect the "
+            "app's visibility and publishing capabilities. Private, enterprise (MDM) and some "
             "regulated apps are exempt.",
             f"Add androidx.credentials {rule['restore_from_version']} or later, create a restore "
-            "credential when the user signs in, and read it on the first launch on a new device.",
+            "credential when the user signs in, and restore it on the new device (in the background "
+            "from BackupAgent.onRestoreFinished(), or on first launch).",
             sign_in,
         )
 

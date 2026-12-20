@@ -17,7 +17,7 @@ Looks for sign-in libraries (Credential Manager, Sign in with Google, Firebase A
 
 ## Why it matters
 
-From 2027-04-30, Google Play requires phone and tablet apps that support sign-in to keep users signed in when they move to a new device, with the Restore Credentials API. Block Store counts only for apps that had it in production on or before 2026-09-30. Games are out of scope.
+From April 2027, Google Play requires phone and tablet apps that support sign-in to keep users signed in when they move to a new device, with the Restore Credentials API. Block Store counts only for apps that had it in production on or before 2026-09-30. Games are out of scope.
 
 ## Example
 
@@ -25,16 +25,16 @@ From 2027-04-30, Google Play requires phone and tablet apps that support sign-in
 DUE: the store will refuse it later
 
   Signs users in (com.google.firebase:firebase-auth) but has no library that can restore
-  sign-in on a new device; Google Play needs this from 2027-04-30.  [sign-in-restore]
+  sign-in on a new device; Google Play needs this from April 2027.  [sign-in-restore]
 ```
 
 ## How to fix
 
-Add `androidx.credentials` 1.5.0 or later, create a restore credential when the user signs in, and read it on the first launch on a new device. See Google's Restore Credentials guide.
+Add `androidx.credentials` 1.5.0 or later, create a restore credential when the user signs in, and restore it on the new device (Google's guide recommends doing it in the background from `BackupAgent.onRestoreFinished()`). See Google's Restore Credentials guide.
 
 ## Limitations
 
-- Google gives the month (April 2027), not the day; readytoship assumes its last day.
+- Google gives the month (April 2027), not the day. readytoship reports it as coming until April is over, so plan for the start of April.
 - It sees libraries, not calls: an app that has the Restore Credentials API may still not create a restore credential, so that case is a note.
 - An App Bundle lists all of its libraries. An APK names only those that leave a version file (AndroidX, Google Play services, Firebase), so other sign-in libraries in an APK go unseen.
 - A library that can sign users in doesn't prove the app does, and private, enterprise (MDM) and some regulated apps are exempt; a build doesn't show either.

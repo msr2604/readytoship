@@ -107,12 +107,14 @@ checked = 2026-12-18
 # optimization and shrinking, as Play Console's App bundle explorer measures them for each
 # uploaded bundle ("We only evaluate numbers that are available"). Eligible: apps with more
 # than 10 MB of DEX code, games with more than 50 MB. R8 is recommended, not required.
-# Enforcement may reduce visibility, limit updates or pause new installs.
+# Missing it "may affect your app's visibility and publishing capabilities" (Google's words).
 since = 2027-02-15
 min_percent = 25
 app_bytes = 10_000_000
 game_bytes = 50_000_000
 source = "https://support.google.com/googleplay/android-developer/answer/17492799"
+# The thresholds (10 MB, 50 MB, 25%) are on the Product Requirements page.
+thresholds_source = "https://support.google.com/googleplay/android-developer/answer/18852573"
 checked = 2026-12-20
 
 [android.sign_in_restore]
@@ -122,7 +124,8 @@ checked = 2026-12-20
 # and higher" of androidx.credentials, on Android 9 and later). Block Store counts only for apps
 # that had it "in production on or before September 30, 2026". Games are out of scope;
 # permanently private and enterprise (MDM) apps are exempt, and some regulated apps may be.
-since = 2027-04-30   # "April 2027": Google gives the month; the day is assumed
+since = 2027-04-30   # "April 2027": the month's last day; the check says "April 2027" and
+                     # reports DUE until the month is over, as for other month-only dates
 block_store_until = 2026-09-30
 restore_library = "androidx.credentials:credentials"
 restore_from_version = "1.5.0"
