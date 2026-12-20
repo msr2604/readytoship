@@ -11,6 +11,7 @@
  "https://developer.android.com/google/play/requirements/64-bit": "32cb789f4962640db69b7dfc58ece6198be27a9d1713821825c26e7ba64fb576",
  "https://developer.android.com/guide/practices/page-sizes": "af27204ce0fad409822b8a2eb4056ee5eb0748cb91e33ddc2b9c83fb3fe440d6",
  "https://developer.android.com/guide/topics/manifest/application-element": "7d3ef345804af6aa11855001d75f37e58b08eadc790457fddd87ad112eab27ff",
+ "https://developer.android.com/identity/sign-in/restore-credentials-implementation": "a8d7c8ec29bb81f314f3870d9031763f0757e4c194603fe4ab15b6ec987576af",
  "https://developer.android.com/ndk/guides/cpp-support": "1401a6690600163e55b0fefbf6e3a0108a4ea35b3f78de5fd7fabb471638cf23",
  "https://developer.android.com/privacy-and-security/risks/android-debuggable": "2e58a50dbbfd3fa4e3ec59c62d295495c0fe9aadafc11022e8ac4ecd9d60860f",
  "https://developer.android.com/privacy-and-security/risks/cleartext-communications": "61c9a7868036861fbe3715a6bec4c38541737f62bc7a0b83b0d62319d9f350ca",

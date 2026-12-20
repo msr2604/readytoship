@@ -6,6 +6,17 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- `dex-optimization`: Google Play requires apps with more than 10 MB of DEX code (games: 50 MB)
+  to be at least 25% obfuscated, optimized and shrunk from 2027-02-15. The check reports large
+  apps that R8 didn't build, or built with obfuscation turned off.
+- `sign-in-restore`: from April 2027, Google Play requires phone and tablet apps with sign-in
+  to restore it on a new device with the Restore Credentials API. The check reports apps with
+  a sign-in library and no `androidx.credentials` 1.5.0 or later (or Block Store).
+- The Android loader reads DEX files (size, D8/R8 markers, class names) and the version files
+  libraries leave in the app, as well as a bundle's dependency list.
+
 ## 0.9.4 - 2026-12-20
 
 More 16 KB fix advice, from a study of current Google Play apps.

@@ -297,6 +297,32 @@ class Dependencies:
     direct: frozenset[int]  # what the app's own modules depend on
 
 
+@dataclass(frozen=True)
+class DexMarker:
+    """The marker D8 or R8 writes into each DEX file it produces (formats/dex.py)."""
+
+    tool: str  # "D8", "R8" or "L8"
+    backend: str  # "dex" (it built this file) or "cf" (library code it processed earlier)
+    mode: str  # "release" or "debug"; "" when the marker doesn't say
+
+
+@dataclass(frozen=True)
+class Dex:
+    """The app's DEX files (classes*.dex), in every module or split given, taken together."""
+
+    files: int = 0
+    size: int = 0  # uncompressed bytes
+    unread: int = 0  # files over the size limit or malformed; not in the counts below
+    markers: frozenset[DexMarker] = frozenset()
+    classes: int = 0  # classes defined in the files read
+    short_names: int = 0  # of those, the ones with an obfuscator's name ("a", "bc")
+    mapping: bool = False  # a bundle with R8's mapping file (proguard.map) in its metadata
+
+    @property
+    def built_by_r8(self) -> bool:
+        return any(m.tool == "R8" and m.backend == "dex" for m in self.markers)
+
+
 class PageAlignment(StrEnum):
     """How bundletool will align uncompressed native libraries when it builds APKs."""
 
@@ -331,6 +357,11 @@ class AndroidApp:
     # The certificates of the base APK's or the bundle's signatures (JAR, v2, v3); () when
     # unsigned or unreadable.
     signers: tuple[Signer, ...] = ()
+    dex: Dex = field(default_factory=Dex)
+    # Libraries the build names, from a bundle's dependencies.pb and from the version files
+    # libraries leave in the app (META-INF/<group>_<artifact>.version, <artifact>.properties).
+    # The group is "" when a properties file doesn't say and can't be inferred.
+    libraries: tuple[MavenLibrary, ...] = ()
 
     @property
     def identity(self) -> Identity:

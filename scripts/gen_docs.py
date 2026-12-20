@@ -130,6 +130,8 @@ def _events(book: RuleBook) -> list[Event]:
         book.rule("ios.privacy"),
     )
     native = book.rule("android.native_64bit")
+    optimize = book.rule("android.dex_optimization")
+    restore = book.rule("android.sign_in_restore")
     events = [
         (
             privacy["since"],
@@ -255,6 +257,28 @@ def _events(book: RuleBook) -> list[Event]:
             "Games must meet Tier 3 of the large-screen guidelines for games on foldables",
             "large-screens",
             f"{screens['play_games_since']:%Y-%m}",
+        ),
+        (
+            optimize["since"],
+            "Google Play",
+            f"Apps with more than {optimize['app_bytes'] // 1_000_000} MB of DEX code (games: "
+            f"{optimize['game_bytes'] // 1_000_000} MB) need at least {optimize['min_percent']}% "
+            "each for obfuscation, optimization and shrinking",
+            "dex-optimization",
+        ),
+        (
+            restore["block_store_until"],
+            "Google Play",
+            "Last day for Block Store to be in production to count for sign-in restoration",
+            "sign-in-restore",
+        ),
+        (
+            restore["since"],
+            "Google Play",
+            "Phone and tablet apps with sign-in must restore it on a new device (Restore "
+            "Credentials API)",
+            "sign-in-restore",
+            f"{restore['since']:%Y-%m}",
         ),
     ]
     dated: dict[date, list[str]] = {}

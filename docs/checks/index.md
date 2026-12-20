@@ -17,6 +17,8 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`exported-components`](exported-components.md) | Android | Components with intent filters set android:exported | 0.7.0 |
 | [`play-billing`](play-billing.md) | Android | Play Billing Library is a supported version | 0.7.0 |
 | [`wear-feature`](wear-feature.md) | Android | Only Wear OS apps declare the watch feature | 0.8.0 |
+| [`dex-optimization`](dex-optimization.md) | Android | Large DEX code is shrunk, optimized and obfuscated | 0.9.5 |
+| [`sign-in-restore`](sign-in-restore.md) | Android | Sign-in is restored on a new device | 0.9.5 |
 | [`xcode-sdk`](xcode-sdk.md) | iOS | Built with the Xcode, SDK and minimum iOS that uploads need | 0.2.0 |
 | [`upload-settings`](upload-settings.md) | iOS | Info.plist has the keys App Store Connect asks about | 0.2.0 |
 | [`app-icon`](app-icon.md) | iOS | The large app icon has no alpha channel | 0.9.0 |
@@ -43,6 +45,8 @@ permanent id, used in `--only`, `--skip`, baselines and SARIF, and never reused.
 | [`exported-components`](exported-components.md) | Manifest |
 | [`play-billing`](play-billing.md) | Manifest |
 | [`wear-feature`](wear-feature.md) | Manifest |
+| [`dex-optimization`](dex-optimization.md) | DEX files |
+| [`sign-in-restore`](sign-in-restore.md) | Library versions |
 | [`xcode-sdk`](xcode-sdk.md) | Info.plist |
 | [`upload-settings`](upload-settings.md) | Info.plist |
 | [`app-icon`](app-icon.md) | Info.plist, Assets.car |
