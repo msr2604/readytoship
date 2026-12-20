@@ -19,7 +19,7 @@ inferred = true
 [[fix]]
 check = "16kb-pages"
 evidence = "LOAD segment"
-subject_glob = "*/lib{reactnative,reactnativejni,hermes,hermestooling,jsi,fbjni,jsinspector,jscinstance,rninstance,turbomodulejsijni,reactperfloggerjni,jsijniprofiler,yoga,folly_runtime,glog}.so"
+subject_glob = "*/lib{reactnative,reactnativejni,hermes,hermestooling,jsi,fbjni,jsinspector,jscinstance,rninstance,turbomodulejsijni,reactperfloggerjni,jsijniprofiler,yoga,folly_runtime,glog,glog_init,fabricjni,mapbufferjni,uimanagerjni,reactnativeblob,runtimeexecutor,hermes_executor,hermesinstancejni,jscexecutor,jsctooling}.so"
 owner = "sdk:React Native"
 text = "Upgrade to React Native 0.77 or newer, which ships 16 KB page support."
 source = "https://reactnative.dev/blog/2025/01/21/version-0.77"
@@ -28,6 +28,14 @@ source = "https://reactnative.dev/blog/2025/01/21/version-0.77"
 check = "16kb-pages"
 evidence = "LOAD segment"
 subject_glob = "*/libreact_*.so"
+owner = "sdk:React Native"
+text = "Upgrade to React Native 0.77 or newer, which ships 16 KB page support."
+source = "https://reactnative.dev/blog/2025/01/21/version-0.77"
+
+[[fix]]
+check = "16kb-pages"
+evidence = "LOAD segment"
+subject_glob = "*/librrc_*.so"
 owner = "sdk:React Native"
 text = "Upgrade to React Native 0.77 or newer, which ships 16 KB page support."
 source = "https://reactnative.dev/blog/2025/01/21/version-0.77"
@@ -102,6 +110,15 @@ source = "https://www.zetetic.net/blog/2025/06/26/sqlcipher-for-android-16kb-pag
 
 [[fix]]
 check = "16kb-pages"
+evidence = "GNU_RELRO"
+subject_glob = "*/libsqlcipher.so"
+owner = "sdk:SQLCipher"
+text = "Move to net.zetetic:sqlcipher-android 4.19.1 or newer. Releases from 4.6.1 are 16 KB aligned, but 4.19.1 is the first linked with -z common-page-size=16384, the flag that ends GNU_RELRO on a 16 KB boundary. The older android-database-sqlcipher package is end-of-life, so on it this is a migration to the new library."
+source = "https://github.com/sqlcipher/sqlcipher-android/releases/tag/v4.19.1"
+inferred = true
+
+[[fix]]
+check = "16kb-pages"
 evidence = "LOAD segment"
 subject_glob = "*/libgdx.so"
 owner = "sdk:libGDX"
@@ -115,6 +132,42 @@ subject_glob = "*/libgojni.so"
 owner = "ndk"
 text = "libgojni.so holds your Go code, built by gomobile with the NDK you have installed. Rebuild it with NDK r28+; the Go team found that this fixes the alignment."
 source = "https://github.com/golang/go/issues/74839"
+
+[[fix]]
+check = "16kb-pages"
+evidence = "LOAD segment"
+subject_glob = "*/lib{stlport_shared,gnustl_shared}.so"
+owner = "ndk"
+text = "This is STLport or GNU libstdc++, C++ runtimes the NDK dropped in r18; no NDK release builds a 16 KB aligned copy. Whatever needs it (your code or a prebuilt library from an SDK) has to be rebuilt against libc++ with NDK r28+, or the SDK updated to a release that has been."
+source = "https://developer.android.com/ndk/guides/cpp-support"
+inferred = true
+
+[[fix]]
+check = "16kb-pages"
+evidence = "GNU_RELRO"
+subject_glob = "*/lib{stlport_shared,gnustl_shared}.so"
+owner = "ndk"
+text = "This is STLport or GNU libstdc++, C++ runtimes the NDK dropped in r18; no NDK release builds a 16 KB aligned copy. Whatever needs it (your code or a prebuilt library from an SDK) has to be rebuilt against libc++ with NDK r28+, or the SDK updated to a release that has been."
+source = "https://developer.android.com/ndk/guides/cpp-support"
+inferred = true
+
+[[fix]]
+check = "16kb-pages"
+evidence = "LOAD segment"
+subject_glob = "*/libbarhopper_v3.so"
+owner = "sdk:ML Kit"
+text = "libbarhopper_v3.so is the bundled ML Kit barcode scanner. Upgrade com.google.mlkit:barcode-scanning to 17.3.0 or newer, the release in which ML Kit updated its Android SDKs to support 16 KB pages."
+source = "https://developers.google.com/ml-kit/release-notes"
+inferred = true
+
+[[fix]]
+check = "16kb-pages"
+evidence = "LOAD segment"
+subject_glob = "*/libopencv_java4.so"
+owner = "sdk:OpenCV"
+text = "Upgrade OpenCV to 4.11.0 or newer, whose Android build uses flexible page sizes for Android 15+."
+source = "https://github.com/opencv/opencv/pull/26057"
+inferred = true
 
 [[fix]]
 check = "large-screens"
