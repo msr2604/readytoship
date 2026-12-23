@@ -6,6 +6,10 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.9.7 - 2026-12-23
+
+Three findings no longer say more than the stores do.
+
 ### Fixed
 
 - `usage-descriptions`: an app that uses `PHPhotoLibrary` only to set up the system photo picker
