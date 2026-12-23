@@ -6,6 +6,18 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- GitHub Action: a `sarif` path that names an existing file which isn't a SARIF report, such as
+  the app itself, now fails the step. The file was deleted before.
+- GitHub Action: a `sarif` input of more than one line is refused; its second line could set
+  another output of the step.
+- GitHub Action: quotes in `args` work, so a value can contain a space
+  (`--baseline "my baseline.json"`).
+- `usage-descriptions`: the advice for code that saves photos also says when the app needs
+  `NSPhotoLibraryUsageDescription`.
+- The README says which signing and icon problems are checked, and links the 16 KB numbers.
+
 ## 0.9.7 - 2026-12-23
 
 Three findings no longer say more than the stores do.

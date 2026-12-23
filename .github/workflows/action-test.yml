@@ -21,7 +21,14 @@ permissions:
 jobs:
   action:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     env:
       # After a release, v0.5.2 -> 0.5.2, installed from PyPI. Otherwise empty: `uses: ./` then
       # installs readytoship from this checkout, so a pull request tests its own code.
@@ -34,7 +41,7 @@ jobs:
         run: |
           cd tests
           python -c "from pathlib import Path; from helpers import apk, manifest; \
-            apk(Path('/tmp/good.apk'), manifest('optout')); apk(Path('/tmp/old.apk'), manifest('limits'))"
+            apk(Path('../good.apk'), manifest('optout')); apk(Path('../old.apk'), manifest('limits'))"
       - name: Wait for the version on PyPI
         id: version
         run: |
@@ -50,23 +57,41 @@ jobs:
         id: good
         uses: ./
         with:
-          app: /tmp/good.apk
+          app: good.apk
           version: ${{ steps.version.outputs.version }}
       - name: A build the store refuses
         id: old
         continue-on-error: true
         uses: ./
         with:
-          app: /tmp/old.apk
+          app: old.apk
           sarif: old.sarif
+          version: ${{ steps.version.outputs.version }}
+      - name: A SARIF path that is the app itself
+        id: mistake
+        continue-on-error: true
+        uses: ./
+        with:
+          app: good.apk
+          sarif: good.apk
+          version: ${{ steps.version.outputs.version }}
+      - name: Quoted args
+        id: quoted
+        uses: ./
+        with:
+          app: good.apk
+          args: --only "target-api, 16kb-pages"
           version: ${{ steps.version.outputs.version }}
       - name: Check the results
         env:
           GOOD: ${{ steps.good.outputs.exit-code }}
           OLD: ${{ steps.old.outputs.exit-code }}
           OUTCOME: ${{ steps.old.outcome }}
+          MISTAKE: ${{ steps.mistake.outputs.exit-code }}
+          QUOTED: ${{ steps.quoted.outputs.exit-code }}
         run: |
           test "$GOOD" = 0 && test "$OLD" = 1 && test "$OUTCOME" = failure
+          test "$MISTAKE" = 2 && test -s good.apk && test "$QUOTED" = 0
           python -c "import json; assert json.load(open('old.sarif'))['version'] == '2.1.0'"
           echo "good=$GOOD old=$OLD ($OUTCOME), SARIF written"
 

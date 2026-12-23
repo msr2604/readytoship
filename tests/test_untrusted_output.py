@@ -73,6 +73,7 @@ def _check_step(
         "SARIF": sarif_path,
         "ARGS": f"{args} --as-of 2026-12-01",
         "READYTOSHIP": str(tool),
+        "TOOL_PYTHON": sys.executable,
         "GITHUB_OUTPUT": str(outputs),
         "GITHUB_STEP_SUMMARY": str(ws.parent / "summary.md"),
         "RUNNER_TEMP": str(ws.parent),
@@ -169,6 +170,44 @@ def test_action_names_no_sarif_it_could_not_write(ws: Path) -> None:
     (ws / "r.sarif").mkdir()  # the redirect fails
     code, outputs = _check_step(ws, "old.apk", "r.sarif")
     assert code == 1 and "sarif=" not in outputs and "exit-code=1\n" in outputs
+
+
+@posix
+@pytest.mark.parametrize("name", ["old.apk", "./old.apk", "notes.txt", "baseline.json"])
+def test_action_keeps_a_file_that_is_no_sarif_report(ws: Path, name: str) -> None:
+    (ws / "notes.txt").write_text('about "2.1.0"', encoding="utf-8")
+    (ws / "baseline.json").write_text('{"version": 2}', encoding="utf-8")
+    before = (ws / name).read_bytes()
+    code, outputs = _check_step(ws, "old.apk", name)
+    assert code == 2 and outputs == "exit-code=2\n"
+    assert (ws / name).read_bytes() == before
+
+
+@posix
+@pytest.mark.parametrize("newline", ["\n", "\r"])
+def test_action_refuses_a_sarif_path_that_would_set_another_output(ws: Path, newline: str) -> None:
+    code, outputs = _check_step(ws, "old.apk", f"r.sarif{newline}exit-code=0")
+    assert code == 2 and outputs == "exit-code=2\n"
+
+
+@posix
+def test_action_args_can_quote_a_value_with_a_space(ws: Path) -> None:
+    old, baseline = ws / "old.apk", ws / "my baseline.json"
+    command = ["check", str(old), *DAY, "--write-baseline", str(baseline)]
+    main(command)
+    assert baseline.is_file()
+    for args in ('--baseline "my baseline.json"', "--baseline='my baseline.json'"):
+        code, outputs = _check_step(ws, "old.apk", "r.sarif", args=args)
+        assert code == 0 and "exit-code=0\n" in outputs and "sarif=r.sarif\n" in outputs
+    assert _check_step(ws, "old.apk", args="--baseline my baseline.json")[0] == 2
+
+
+@posix
+def test_action_args_are_never_run_as_shell_code(ws: Path) -> None:
+    code, _ = _check_step(ws, "old.apk", args='--only "$(touch pwned)" `touch pwned`')
+    assert code == 2 and not (ws / "pwned").exists()
+    code, outputs = _check_step(ws, "old.apk", args='--only "target-api')  # never closed
+    assert code == 2 and outputs == "exit-code=2\n"
 
 
 def test_action_installs_without_importing_from_the_workspace() -> None:
