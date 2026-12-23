@@ -16,7 +16,9 @@ inputs:
     description: Fail the step when a finding is at least this level (blocker, due, breaks, note).
     default: blocker
   sarif:
-    description: Where to write the SARIF report for code scanning. Empty to skip.
+    description: >-
+      Where to write the SARIF report for code scanning. Empty to skip. A file already there is
+      replaced only if it is a SARIF report; otherwise the step fails.
     default: readytoship.sarif
   summary:
     description: Show the report on the run's summary page. Set to false to skip.
@@ -25,6 +27,7 @@ inputs:
     description: >-
       More options for readytoship check, such as --only, --skip or --baseline FILE. Set the
       level with fail-on, not here: a --fail-on in args is overridden by the fail-on input.
+      Quote a value that contains a space: --baseline "my baseline.json".
     default: ""
   version:
     description: >-
@@ -82,6 +85,7 @@ runs:
           sleep 20
         done
         echo "path=$bin/readytoship" >> "$GITHUB_OUTPUT"
+        echo "python=$bin/python" >> "$GITHUB_OUTPUT"
     - name: Check the build
       id: check
       shell: bash
@@ -93,11 +97,40 @@ runs:
         FORCE_COLOR: "1" # the log shows ANSI colours; NO_COLOR still turns them off
         ARGS: ${{ inputs.args }}
         READYTOSHIP: ${{ steps.install.outputs.path }}
+        TOOL_PYTHON: ${{ steps.install.outputs.python }}
       run: |
         # Inputs arrive as environment variables, never pasted into the script.
-        # shellcheck disable=SC2086  # ARGS (and a one-line APP) are lists: split on purpose
+        # shellcheck disable=SC2206  # ARGS (and a one-line APP) are lists: split on purpose
         set +e
         readytoship="$READYTOSHIP"
+        # A mistake in the inputs: say what is wrong and stop, like readytoship's usage errors.
+        refuse() {
+          echo "::error::$1"
+          echo "exit-code=2" >> "$GITHUB_OUTPUT"
+          exit 2
+        }
+        # The path is written to GITHUB_OUTPUT, where a second line would set another output.
+        case "$SARIF" in *[$'\r\n']*) refuse "The sarif input must be a single line." ;; esac
+        args=()
+        case "$ARGS" in
+          *[\"\']*)
+            # Quotes group words as in a shell, and nothing else is special: no variables, no
+            # patterns, and a backslash (a Windows path) stays as it is.
+            words="$RUNNER_TEMP/readytoship-args"
+            "$TOOL_PYTHON" -I -c '
+        import os, shlex, sys
+        lexer = shlex.shlex(os.environ["ARGS"], posix=True, punctuation_chars=False)
+        lexer.whitespace_split, lexer.commenters, lexer.escape = True, "", ""
+        try:
+            words = list(lexer)
+        except ValueError:
+            sys.exit(1)
+        sys.stdout.buffer.write(b"".join(os.fsencode(w) + b"\0" for w in words))
+        ' > "$words" || refuse "The args input has a quote that is never closed."
+            while IFS= read -r -d '' word; do args+=("$word"); done < "$words"
+            ;;
+          *) args=($ARGS) ;;
+        esac
         apps=()
         if [[ "$APP" == *$'\n'* ]]; then
           # One path or pattern per line, so paths may contain spaces.
@@ -112,17 +145,24 @@ runs:
         fi
         # A file already at the SARIF path (from an earlier step, or committed by a pull
         # request) is not this run's report: remove it, so that it is never uploaded as one.
-        [ -z "$SARIF" ] || rm -f -- "$SARIF"
+        # Anything but a SARIF report is there by mistake (the app itself, say): keep it.
+        if [ -n "$SARIF" ]; then
+          if [ -f "$SARIF" ] && [ -s "$SARIF" ] &&
+            ! { [ "$(head -c 1 < "$SARIF" | tr -d '\0')" = "{" ] && grep -qF '"2.1.0"' < "$SARIF"; }; then
+            refuse "The sarif input names a file that isn't a SARIF report. Choose another path."
+          fi
+          rm -f -- "$SARIF"
+        fi
         # The apps come after "--": a file can be named like an option (--write-baseline=x.apk),
         # and a pattern would pick it up. --fail-on comes after ARGS so that the input decides.
-        "$readytoship" check $ARGS --fail-on "$FAIL_ON" -- "${apps[@]}"
+        "$readytoship" check "${args[@]}" --fail-on "$FAIL_ON" -- "${apps[@]}"
         code=$?
         # Exit codes 0, 1 and 3 all produce a report. On 3 (a check failed) the SARIF marks the
         # run as incomplete (executionSuccessful: false), which is worth uploading too.
         if [ -n "$SARIF" ] && { [ "$code" -le 1 ] || [ "$code" -eq 3 ]; }; then
           mkdir -p -- "$(dirname -- "$SARIF")"
           # --format comes last so that nothing in ARGS can change it.
-          "$readytoship" check $ARGS --fail-on blocker --format sarif -- "${apps[@]}" > "$SARIF"
+          "$readytoship" check "${args[@]}" --fail-on blocker --format sarif -- "${apps[@]}" > "$SARIF"
           sarif_code=$?
           # The output names the file only when it was written: a redirect that fails (the path
           # is a folder, say) also ends with code 1.
@@ -138,7 +178,7 @@ runs:
         case "$SUMMARY" in "" | [Ff]alse | FALSE) SUMMARY=false ;; esac
         if [ "$SUMMARY" != false ] && { [ "$code" -le 1 ] || [ "$code" -eq 3 ]; }; then
           page="$RUNNER_TEMP/readytoship-summary.md"
-          "$readytoship" check $ARGS --fail-on "$FAIL_ON" --format markdown -- "${apps[@]}" \
+          "$readytoship" check "${args[@]}" --fail-on "$FAIL_ON" --format markdown -- "${apps[@]}" \
             > "$page" 2> /dev/null
           page_code=$?
           if { [ "$page_code" -le 1 ] || [ "$page_code" -eq 3 ]; } &&

@@ -179,7 +179,10 @@ RESOURCES = (
     # through PHAssetCollection and PHAssetCollectionChangeRequest. PHPhotoLibrary alone is also
     # how apps save images, which needs only the add-only key (cross-check 2026-12-01: App
     # Store apps such as Voyager and Aura import PHPhotoLibrary with only
-    # NSPhotoLibraryAddUsageDescription).
+    # NSPhotoLibraryAddUsageDescription). The refusals looked at on 2026-12-23 that name the full
+    # key although the app had the add-only one (github.com/Youplala/parisgo/pull/42,
+    # github.com/KM-opensource-crypto-wallet/mobile_app/pull/153) ship libraries that also read
+    # photos (PHAsset), so the first resource covers them.
     Resource(
         ("NSPhotoLibraryUsageDescription",),
         "the photo library",
@@ -419,6 +422,15 @@ class UsageDescriptions:
                 "refusals name. The picker never shows it.",
                 source=source,
             )
+        fix = (
+            f"Add {key} to {plist} with a sentence saying why the app needs "
+            f"{resource.label}, or remove the code (often an unused SDK feature)."
+        )
+        if PHOTO_LIBRARY in resource.classes:
+            fix += (
+                " If the code also reads photos, or App Store Connect names it, add "
+                "NSPhotoLibraryUsageDescription."
+            )
         return Finding(
             self.info.id,
             level,
@@ -427,8 +439,7 @@ class UsageDescriptions:
             + (f"an empty {key}." if empty and not only_localized else f"no {key}."),
             detail=why,
             evidence=evidence,
-            fix=f"Add {key} to {plist} with a sentence saying why the app needs "
-            f"{resource.label}, or remove the code (often an unused SDK feature).",
+            fix=fix,
             source=source,
         )
 

@@ -6,7 +6,8 @@
 
 **Will Google Play refuse your next update on 1 February?** From that day Play refuses updates
 whose native code doesn't support 16 KB memory pages. In December 2026, about 1 in 6 widely used
-Play apps with native code still failed this (31 of 189 in a random sample of current builds).
+Play apps with native code still failed this ([31 of 189](https://mayureshraut.com/writing/play-16kb-december/) in a random sample of current
+builds).
 readytoship tells you before you upload, and does the same for the other rules of Google Play
 and the App Store.
 
@@ -69,8 +70,9 @@ that solves it.
 | ⚠️ `breaks` | Behaves differently under a new rule; test it |
 | 📝 `note` | Can't be judged from the build alone, or minor; review it once |
 
-A clean report isn't an approval. readytoship doesn't check signing, app icons, version and build
-numbers, private APIs or leftover simulator code, and `readytoship checklist` lists what review
+A clean report isn't an approval. Of signing and app icons readytoship checks one thing each (a debug
+certificate on Android, transparency on iOS). It doesn't check version and build numbers, private
+APIs or leftover simulator code, and `readytoship checklist` lists what review
 looks at that no build shows ([review checklist](docs/checklist.md)).
 
 ## In CI
