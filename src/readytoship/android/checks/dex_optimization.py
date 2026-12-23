@@ -33,9 +33,11 @@ DOC = CheckDoc(
     "Check the numbers for each upload in Play Console's App bundle explorer.",
     example="""DUE: the store will refuse it later
 
-  27.8 MB of DEX code, built without R8; Google Play needs it shrunk, optimized and
+  More than 10 MB of DEX code, built without R8; Google Play needs it shrunk, optimized and
   obfuscated from 2027-02-15.  [dex-optimization]""",
     limitations=(
+        "It stays `due` after the date: Google says that missing the requirement may affect the "
+        "app's visibility and publishing capabilities, not that it refuses uploads.",
         "Google measures the three percentages in Play Console for each uploaded bundle; "
         "readytoship can't compute them. It reports apps that R8 didn't build, or built with "
         "obfuscation turned off, which can't reach them.",
@@ -65,6 +67,9 @@ class DexOptimization:
         limit: int = rule["game_bytes"] if app.manifest.is_game else rule["app_bytes"]
         kind = "games" if app.manifest.is_game else "apps"
         size = f"{dex.size / 1_000_000:.1f} MB of DEX code"
+        # Titles of findings don't give the size: a baseline accepts a finding by its title, and
+        # the size changes with every build.
+        large = f"More than {limit // 1_000_000} MB of DEX code"
 
         def finding(
             level: Level, title: str, detail: str = "", fix: str = "", tags: tuple[str, ...] = ()
@@ -102,25 +107,26 @@ class DexOptimization:
         if dex.unread == dex.files:
             return finding(
                 Level.NOTE,
-                f"{size}, but readytoship couldn't read the DEX files to see how they were built.",
-                f"Google Play needs {kind} over {limit // 1_000_000} MB shrunk, optimized and "
+                f"{large}, but readytoship couldn't read the DEX files to see how they were built.",
+                f"The app has {size}. Google Play needs {kind} over {limit // 1_000_000} MB shrunk, optimized and "
                 f"obfuscated from {rule['since']}.",
                 "Check the numbers for this build in Play Console's App bundle explorer.",
                 tags=(UNCHECKED,),
             )
         started = ctx.today >= rule["since"]
-        level = Level.BLOCKER if started else Level.DUE
         when = f"since {rule['since']}" if started else f"from {rule['since']}"
+        # DUE after the date too: Google names a consequence, but not that uploads are refused.
+        level = Level.DUE
         consequence = (
             "Google says missing it may affect the app's visibility and publishing "
-            "capabilities on Google Play."
+            "capabilities on Google Play; it doesn't say that it refuses uploads for it."
         )
         if not dex.built_by_r8:
             return finding(
                 level,
-                f"{size}, built without R8; Google Play needs it shrunk, optimized and "
+                f"{large}, built without R8; Google Play needs it shrunk, optimized and "
                 f"obfuscated {when}.",
-                f"Google Play requires at least {rule['min_percent']}% each for obfuscation, "
+                f"The app has {size}. Google Play requires at least {rule['min_percent']}% each for obfuscation, "
                 f"optimization and shrinking in {kind} with more than {limit // 1_000_000} MB "
                 f"of DEX code. {consequence}",
                 "Turn on R8 for the release build (isMinifyEnabled = true, with "
@@ -131,9 +137,9 @@ class DexOptimization:
         if share < OBFUSCATED_MIN:
             return finding(
                 level,
-                f"{size}, built by R8 with obfuscation turned off; Google Play needs it "
+                f"{large}, built by R8 with obfuscation turned off; Google Play needs it "
                 f"obfuscated {when}.",
-                f"Only {share:.0%} of class names are obfuscated. Google Play requires at least "
+                f"The app has {size}, and only {share:.0%} of class names are obfuscated. Google Play requires at least "
                 f"{rule['min_percent']}% obfuscation in {kind} with more than "
                 f"{limit // 1_000_000} MB of DEX code. {consequence}",
                 "Remove -dontobfuscate from the R8 rules (in the app or a library it uses), then "

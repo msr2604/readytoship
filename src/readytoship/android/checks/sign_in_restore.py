@@ -28,6 +28,8 @@ DOC = CheckDoc(
   Signs users in (com.google.firebase:firebase-auth) but has no library that can restore
   sign-in on a new device; Google Play needs this from April 2027.  [sign-in-restore]""",
     limitations=(
+        "It stays `due` after April 2027: Google says that missing the requirement may affect "
+        "the app's visibility and publishing capabilities, not that it refuses uploads.",
         "Google gives the month (April 2027), not the day. readytoship reports it as coming "
         "until April is over, so plan for the start of April.",
         "It sees libraries, not calls: an app that has the Restore Credentials API may still "
@@ -106,14 +108,14 @@ class SignInRestore:
             )
         started = ctx.today > month_end(rule["since"])  # Google gave the month only
         return finding(
-            Level.BLOCKER if started else Level.DUE,
+            Level.DUE,  # after the date too: Google doesn't say that it refuses uploads
             f"Signs users in ({names}) but has no library that can restore sign-in on a new "
             f"device; Google Play needs this {'since' if started else 'from'} "
             f"{rule['since']:%B %Y}"
             + ("." if started else " (Google gave the month, not the day)."),
             "Google Play requires phone and tablet apps that support sign-in to restore it on a "
             "new device with the Restore Credentials API; Google says missing it can affect the "
-            "app's visibility and publishing capabilities. Private, enterprise (MDM) and some "
+            "app's visibility and publishing capabilities, not that it refuses uploads. Private, enterprise (MDM) and some "
             "regulated apps are exempt.",
             f"Add androidx.credentials {rule['restore_from_version']} or later, create a restore "
             "credential when the user signs in, and restore it on the new device (in the background "

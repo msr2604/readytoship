@@ -6,6 +6,19 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- `usage-descriptions`: an app that uses `PHPhotoLibrary` only to set up the system photo picker
+  (`PHPickerConfiguration(photoLibrary:)`) gets a note, not a blocker. The picker needs no
+  permission, and no refusal of this case is known. Any other sign of photo library use is still
+  a blocker, since App Store Connect refuses apps that only link such code.
+- `dex-optimization` and `sign-in-restore` stay `due` after their dates (2027-02-15 and April
+  2027) instead of becoming blockers. Google says that missing them may affect visibility and
+  publishing capabilities, not that it refuses uploads.
+- `dex-optimization`: the finding's title no longer holds the DEX size, which changed with every
+  build and brought a baselined finding back. The size is in the details. A baseline written by
+  0.9.5 or 0.9.6 shows this finding once more; write it again to accept it.
+
 ## 0.9.6 - 2026-12-20
 
 Wording fixes for the two 2027 Google Play checks.

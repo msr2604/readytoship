@@ -534,6 +534,63 @@ def test_saving_photos_needs_only_the_add_only_key(tmp_path: Path, ctx: Ctx) -> 
     ]
 
 
+SWIFT_PICKER = "_$s8PhotosUI21PHPickerConfigurationV12photoLibraryACSo07PHPhotoF0C_tcfC"
+LIBRARY = "_OBJC_CLASS_$_PHPhotoLibrary"
+
+
+@pytest.mark.parametrize(
+    ("imports", "selectors"),
+    [
+        ([LIBRARY, SWIFT_PICKER], b"\0sharedPhotoLibrary\0"),
+        (
+            [LIBRARY, "_OBJC_CLASS_$_PHPickerConfiguration"],
+            b"\0sharedPhotoLibrary\0initWithPhotoLibrary:\0",
+        ),
+    ],
+)
+def test_photo_library_only_for_the_picker_is_a_note(
+    tmp_path: Path, ctx: Ctx, imports: list[str], selectors: bytes
+) -> None:
+    """The picker needs no permission, and no refusal of this case is known."""
+    app = _app(tmp_path, {"Example": macho(imports, extra=selectors)})
+    [f] = UsageDescriptions().run(app, ctx())
+    assert f.level is Level.NOTE and "photo picker" in f.title
+    assert "NSPhotoLibraryUsageDescription" in f.fix
+
+
+@pytest.mark.parametrize(
+    ("imports", "selectors", "cryptid"),
+    [
+        ([LIBRARY], b"", None),  # no picker
+        ([LIBRARY, "_OBJC_CLASS_$_PHPickerConfiguration"], b"", None),  # not given to it
+        # Apple refuses apps for linking photo library APIs, used or not.
+        ([LIBRARY, SWIFT_PICKER], b"\0authorizationStatusForAccessLevel:\0", None),
+        ([LIBRARY, SWIFT_PICKER], b"\0requestAuthorization:\0", None),
+        ([LIBRARY, SWIFT_PICKER], b"\0performChanges:completionHandler:\0", None),
+        ([LIBRARY, SWIFT_PICKER, "_OBJC_CLASS_$_PHAssetChangeRequest"], b"", None),
+        ([LIBRARY, SWIFT_PICKER, "_UIImageWriteToSavedPhotosAlbum"], b"", None),
+        ([LIBRARY, SWIFT_PICKER], b"\0abc\0", 1),  # encrypted: other use can't be ruled out
+    ],
+)
+def test_other_photo_library_use_stays_a_blocker(
+    tmp_path: Path, ctx: Ctx, imports: list[str], selectors: bytes, cryptid: int | None
+) -> None:
+    app = _app(tmp_path, {"Example": macho(imports, extra=selectors, cryptid=cryptid)})
+    found = UsageDescriptions().run(app, ctx())
+    assert [f.subject for f in found if f.level is Level.BLOCKER] == [
+        "NSPhotoLibraryAddUsageDescription"
+    ]
+
+
+def test_a_picker_in_one_binary_doesnt_excuse_another(tmp_path: Path, ctx: Ctx) -> None:
+    files = {
+        "Example": macho([LIBRARY, SWIFT_PICKER]),
+        "Frameworks/S.framework/S": macho([LIBRARY], extra=b"\0requestAuthorization:\0"),
+    }
+    levels = _levels(UsageDescriptions().run(_app(tmp_path, files), ctx()))
+    assert Level.BLOCKER in levels
+
+
 def test_purpose_key_only_in_localized_strings_is_a_note(tmp_path: Path, ctx: Ctx) -> None:
     """Build study of 2026-12-01: Mastodon ships NSPhotoLibraryAddUsageDescription only in
     Base.lproj/InfoPlist.strings and is accepted on the App Store."""

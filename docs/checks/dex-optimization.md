@@ -24,7 +24,7 @@ From 2027-02-15, Google Play requires apps with more than 10 MB of DEX code (gam
 ```text
 DUE: the store will refuse it later
 
-  27.8 MB of DEX code, built without R8; Google Play needs it shrunk, optimized and
+  More than 10 MB of DEX code, built without R8; Google Play needs it shrunk, optimized and
   obfuscated from 2027-02-15.  [dex-optimization]
 ```
 
@@ -34,6 +34,7 @@ Turn on R8 for the release build (`isMinifyEnabled = true`, with `proguard-andro
 
 ## Limitations
 
+- It stays `due` after the date: Google says that missing the requirement may affect the app's visibility and publishing capabilities, not that it refuses uploads.
 - Google measures the three percentages in Play Console for each uploaded bundle; readytoship can't compute them. It reports apps that R8 didn't build, or built with obfuscation turned off, which can't reach them.
 - R8 is recommended, not required. ProGuard or DexGuard output that D8 then converts carries only a D8 marker, so such an app is reported as built without R8.
 - An app R8 built with obfuscation on is reported as OK, although Google's numbers may still fall short, for example when keep rules keep most of the code.
