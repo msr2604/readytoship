@@ -6,6 +6,10 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+## 0.9.8 - 2026-12-23
+
+A safer GitHub Action, and clearer advice for photos.
+
 ### Fixed
 
 - GitHub Action: a `sarif` path that names an existing file which isn't a SARIF report, such as
