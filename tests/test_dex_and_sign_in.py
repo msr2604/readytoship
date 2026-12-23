@@ -12,7 +12,8 @@ from helpers import D8, R8, aab, apk, dex, fixture, manifest, pb
 from readytoship.android.checks import DexOptimization, SignInRestore
 from readytoship.android.formats import dex as dex_format
 from readytoship.android.load import load
-from readytoship.core import Context, Level
+from readytoship.core import SUPPRESSED, Context, Finding, Level
+from readytoship.report.baseline import suppressor, title_hash
 
 Ctx = Callable[..., Context]
 BEFORE = date(2026, 12, 20)
@@ -69,7 +70,7 @@ def test_small_code_is_out_of_scope(tmp_path: Path, ctx: Ctx) -> None:
     assert f.level is Level.OK and "over 10 MB" in f.title
 
 
-def test_large_code_without_r8_is_due_then_a_blocker(tmp_path: Path, ctx: Ctx) -> None:
+def test_large_code_without_r8_stays_due_after_the_date(tmp_path: Path, ctx: Ctx) -> None:
     files = {"classes.dex": dex(OWN, (D8,), pad=BIG // 2), "classes2.dex": dex((), (D8,), BIG // 2)}
     app = load([_apk(tmp_path, files)])
     assert app.dex.files == 2 and app.dex.size > BIG
@@ -77,7 +78,23 @@ def test_large_code_without_r8_is_due_then_a_blocker(tmp_path: Path, ctx: Ctx) -
     assert before.level is Level.DUE and "built without R8" in before.title
     assert "2027-02-15" in before.title
     [after] = DexOptimization().run(app, ctx(AFTER_DEX))
-    assert after.level is Level.BLOCKER
+    # Google names a consequence (visibility, publishing capabilities), not refused uploads.
+    assert after.level is Level.DUE and "since 2027-02-15" in after.title
+
+
+@pytest.mark.parametrize("marker", [D8, R8])
+def test_a_baseline_holds_when_only_the_dex_size_changes(
+    tmp_path: Path, ctx: Ctx, marker: str
+) -> None:
+    def found(pad: int) -> Finding:
+        app = load([_apk(tmp_path, {"classes.dex": dex(OWN, (marker,), pad=pad)})])
+        [f] = DexOptimization().run(app, ctx(BEFORE))
+        return f
+
+    old, new = found(BIG), found(BIG + 3_000_000)
+    assert old.detail != new.detail  # the size is still reported
+    hide = suppressor({old.id: old.level}, {old.id: title_hash(old)})
+    assert SUPPRESSED in hide(new).tags
 
 
 def test_r8_with_obfuscation_off_is_due(tmp_path: Path, ctx: Ctx) -> None:
@@ -151,13 +168,13 @@ def test_no_sign_in_library_is_ok(tmp_path: Path, ctx: Ctx) -> None:
     assert f.level is Level.OK
 
 
-def test_sign_in_without_restore_is_due_then_a_blocker(tmp_path: Path, ctx: Ctx) -> None:
+def test_sign_in_without_restore_stays_due_after_the_date(tmp_path: Path, ctx: Ctx) -> None:
     app = load([_apk(tmp_path, _properties("firebase-auth", "23.1.0"))])
     assert [lib.coordinate for lib in app.libraries] == ["com.google.firebase:firebase-auth:23.1.0"]
     [before] = SignInRestore().run(app, ctx(BEFORE))
     assert before.level is Level.DUE and "com.google.firebase:firebase-auth" in before.title
     [after] = SignInRestore().run(app, ctx(AFTER_RESTORE))
-    assert after.level is Level.BLOCKER
+    assert after.level is Level.DUE and "since April 2027" in after.title
 
 
 def test_sign_in_restore_is_due_all_of_april(tmp_path: Path, ctx: Ctx) -> None:

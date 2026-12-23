@@ -29,7 +29,7 @@ from readytoship.core import (
     is_array,
 )
 from readytoship.ios import unread
-from readytoship.ios.model import CodeBundle, IosApp, setting, settings
+from readytoship.ios.model import Binary, CodeBundle, IosApp, setting, settings
 
 DOC = CheckDoc(
     reads=("Binaries", "Info.plist"),
@@ -61,7 +61,11 @@ DOC = CheckDoc(
         "Photos: `PHPhotoLibrary` alone is how apps save images, which needs only "
         "`NSPhotoLibraryAddUsageDescription`. Reading photos (`PHAsset`) or using albums "
         "(`PHAssetCollection`, `PHAssetCollectionChangeRequest`, `PHCollectionList`) needs "
-        "`NSPhotoLibraryUsageDescription`, since add-only access can't fetch or change an album.",
+        "`NSPhotoLibraryUsageDescription`, since add-only access can't fetch or change an album. "
+        "When `PHPhotoLibrary` only sets up the system photo picker "
+        "(`PHPickerConfiguration(photoLibrary:)`), that is a note: the picker needs no "
+        "permission, but App Store Connect goes by the names in the binary, and whether it "
+        "refuses this case isn't known.",
         "The microphone is also found from the selectors that request access "
         "(`requestRecordPermission:`, `requestRecordPermissionWithCompletionHandler:`).",
         "Calendars and tracking are judged by the selectors that request access "
@@ -111,6 +115,32 @@ class Resource:
 
 def _c(*names: str) -> tuple[str, ...]:
     return tuple(f"_OBJC_CLASS_$_{n}" for n in names)
+
+
+PHOTO_LIBRARY = "_OBJC_CLASS_$_PHPhotoLibrary"
+# PHPickerConfiguration(photoLibrary:), the initializer that takes PHPhotoLibrary.shared():
+# from Swift as a symbol, from Objective-C as a class and a selector.
+_SWIFT_PICKER_INIT = "_$s8PhotosUI21PHPickerConfigurationV12photoLibrary"
+_OBJC_PICKER = ("_OBJC_CLASS_$_PHPickerConfiguration", "initWithPhotoLibrary:")
+# Any of these means the code does more with PHPhotoLibrary than hand it to the picker. The
+# unspecific names (CLLocationManager has authorizationStatus too) count on purpose: Apple
+# refused an app that only picks photos (ITMS-90683, github.com/vitalyiegorov/suuudokuuu/
+# pull/815) because its picker plugin links photo library APIs, so only the clear case is
+# reported as less.
+_LIBRARY_CLASSES = _c(
+    "PHAsset", "PHAssetChangeRequest", "PHAssetCollection", "PHAssetCollectionChangeRequest",
+    "PHAssetCreationRequest", "PHAssetResourceManager", "PHCollectionList", "PHImageManager",
+)  # fmt: skip
+_LIBRARY_SELECTORS = (
+    "authorizationStatus",
+    "authorizationStatusForAccessLevel:",
+    "performChanges:completionHandler:",
+    "performChangesAndWait:error:",
+    "registerAvailabilityObserver:",
+    "registerChangeObserver:",
+    "requestAuthorization:",
+    "requestAuthorizationForAccessLevel:handler:",
+)
 
 
 RESOURCES = (
@@ -292,6 +322,7 @@ class UsageDescriptions:
                         only_localized,
                         legacy,
                         empty,
+                        picker_only=not strong and PHOTO_LIBRARY in resource.classes,
                     )
                 )
         findings += unread.notes(self.info.id, app, rule.source)
@@ -320,6 +351,7 @@ class UsageDescriptions:
         only_localized: bool = False,
         legacy: bool = False,
         empty: bool = False,
+        picker_only: bool = False,
     ) -> Finding:
         key = resource.keys[0]
         plist = "Info.plist" if owner == "the app" else f"{owner}/Info.plist"
@@ -346,6 +378,13 @@ class UsageDescriptions:
                 "the extension is denied. App Store Connect accepts this: accepted App Store "
                 "apps ship like it."
             )
+        elif picker_only:
+            why = (
+                "PHPhotoLibrary is only used to set up the system photo picker, which needs no "
+                "permission. App Store Connect goes by the names in the binary, though, and has "
+                "refused apps that only link photo library code (ITMS-90683); whether it "
+                "refuses this case isn't known."
+            )
         elif legacy:
             level = Level.BREAKS if strong else Level.NOTE
             why = (
@@ -357,7 +396,7 @@ class UsageDescriptions:
                 f"Without a purpose string, {resource.effect}, and App Review rejects apps "
                 "with such code (App Store Connect flags it as ITMS-90683)."
             )
-        if not strong:
+        if not strong and not picker_only:
             if resource.requests:
                 names = ", ".join(n.removeprefix("_OBJC_CLASS_$_") for n in resource.weak_classes)
                 why += (
@@ -367,6 +406,19 @@ class UsageDescriptions:
             else:
                 why += " Only a selector name was found, so the code may never call it."
         shown = ", ".join(f"{e.location}: {e.detail}" for e in evidence[:2])
+        if picker_only:
+            return Finding(
+                self.info.id,
+                level,
+                subject=key if owner == "the app" else f"{owner}:{key}",
+                title=f"Code links the photo library for the photo picker ({shown}) and {plist} "
+                "has no purpose string for it.",
+                detail=why,
+                evidence=evidence,
+                fix=f"To be safe, add NSPhotoLibraryUsageDescription to {plist}, the key Apple's "
+                "refusals name. The picker never shows it.",
+                source=source,
+            )
         return Finding(
             self.info.id,
             level,
@@ -437,7 +489,8 @@ def _evidence(
             path = binary.path
             for name in (*resource.classes, *resource.symbols):
                 if name in binary.symbols:
-                    strong.add(symbol(name))
+                    picker = name == PHOTO_LIBRARY and _only_for_picker(binary)
+                    (weak if picker else strong).add(symbol(name))
             for name in resource.weak_classes:
                 if name in binary.symbols and not (explained and name in resource.shared):
                     weak.add(symbol(name))
@@ -450,6 +503,22 @@ def _evidence(
                     weak.add(Evidence("selector", selector, path))
     order = lambda e: (e.location, e.detail)  # noqa: E731
     return (*sorted(strong, key=order), *sorted(weak, key=order)), bool(strong)
+
+
+def _only_for_picker(binary: Binary) -> bool:
+    """Whether a binary that imports PHPhotoLibrary shows no use of it but the photo picker's.
+    False when its selectors can't all be read, since the use could be among them."""
+    if binary.error or binary.encrypted:
+        return False
+    picker_class, picker_init = _OBJC_PICKER
+    picker = any(s.startswith(_SWIFT_PICKER_INIT) for s in binary.symbols) or (
+        picker_class in binary.symbols and binary.has_selector(picker_init)
+    )
+    return (
+        picker
+        and binary.symbols.isdisjoint(_LIBRARY_CLASSES)
+        and not any(binary.has_selector(s) for s in _LIBRARY_SELECTORS)
+    )
 
 
 def _purpose(value: object) -> bool:
