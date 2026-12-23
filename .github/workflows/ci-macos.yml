@@ -1,10 +1,10 @@
 name: ci-macos
 
 # The same checks on macOS. Not required for merging: hosted macOS runners are often
-# unavailable on the free plan, so this runs on main and can be re-run by hand.
+# unavailable on the free plan, so this runs once a week, and by hand before a release.
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "23 9 * * 0"  # Sundays, 09:23 UTC
   workflow_dispatch:
 
 permissions:

@@ -33,7 +33,7 @@ Before opening a pull request, run:
 ```
 
 All four must pass. CI runs them on Linux and Windows for every pull request; a separate macOS
-run after merging reports but does not block. The tests include
+run once a week reports but does not block. The tests include
 `tests/test_architecture.py`, which enforces the module boundaries described in
 [docs/architecture.md](docs/architecture.md), and `tests/test_docs.py`, which checks that the
 generated documentation is current and that every link in the docs resolves.

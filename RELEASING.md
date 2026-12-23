@@ -25,6 +25,9 @@ until the first release creates the project):
 2. Move the `Unreleased` entries in `CHANGELOG.md` under a heading for the new version and
    date.
 3. Open a pull request with these changes and merge it once CI passes.
+   The macOS checks run weekly, not on each merge: start them by hand on the branch with
+   `gh workflow run ci-macos.yml --ref <branch>`. If no macOS runner is free, run the tests on
+   a Mac instead.
 4. On GitHub, create a release with a new tag `vX.Y.Z` that matches the version, paste the
    changelog entries as its notes, and tick **Publish this Action to the GitHub Marketplace**
    (categories: Mobile CI, Code Scanning Ready) so the Marketplace listing shows the new
