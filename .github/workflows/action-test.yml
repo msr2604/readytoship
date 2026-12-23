@@ -49,7 +49,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           [ -z "$version" ] && exit 0
           for _ in $(seq 20); do
-            python -m pip index versions readytoship 2>/dev/null | grep -q "$version" && exit 0
+            # Not piped into grep -q: it closes the pipe at the match, and pip then fails.
+            found="$(python -m pip index versions readytoship 2>/dev/null || true)"
+            [[ "$found" == *"$version"* ]] && exit 0
             sleep 15
           done
           echo "readytoship $version did not appear on PyPI" && exit 1
@@ -97,8 +99,11 @@ jobs:
 
   by-tag:
     # As users reference it, by release tag: the action must then install that same version.
-    # Runs only after a release, when the tag exists; tests/test_docs.py keeps the tag current.
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    # Runs after a release, when the tag exists, or by hand; tests/test_docs.py keeps the tag
+    # current.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     needs: action
     runs-on: ubuntu-latest
     steps:
@@ -115,6 +120,9 @@ jobs:
           app: /tmp/good.apk
       - name: The action installed the version it was referenced at
         env:
+          # Started by hand there is no release tag: this checkout names the same version.
           TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
-          "$RUNNER_TEMP/readytoship/bin/readytoship" --version | grep -x "readytoship ${TAG#v}"
+          version="${TAG#v}"
+          [ -n "$version" ] || version="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/readytoship/__init__.py)"
+          "$RUNNER_TEMP/readytoship/bin/readytoship" --version | grep -x "readytoship $version"
