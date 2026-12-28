@@ -43,7 +43,7 @@ Add `androidx.credentials` 1.5.0 or later, create a restore credential when the 
 
 ## References
 
-- <https://support.google.com/googleplay/android-developer/answer/17492799> (checked 2026-12-20)
-- <https://developer.android.com/identity/sign-in/restore-credentials-implementation> (checked 2026-12-20)
+- <https://support.google.com/googleplay/android-developer/answer/17492799> (checked 2026-12-28)
+- <https://developer.android.com/identity/sign-in/restore-credentials-implementation> (checked 2026-12-28)
 
 Also: `readytoship explain sign-in-restore`.

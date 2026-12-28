@@ -115,7 +115,7 @@ game_bytes = 50_000_000
 source = "https://support.google.com/googleplay/android-developer/answer/17492799"
 # The thresholds (10 MB, 50 MB, 25%) are on the Product Requirements page.
 thresholds_source = "https://support.google.com/googleplay/android-developer/answer/18852573"
-checked = 2026-12-20
+checked = 2026-12-28
 
 [android.sign_in_restore]
 # Play Console technical quality requirements: "From April 2027", phone and tablet apps that
@@ -145,7 +145,7 @@ sign_in_libraries = [
 ]
 source = "https://support.google.com/googleplay/android-developer/answer/17492799"
 api_source = "https://developer.android.com/identity/sign-in/restore-credentials-implementation"
-checked = 2026-12-20
+checked = 2026-12-28
 
 [android.exported]
 # An activity, service or receiver with an intent filter must set android:exported in apps that
