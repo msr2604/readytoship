@@ -42,7 +42,7 @@ Turn on R8 for the release build (`isMinifyEnabled = true`, with `proguard-andro
 
 ## References
 
-- <https://support.google.com/googleplay/android-developer/answer/17492799> (checked 2026-12-20)
-- <https://support.google.com/googleplay/android-developer/answer/18852573> (checked 2026-12-20)
+- <https://support.google.com/googleplay/android-developer/answer/17492799> (checked 2026-12-28)
+- <https://support.google.com/googleplay/android-developer/answer/18852573> (checked 2026-12-28)
 
 Also: `readytoship explain dex-optimization`.
