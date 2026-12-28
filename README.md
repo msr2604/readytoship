@@ -7,7 +7,8 @@
 **Will Google Play refuse your next update on 1 February?** From that day Play refuses updates
 whose native code doesn't support 16 KB memory pages. In December 2026, about 1 in 6 widely used
 Play apps with native code still failed this ([31 of 189](https://mayureshraut.com/writing/play-16kb-december/) in a random sample of current
-builds).
+builds). Of those 31, 10 fail on basic alignment and 21 only on `GNU_RELRO`, a part of Google's
+guidance that is easier to miss.
 readytoship tells you before you upload, and does the same for the other rules of Google Play
 and the App Store.
 
