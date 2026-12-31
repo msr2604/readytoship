@@ -56,14 +56,15 @@ class Rule:
 
 # The type each kind of rule value must have, by key name; checked when rules load, so a typo
 # in rules.toml fails at once with its location instead of inside a check at run time.
-_DATE_KEYS = ("checked", "deadline", "since", "next_deadline", "extension_until")
+_DATE_KEYS = ("checked", "deadline", "since", "effective", "form_factor_deadlines")
+_DATE_ENDINGS = ("_since", "_until", "_deadline", "announced")
 _INT_KEYS = ("alignment", "level", "next_level", "min_sdk", "min_xcode", "deprecated_in")
 
 
 def _expected(key: str) -> type | None:
     if key == "source" or key.endswith("_source"):
         return str
-    if key in _DATE_KEYS or key.endswith(("_since", "announced")):
+    if key in _DATE_KEYS or key.endswith(_DATE_ENDINGS):
         return date
     if key in _INT_KEYS or key.endswith(("_target", "_sdk")):
         return int
@@ -73,14 +74,21 @@ def _expected(key: str) -> type | None:
 def validate(data: Mapping[str, Any], prefix: str = "", item: bool = False) -> list[str]:
     """Problems in rule data: values of the wrong type for their key, sources that aren't
     https links, and sections with a source but no `checked` date (an item of a list is
-    checked with its section)."""
+    checked with its section). A date key may hold a table of dates, one per form factor."""
     problems: list[str] = []
     if "source" in data and not item and not isinstance(data.get("checked"), date):
         problems.append(f"[{prefix}] has a source but no checked date")
     for key, value in data.items():
         where = f"[{prefix}] {key}" if prefix else key
         if isinstance(value, Mapping):
-            problems += validate(value, f"{prefix}.{key}" if prefix else key)
+            if _expected(key) is date:
+                problems += [
+                    f"{where}.{name} should be date, not {type(day).__name__}"
+                    for name, day in value.items()
+                    if type(day) is not date
+                ]
+            else:
+                problems += validate(value, f"{prefix}.{key}" if prefix else key)
             continue
         if isinstance(value, list) and all(isinstance(item, Mapping) for item in value):
             for i, entry in enumerate(value):
@@ -90,8 +98,9 @@ def validate(data: Mapping[str, Any], prefix: str = "", item: bool = False) -> l
         want = _expected(key)
         if want is None:
             continue
-        # bool is an int in Python, but never a valid API level or count here.
-        if not isinstance(value, want) or isinstance(value, bool):
+        # The exact type: in Python a bool is an int and a date with a time is a date, but
+        # neither is a valid value here.
+        if type(value) is not want:
             problems.append(f"{where} should be {want.__name__}, not {type(value).__name__}")
         elif isinstance(value, str) and not value.startswith("https://"):
             problems.append(f"{where} should be an https link")
