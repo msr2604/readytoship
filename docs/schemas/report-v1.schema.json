@@ -65,7 +65,7 @@
         "detail": { "type": "string" },
         "fix": { "type": "string" },
         "owner": { "type": "string", "description": "Who has to act: app, ndk or sdk:<name>." },
-        "source": { "type": "string", "description": "The official page the rule comes from." },
+        "source": { "type": "string", "description": "Where the rule comes from: the official page, or the public refusal where the store has none." },
         "evidence": {
           "type": "array",
           "items": {

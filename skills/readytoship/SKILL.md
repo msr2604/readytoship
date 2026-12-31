@@ -77,7 +77,8 @@ In the JSON, `app` names the platform, id, version and recognised `frameworks`. 
 - `fix`: what to change. `owner` says who changes it: `app` (this codebase), `ndk`, or
   `sdk:<name>` (a recognised SDK, such as `sdk:Flutter` or `sdk:React Native`; the fix usually
   names the version to upgrade to).
-- `source`: the official Google or Apple page the rule comes from.
+- `source`: where the rule comes from: the official Google or Apple page, or the public refusal
+  where the store has none.
 - `evidence`: where in the build it was seen (manifest entry, library, plist key).
 
 Also read `errors` (checks that failed) and `stale_rules` (rule data not re-checked for over 90

@@ -29,9 +29,9 @@ All four must pass. CI runs them on Linux and Windows for every pull request; a 
   `tests/test_architecture.py`: checks read only the platform model and `Context`, never
   import each other or the loader, and never `print`, `open` or `input`. `cli` is the only
   module that wires the others. Use absolute imports.
-- Rules are data in `src/readytoship/knowledge/rules.toml`, each with an official `source`
-  and a `checked` date. Known fixes are in `fixes.toml`. No rule without a primary source
-  from Google, Apple or the SDK's maintainers.
+- Rules are data in `src/readytoship/knowledge/rules.toml`, each with a `source`
+  and a `checked` date: the official page, or the public refusal where the store has none. Known
+  fixes are in `fixes.toml` and cite the SDK's maintainers. No rule without a source.
 - Pages in `docs/checks/`, `docs/deadlines.md`, `docs/checklist.md` and the deadlines table in
   `README.md` are generated. After changing a check or the rule data, run `.venv/bin/python scripts/gen_docs.py`;
   `tests/test_docs.py` fails if they are stale or a docs link is broken.

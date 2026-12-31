@@ -71,7 +71,7 @@ Lists every check: platform, id and title.
 ## `readytoship explain CHECK`
 
 Prints what a check looks at, why it matters, how to fix what it finds, its limitations and
-its official source.
+its source.
 
 ## `readytoship rules`
 
