@@ -60,7 +60,7 @@ blockers.
 
 | Input | Default | Meaning |
 |---|---|---|
-| `app` | (required) | The build: an `.aab`, an `.apk` with its split APKs, an `.ipa` or a `.app` folder. Separate several paths with spaces, or put one per line when a path contains a space. Patterns such as `build/*.apk` are expanded. |
+| `app` | (required) | The build: an `.aab`, an `.apk` with its split APKs, an `.ipa` or a `.app` folder. Separate several paths with spaces, or put one per line when one of them contains a space. Patterns such as `build/*.apk` are expanded. |
 | `fail-on` | `blocker` | Fail when a finding is at least this level: `blocker`, `due`, `breaks` or `note`. |
 | `sarif` | `readytoship.sarif` | Where to write the SARIF report. Empty to skip. A file already there is replaced only if it is a SARIF report; otherwise the step fails. |
 | `summary` | `true` | Show the report on the run's summary page. `false` or empty to skip. |
