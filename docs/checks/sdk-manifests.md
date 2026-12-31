@@ -42,8 +42,9 @@ Update the SDK to a version that includes `PrivacyInfo.xcprivacy`.
 
 ## References
 
-- <https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api> (checked 2026-11-30)
-- <https://developer.apple.com/support/third-party-SDK-requirements/> (checked 2026-11-30)
-- <https://developer.apple.com/documentation/technotes/tn3181-debugging-invalid-privacy-manifest> (checked 2026-11-30)
+- <https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api> (checked 2026-12-31)
+- <https://developer.apple.com/support/third-party-SDK-requirements/> (checked 2026-12-31)
+- <https://developer.apple.com/documentation/technotes/tn3181-debugging-invalid-privacy-manifest> (checked 2026-12-31)
+- <https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitypereasons> (checked 2026-12-31)
 
 Also: `readytoship explain sdk-manifests`.

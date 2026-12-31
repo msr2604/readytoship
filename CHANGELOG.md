@@ -6,6 +6,36 @@ All notable changes to readytoship are listed here. The format follows
 
 ## Unreleased
 
+A report no longer passes something it couldn't read, and old rules are noticed earlier.
+
+### Added
+
+- GitHub Action: the `app` input can be one path that contains spaces (`build/My App.ipa`).
+
+### Changed
+
+- `sign-in-restore`: a build that names no libraries gets a note under `NOT CHECKED`; it passed
+  before. For other builds the result says whether all of the app's libraries were named.
+- `app-icon`: an icon whose image doesn't say if it has an alpha channel is listed under
+  `NOT CHECKED`; it passed before.
+- `release-build`: a signature that can't be read is listed under `NOT CHECKED`, since the build
+  could be signed with the debug key.
+- The docs say where a rule comes from when a store has no page for it: a public refusal that
+  quotes the store's error (`app-icon`).
+
+### Fixed
+
+- `sign-in-restore`: the note about the Restore Credentials API says "April 2027", as Google does,
+  instead of an assumed day.
+
+### For maintainers
+
+- Apple's list of approved privacy reason codes is now one of the pages checked every week. All 17
+  codes in the rule data match it.
+- The weekly workflow fails when a rule section hasn't been checked for 75 days, or when the
+  README's next store change has passed.
+- A date of the wrong type in `rules.toml` fails when the rules load, not during a check.
+
 ## 0.9.8 - 2026-12-23
 
 A safer GitHub Action, and clearer advice for photos.

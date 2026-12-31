@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from ios_helpers import app_files, assets_car, info, write_app
-from readytoship.core import Context, Level
+from readytoship.core import UNCHECKED, Context, Level
 from readytoship.ios.checks import AppIcon, IpadOrientations
 from readytoship.ios.formats import car
 from readytoship.ios.load import load
@@ -105,7 +105,15 @@ def test_the_icon_set_info_plist_names_is_the_one_checked(tmp_path: Path, ctx: C
     (f,) = AppIcon().run(_app(tmp_path / "a", files, **named), ctx())
     assert f.level is Level.BLOCKER
     (f,) = AppIcon().run(_app(tmp_path / "b", files, **ICONS), ctx())
-    assert f.level is Level.OK and "No 1024-pixel image" in f.title
+    assert f.level is Level.NOTE and f.tags == (UNCHECKED,)  # it has no AppIcon to look at
+
+
+def test_an_icon_that_doesnt_say_is_not_checked(tmp_path: Path, ctx: Ctx) -> None:
+    unknown = _icon_app(tmp_path / "a", ("AppIcon", 1024, None, 0, "icon.png"))
+    small = _icon_app(tmp_path / "b", ("AppIcon", 120, True, 0, "icon-60@2x.png"))
+    for app in (unknown, small):
+        (f,) = AppIcon().run(app, ctx())
+        assert f.level is Level.NOTE and f.tags == (UNCHECKED,)
 
 
 def test_an_app_without_an_icon_catalog_is_not_judged(tmp_path: Path, ctx: Ctx) -> None:

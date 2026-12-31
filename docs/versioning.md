@@ -30,6 +30,6 @@ From 1.0.0, within a major version:
 
 ## Rule data freshness
 
-Every section of the rule data records the day it was last checked against its official
+Every section of the rule data records the day it was last checked against its
 source. `readytoship rules` lists them, and reports mention any section not checked for more
 than 90 days.

@@ -36,7 +36,7 @@ Build the release with `debuggable false`, with Gradle or Build > Generate Signe
 
 - Network security configs and FileProvider paths are found by their root element under res/, not through the resource table, so a config the manifest doesn't use is still reported.
 - Domain names in a `<domain-config>` are not read.
-- Signatures are not verified: the check reads the certificates' subject names only, so a different key whose certificate copies the debug subject is reported too. A build signed with the wrong (but not the debug) key isn't seen; that needs the upload certificate registered in Play Console.
+- Signatures are not verified: the check reads the certificates' subject names only, so a different key whose certificate copies the debug subject is reported too. A build signed with the wrong (but not the debug) key isn't seen; that needs the upload certificate registered in Play Console. When a signature can't be read, a note says so.
 - Cleartext and certificate settings made in code (for example a custom TrustManager or an HTTP client that ignores the network security config) are not seen.
 - An attribute set through a resource reference (`@bool/...`) is read from the app's resource table when it has one value for every configuration; otherwise a note says the value couldn't be read.
 

@@ -12,10 +12,11 @@ body:
   - type: input
     id: source
     attributes:
-      label: Official source
+      label: Source
       description: >-
         A page from Google or Apple (developer.android.com, support.google.com,
-        developer.apple.com). Rules are only added with a primary source.
+        developer.apple.com). If the store has no page for it, a public refusal that quotes the
+        store's error.
     validations:
       required: true
   - type: textarea

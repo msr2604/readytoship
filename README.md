@@ -4,30 +4,13 @@
 
 **[Docs](docs/index.md) | [Checks](docs/checks/index.md) | [Deadlines](docs/deadlines.md) | [GitHub Action](https://github.com/marketplace/actions/readytoship-check)**
 
-**Will Google Play refuse your next update on 1 February?** From that day Play refuses updates
-whose native code doesn't support 16 KB memory pages. In December 2026, about 1 in 6 widely used
-Play apps with native code still failed this ([31 of 189](https://mayureshraut.com/writing/play-16kb-december/) in a random sample of current
-builds). Of those 31, 10 fail on basic alignment and 21 only on `GNU_RELRO`, a part of Google's
-guidance that is easier to miss.
-readytoship tells you before you upload, and does the same for the other rules of Google Play
-and the App Store.
+**Give readytoship your built app, and it tells you what Google Play or the App Store will refuse,
+before you upload.** It reads the `.aab`, `.apk`, `.ipa` or `.app` itself, so native, Flutter and
+React Native apps all work.
 
-- **Dated, sourced rules.** Every rule carries its date and the official page it comes from
-  (`readytoship rules`).
-- **Blames the right code.** Names the library behind a failing native file (`--gradle-home`).
-- **Measured.** 92 of 94 sampled findings were correct
-  ([precision study](studies/precision/README.md)).
+![readytoship checking Element 1.6.62 in a terminal: not ready, one blocker. The app targets API 35 and Google Play needs API 36. The fix is to set targetSdk to 36.](docs/images/demo.svg)
 
-Both stores add required changes every year: a new target API level, 16 KB memory pages,
-privacy manifests, purpose strings. A build can break one of them, often through an SDK, and
-nobody notices until the upload is refused. readytoship reads the built `.aab`, `.apk`, `.ipa`
-or `.app`, so it works for native and cross-platform apps alike. It runs offline, needs no
-Android SDK, Xcode or device, and never runs your app.
-
-![readytoship checking Element 1.6.62 in a terminal](docs/images/demo.svg)
-
-<sup>Element 1.6.62 from F-Droid, checked on 2026-12-15: it targets
-API 35, below the API 36 Google Play requires. [More real reports](docs/getting-started.md#more-real-reports).</sup>
+<sup>Element 1.6.62 from F-Droid, checked on 2026-12-15. [More real reports](docs/getting-started.md#more-real-reports).</sup>
 
 ## Try it
 
@@ -35,9 +18,27 @@ API 35, below the API 36 Google Play requires. [More real reports](docs/getting-
 uvx readytoship app-release.aab    # or MyApp.ipa
 ```
 
-uv fetches Python 3.12 if you don't have it. No other dependencies.
+This needs only [uv](https://docs.astral.sh/uv/), which fetches Python 3.12 if you don't have it. No
+Android SDK, Xcode or device. It works offline and never runs your app.
 
 [Other ways to install](docs/installation.md) · [Getting started](docs/getting-started.md) walks through a report.
+
+## Why it matters
+
+**Will Google Play refuse your next update on 1 February?** From that day Play refuses updates
+whose native code doesn't support 16 KB memory pages. In December 2026, about 1 in 6 widely used
+Play apps with native code still failed this ([31 of 189](https://mayureshraut.com/writing/play-16kb-december/)
+in a random sample of current builds). Most of them passed the basic alignment test and failed a part
+of Google's guidance that is easier to miss (`GNU_RELRO`).
+
+Both stores add rules like this every year. A build can break one through an SDK you didn't write,
+and nobody notices until the upload is refused. readytoship helps in three ways:
+
+- **Shows its source.** Every rule names where it comes from: the official page, or the public
+  refusal where the store has none (`readytoship rules`).
+- **Names the library at fault**, not only the failing file (`--gradle-home`).
+- **Has been checked.** 92 of 94 sampled findings were correct by hand review, in versions 0.5.1 and
+  0.5.2 ([precision study](studies/precision/README.md)).
 
 ## What it checks
 
@@ -60,7 +61,7 @@ uv fetches Python 3.12 if you don't have it. No other dependencies.
 | [Sign-in is restored on a new device](docs/checks/sign-in-restore.md) |  |
 <!-- checks:end -->
 
-Each check links to the Google or Apple page its rule comes from. When a problem comes from
+Each check links to the source of its rule. When a problem comes from
 Flutter, React Native, Unity or another framework it recognises, the fix names the version
 that solves it.
 
@@ -71,10 +72,14 @@ that solves it.
 | ⚠️ `breaks` | Behaves differently under a new rule; test it |
 | 📝 `note` | Can't be judged from the build alone, or minor; review it once |
 
-A clean report isn't an approval. Of signing and app icons readytoship checks one thing each (a debug
-certificate on Android, transparency on iOS). It doesn't check version and build numbers, private
-APIs or leftover simulator code, and `readytoship checklist` lists what review
-looks at that no build shows ([review checklist](docs/checklist.md)).
+**A clean report isn't an approval.**
+
+- Look at anything under `NOT CHECKED` yourself: readytoship couldn't read it.
+- Of signing and app icons it checks one thing each: a debug certificate on Android, transparency
+  on iOS.
+- It doesn't check version and build numbers, private APIs or leftover simulator code.
+- `readytoship checklist` lists what review looks at that no build shows
+  ([review checklist](docs/checklist.md)).
 
 ## In CI
 
@@ -96,15 +101,12 @@ The report appears on the run's summary page. More in the [CI guide](docs/ci.md)
 
 ## How far to trust it
 
-In a study of versions 0.5.1 and 0.5.2, independent tools confirmed what 85 of 94 sampled
-findings say about the build, and a hand review 92 ([details and
-limits](docs/faq.md#how-far-can-i-trust-the-findings)).
+- **Are findings right?** Of 94 sampled findings from versions 0.5.1 and 0.5.2, independent tools
+  confirmed 85, and a hand review 92.
+- **What does it miss?** Version 0.7.1 reported a finding for 62% of the problems behind 59 real
+  store refusals, 29% as a blocker.
 
-To measure what it misses, a [recall study](studies/recall/README.md) took 59 real store refusals from
-public GitHub issues. On cases not used to change its code, readytoship 0.7.1 reported a finding for
-62% of the problems, 29% as a blocker. Where it had a check, a finding named the store's reason for
-41 of 47 problems and a different cause for the other 6. The rest had no check yet. It is a small
-study with one rater and no other tool run for comparison.
+Both studies are small. [Details and limits](docs/faq.md#how-far-can-i-trust-the-findings).
 
 The precision study is written up in the preprint *Not Your Code, Still Your Problem: Inherited Store-Rule
 Violations in Built Android and iOS Apps* (December 2026):

@@ -76,6 +76,18 @@ def test_apple_json_skips_references_and_keeps_content() -> None:
     assert text_of("https://x", doc, "application/json") == "TN3181\nFix it.\nUse a Boolean.\n"
 
 
+def test_apple_json_keeps_the_names_of_possible_values() -> None:
+    """The approved privacy reason codes are only in the names."""
+    doc = b"""{"primaryContentSections": [{"kind": "possibleValues", "values": [
+      {"name": "CA92.1", "content": [{"type": "text", "text": "Declare this reason."}]}]}]}"""
+    assert text_of("https://x", doc, "application/json") == "CA92.1\nDeclare this reason.\n"
+
+
+def test_the_page_with_the_privacy_reason_codes_is_watched() -> None:
+    [url] = [u for u in sources() if u.endswith("/nsprivacyaccessedapitypereasons")]
+    assert sources()[url] == ["rules: ios.privacy"]
+
+
 @pytest.fixture
 def local(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(watch_rules, "SNAPSHOTS", tmp_path / "copies")

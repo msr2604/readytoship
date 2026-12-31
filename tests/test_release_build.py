@@ -20,9 +20,9 @@ from helpers import (
 from ios_helpers import app_files, info, macho, write_app
 from readytoship.android.checks import ReleaseBuild
 from readytoship.android.formats import signing
-from readytoship.android.load import load
+from readytoship.android.load import SIGNATURE_MAX, load
 from readytoship.android.model import Signer
-from readytoship.core import Context, Finding, Level
+from readytoship.core import UNCHECKED, Context, Finding, Level
 from readytoship.ios.checks import UIWebViewUse
 from readytoship.ios.load import load as load_ios
 from readytoship.ios.model import IosApp
@@ -187,16 +187,28 @@ def test_only_the_top_level_signature_counts(tmp_path: Path, ctx: Ctx) -> None:
     assert app.signers == ()
 
 
-def test_a_malformed_signature_is_skipped(tmp_path: Path, ctx: Ctx) -> None:
+def test_a_signature_that_cant_be_read_is_not_checked(tmp_path: Path, ctx: Ctx) -> None:
     good = pkcs7(certificate())
     files = {"META-INF/CERT.RSA": good[:40], "META-INF/OTHER.EC": b"\x30\x84junk"}
     app = load([apk(tmp_path / "a.apk", manifest("services"), files=files)])
     assert app.signers == ()
+    assert app.unread_signatures == ("META-INF/CERT.RSA", "META-INF/OTHER.EC")
     broken = bytearray(signing_block(certificate()))
     broken[8:16] = (10**6).to_bytes(8, "little")  # the first pair claims to be huge
     path = with_signing_block(apk(tmp_path / "b.apk", manifest("services")), bytes(broken))
-    assert load([path]).signers == ()
-    assert _levels(ReleaseBuild().run(load([path]), ctx())) == [Level.OK]
+    app = load([path])
+    assert app.signers == () and app.unread_signatures == ("APK Signing Block",)
+    [f] = ReleaseBuild().run(app, ctx())
+    assert f.level is Level.NOTE and f.tags == (UNCHECKED,)
+
+
+def test_an_unread_signature_doesnt_hide_a_debug_one(tmp_path: Path, ctx: Ctx) -> None:
+    files = {
+        "META-INF/BIG.RSA": b"\0" * (SIGNATURE_MAX + 1),
+        "META-INF/ANDROIDD.RSA": pkcs7(certificate()),
+    }
+    app = load([apk(tmp_path / "a.apk", manifest("services"), files=files)])
+    assert _subjects(ReleaseBuild().run(app, ctx())) == {"debug-signed", "signature:unread"}
 
 
 def test_the_debug_subject_needs_both_names() -> None:

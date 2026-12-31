@@ -9,7 +9,7 @@ inputs:
   app:
     description: >-
       The build to check: an .aab, an .apk (with its split APKs), an .ipa or a .app folder.
-      Separate several paths with spaces, or put one per line when a path contains a space.
+      Separate several paths with spaces, or put one per line when one of them contains a space.
       Shell patterns such as build/*.apk are expanded.
     required: true
   fail-on:
@@ -140,6 +140,8 @@ runs:
             while IFS= read -r match; do apps+=("$match"); done < <(compgen -G "$line")
             [ "${#apps[@]}" -gt "$before" ] || apps+=("$line")  # no match: pass it on as given
           done <<< "$APP"
+        elif [ -e "$APP" ]; then
+          apps=("$APP")  # one path, which may contain spaces
         else
           apps=($APP)
         fi

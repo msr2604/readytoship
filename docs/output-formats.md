@@ -74,7 +74,7 @@ added; see [Versioning](versioning.md).
 | `findings[].id` | The finding id, made from the check and the subject, so it stays the same across builds. Used by baselines and SARIF. |
 | `findings[].level` | `ok`, `note`, `breaks`, `due` or `blocker`. |
 | `findings[].owner` | Who has to act: `app`, `ndk`, or `sdk:<name>` when readytoship recognises the SDK. |
-| `findings[].source` | The official page the rule comes from. |
+| `findings[].source` | Where the rule comes from: the official page, or the public refusal where the store has none. |
 | `findings[].tags` | Extra facts about the finding. `unchecked` marks a note about a part of the app that readytoship couldn't look at. |
 | `suppressed` | Findings hidden by `--baseline`, in the same form as `findings`. |
 | `errors` | Checks that failed. When this isn't empty, the exit code is `3`. |

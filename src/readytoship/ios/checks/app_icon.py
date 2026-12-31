@@ -80,14 +80,25 @@ class AppIcon:
                 )
             ]
         known = [r for r in icon.large if r.opaque is not None]
+        if not known:
+            return [
+                Finding(
+                    self.info.id,
+                    Level.NOTE,
+                    "app",
+                    f"Couldn't tell whether the {icon.names[0]} icon has an alpha channel, so it "
+                    "wasn't checked.",
+                    detail="Assets.car has no 1024-pixel image in this icon set that says whether "
+                    "it has one. Icons made in Icon Composer can look like this.",
+                    fix="Look at the 1024×1024 icon yourself: in Preview, Tools > Show Inspector "
+                    "lists an alpha channel if it has one.",
+                    tags=(UNCHECKED,),
+                    source=rule.source,
+                )
+            ]
         alpha = [r for r in known if not r.opaque]
         if not alpha:
-            title = (
-                "The 1024-pixel app icon has no alpha channel."
-                if known
-                else f"No 1024-pixel image with a known alpha channel in the {icon.names[0]} "
-                "icon set."
-            )
+            title = "The 1024-pixel app icon has no alpha channel."
             return [Finding(self.info.id, Level.OK, "app", title, source=rule.source)]
         files = sorted({r.file for r in alpha if r.file})
         return [

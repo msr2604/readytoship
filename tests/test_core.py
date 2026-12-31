@@ -95,6 +95,23 @@ def test_shipped_rules_all_name_a_source_and_check_date() -> None:
         assert book.rule(key).checked is not None, key
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        'effective = "2027-01-27"',
+        'next_extension_until = "soon"',
+        'block_store_until = "2026-09-30"',
+        'since = { phone = "2019", tv = 2026-08-01 }',
+        "form_factor_deadlines = { wear = 2026 }",
+        "deadline = 2027-02-01T00:00:00",  # a date with a time can't be compared with a day
+    ],
+)
+def test_a_date_of_the_wrong_type_fails_when_the_rules_load(line: str) -> None:
+    key = line.split(" = ")[0]
+    with pytest.raises(RuleError, match=rf"\[x\] {key}.* should be date"):
+        RuleBook.load(f"[x]\n{line}\n")
+
+
 # --- Engine ---------------------------------------------------------------------------
 
 

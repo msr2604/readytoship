@@ -5,6 +5,9 @@ name: rule-watch
 # with the diff in its description, so a maintainer can update the rules in the same pull
 # request. The page text itself stays in this workflow's Actions cache, never in the
 # repository. Nothing is merged automatically. See scripts/watch_rules.py and CONTRIBUTING.md.
+#
+# A second job fails when a rule section is close to 90 days without a check, or when the
+# README's next store change has passed, so maintainers know before users do.
 
 on:
   schedule:
@@ -24,6 +27,22 @@ env:
   RULE_SOURCES_CACHE: ${{ github.workspace }}/.rule-sources
 
 jobs:
+  age:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read  # it only reads the rule data
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Look for rules that need a new check
+        env:
+          PYTHONPATH: src  # no dependencies, so nothing to install
+        run: python scripts/check_rule_age.py
+
   watch:
     runs-on: ubuntu-latest
     steps:

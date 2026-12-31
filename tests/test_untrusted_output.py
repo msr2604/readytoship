@@ -138,6 +138,17 @@ def test_action_reads_a_file_named_like_an_option_as_a_file(ws: Path) -> None:
 
 
 @posix
+def test_action_reads_one_path_with_spaces_as_one_app(ws: Path) -> None:
+    (ws / "my build").mkdir()
+    shutil.copy(ws / "old.apk", ws / "my build" / "My App.apk")
+    code, outputs = _check_step(ws, "my build/My App.apk", "r.sarif")
+    assert code == 1 and "sarif=r.sarif\n" in outputs  # checked, not a usage error
+    # Several paths on one line still work.
+    assert _check_step(ws, "old.apk missing.apk")[0] == 2
+    assert _check_step(ws, " old.apk ")[0] == 1
+
+
+@posix
 def test_action_fail_on_input_wins_over_args(ws: Path) -> None:
     # old.apk has a "breaks" finding for large-screens and nothing worse.
     assert _check_step(ws, "old.apk", args="--only large-screens --fail-on breaks")[0] == 0

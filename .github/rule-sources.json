@@ -25,6 +25,7 @@
  "https://developer.apple.com/app-store/submitting/": "c815b9a15e9c92905f4e683e8e0f8abd3af7e499cb31d369c44f152ae4cb4a90",
  "https://developer.apple.com/app-store/user-privacy-and-data-use/": "ca83dbe091816e5512254b8e7e612573bb449d8e22427b136c38dc44f2550917",
  "https://developer.apple.com/distribute/app-review/": "62ec74de3cdab201fa8991f5fb0c6f404449624bd0015ed8afad87733eefaa9d",
+ "https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitypereasons": "c4847b840de666cd5f4bbaa4a0084588d08bd932f62ed82b02a1ff9001c7b9d1",
  "https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api": "7f09b438607c4115badbd2822287d421525de3c5d07464bcfe9617f9c9c6e462",
  "https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption": "634ff6748befc3e8499470937ec5ecd42c194b9f3e83f0327782718c01ede435",
  "https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowsarbitraryloads": "a23f8ce478301412a608d0162bd1b1b639310ff8e8418ee37510c3603a937cd1",

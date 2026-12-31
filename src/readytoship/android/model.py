@@ -355,13 +355,17 @@ class AndroidApp:
     network_configs: tuple[NetworkConfig, ...] = ()
     shared_paths: tuple[SharedPaths, ...] = ()
     # The certificates of the base APK's or the bundle's signatures (JAR, v2, v3); () when
-    # unsigned or unreadable.
+    # unsigned.
     signers: tuple[Signer, ...] = ()
+    unread_signatures: tuple[str, ...] = ()  # where a signature is that couldn't be read
     dex: Dex = field(default_factory=Dex)
     # Libraries the build names, from a bundle's dependencies.pb and from the version files
     # libraries leave in the app (META-INF/<group>_<artifact>.version, <artifact>.properties).
     # The group is "" when a properties file doesn't say and can't be inferred.
     libraries: tuple[MavenLibrary, ...] = ()
+    # Whether dependencies.pb was read, so `libraries` holds all of them; version files name
+    # only some.
+    libraries_listed: bool = False
 
     @property
     def identity(self) -> Identity:

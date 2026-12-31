@@ -53,7 +53,7 @@ DOC = CheckDoc(
         "Signatures are not verified: the check reads the certificates' subject names only, so "
         "a different key whose certificate copies the debug subject is reported too. A build "
         "signed with the wrong (but not the debug) key isn't seen; that needs the upload "
-        "certificate registered in Play Console.",
+        "certificate registered in Play Console. When a signature can't be read, a note says so.",
         "Cleartext and certificate settings made in code (for example a custom TrustManager or "
         "an HTTP client that ignores the network security config) are not seen.",
         "An attribute set through a resource reference (`@bool/...`) is read from the app's "
@@ -126,6 +126,26 @@ class ReleaseBuild:
                     fix="Sign the release with your upload key: add a signingConfig to the "
                     "release build type, or use Build > Generate Signed App Bundle or APK.",
                     source=rule["debug_signing_source"],
+                )
+            )
+
+        if app.unread_signatures:
+            findings.append(
+                Finding(
+                    self.info.id,
+                    Level.NOTE,
+                    subject="signature:unread",
+                    title="Couldn't read a signature of this build, so readytoship can't rule out "
+                    "the debug certificate.",
+                    detail="Google Play refuses an APK or App Bundle signed in debug mode.",
+                    evidence=tuple(
+                        Evidence("signature", "unreadable", where)
+                        for where in app.unread_signatures
+                    ),
+                    fix="Look at the certificate yourself: keytool -printcert -jarfile app.aab, or "
+                    "apksigner verify --print-certs app.apk. It must not say CN=Android Debug.",
+                    source=rule["debug_signing_source"],
+                    tags=(UNCHECKED,),
                 )
             )
 

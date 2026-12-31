@@ -46,9 +46,10 @@ Rules are data. When a deadline, level, reason code or SDK list changes:
 2. Update the section's `source` if the page moved, and set `checked` to today's date.
 3. Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md).
 
-Every rule needs a primary source: a page from Google or Apple, or, for a known fix, from the
-SDK's maintainers (release notes, the official blog). Third-party blog posts and forum answers
-are not enough.
+Every rule names its source: the official page from Google or Apple, or the public refusal where
+the store has none. A refusal counts only if it quotes the store's own error, as in
+`[ios.app_icon]`. A known fix cites the SDK's maintainers (release notes, the official blog).
+Third-party blog posts and forum answers are not enough.
 
 ### How rule changes are noticed
 
@@ -87,13 +88,18 @@ When you add a link to the rule data, run the script once to record the new page
 python scripts/watch_rules.py
 ```
 
+The same workflow also runs [`scripts/check_rule_age.py`](scripts/check_rule_age.py). It fails
+when a rule section hasn't been checked for 75 days, two weeks before reports start to warn
+users, or when the README's next store change has passed. To clear it, read the section's
+sources again, set `checked`, and run `python scripts/gen_docs.py`.
+
 The watcher only tells maintainers that a page changed. readytoship itself never connects to the
 network; users get updated rules by upgrading.
 
 ## Adding a check
 
-1. Write down the rule first: the official page, the sentence that states the rule, and the
-   date. A check without a primary source is not merged.
+1. Write down the rule first: its source (see [Updating a rule](#updating-a-rule)), the sentence
+   that states the rule, and the date. A check without such a source is not merged.
 2. Add the rule data to `rules.toml`, with `source` and `checked`.
 3. Add a module under `src/readytoship/<platform>/checks/`. It defines a class that implements
    `core.Check`: an `info = CheckInfo(...)` attribute and a
@@ -135,7 +141,7 @@ the branch are blocked. A pull request can be merged once the CI checks pass.
 ## AI-assisted changes
 
 Much of readytoship was written with an AI coding assistant, and commits made that way carry a
-`Co-Authored-By` line. The same bar applies however a change was written: a primary source for
+`Co-Authored-By` line. The same bar applies however a change was written: a source for
 every rule, a test that fails without the change, and an author who has read it and can explain
 it. Please say in the pull request if you used an assistant.
 
