@@ -129,6 +129,8 @@ def _strings(data: Any) -> Iterator[str]:
             yield code
         elif isinstance(code, list):  # a code listing
             yield from (c for c in code if isinstance(c, str))
+        if data.get("kind") == "possibleValues":  # their names, such as privacy reason codes
+            yield from (v["name"] for v in data.get("values", []) if "name" in v)
         for key, value in data.items():
             if key not in ("text", "title", "code", "identifier", "url", "type"):
                 yield from _strings(value)
