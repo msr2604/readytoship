@@ -85,7 +85,7 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
     base_styles: arsc.StyleTable | None = None
     split_styles: list[arsc.StyleTable] = []
     configs = _XmlConfigs()
-    signers: tuple[Signer, ...] = ()
+    signatures = _Signatures()
     code = _Code()
     for path in paths:
         with _open_zip(path) as zf, path.open("rb") as raw:
@@ -102,7 +102,8 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
                     raise LoadError("more than one base APK given; pass one base and its splits")
                 base = manifest
                 base_styles = table
-                signers = _jar_signers(zf) + _block_signers(raw, path.stat().st_size)
+                signatures.add_jar(zf)
+                signatures.add_block(raw, path.stat().st_size)
             else:  # a feature split declares its own activities, services, permissions, themes
                 features.append(manifest)
                 if table is not None:
@@ -122,7 +123,8 @@ def load_apks(paths: Sequence[Path]) -> AndroidApp:
         split_names=tuple(m.split for m in features if m.split),
         network_configs=tuple(configs.network),
         shared_paths=tuple(configs.paths),
-        signers=signers,
+        signers=tuple(signatures.signers),
+        unread_signatures=tuple(signatures.unread),
         dex=code.dex(),
         libraries=code.libraries(),
     )
@@ -180,7 +182,8 @@ def load_bundle(path: Path) -> AndroidApp:
         opt_outs, maybe = _opt_outs(tables.get("base"), split_styles)
         configs = _XmlConfigs()
         configs.scan(zf, "base/res/", bundle.read_xml)
-        signers = _jar_signers(zf)
+        signatures = _Signatures()
+        signatures.add_jar(zf)
         code = _Code()
         modules = {name.split("/")[0] for name in zf.namelist() if name.count("/") >= 2}
         for module in sorted(modules - {"BUNDLE-METADATA", "META-INF"}):
@@ -201,7 +204,8 @@ def load_bundle(path: Path) -> AndroidApp:
         edge_to_edge_maybe=maybe,
         network_configs=tuple(configs.network),
         shared_paths=tuple(configs.paths),
-        signers=signers,
+        signers=tuple(signatures.signers),
+        unread_signatures=tuple(signatures.unread),
         dex=code.dex(),
         libraries=code.libraries(),
         libraries_listed=code.listed,
@@ -298,34 +302,41 @@ SIGNATURE_MAX = 1024 * 1024  # a JAR signature block; real ones are a few KB
 _SIGNATURE_SUFFIXES = (".RSA", ".DSA", ".EC")
 
 
-def _jar_signers(zf: zipfile.ZipFile) -> tuple[Signer, ...]:
-    """The certificates of the JAR (v1) signature: META-INF/*.RSA, *.DSA or *.EC at the top of
-    the archive. App Bundles are signed this way only. A malformed block is skipped."""
-    found: list[Signer] = []
-    for info in zf.infolist():
-        name = info.filename
-        if not (name.startswith("META-INF/") and name.count("/") == 1):
-            continue
-        if not name.upper().endswith(_SIGNATURE_SUFFIXES) or info.file_size > SIGNATURE_MAX:
-            continue
+class _Signatures:
+    """The certificates an archive is signed with, and the signatures that couldn't be read."""
+
+    def __init__(self) -> None:
+        self.signers: list[Signer] = []
+        self.unread: list[str] = []
+
+    def add_jar(self, zf: zipfile.ZipFile) -> None:
+        """The JAR (v1) signature: META-INF/*.RSA, *.DSA or *.EC at the top of the archive. App
+        Bundles are signed this way only."""
+        for info in zf.infolist():
+            name = info.filename
+            if not (name.startswith("META-INF/") and name.count("/") == 1):
+                continue
+            if not name.upper().endswith(_SIGNATURE_SUFFIXES):
+                continue
+            if info.file_size > SIGNATURE_MAX:
+                self.unread.append(name)
+                continue
+            try:
+                with zf.open(info) as f:
+                    certs = signing.pkcs7_certificates(f.read(SIGNATURE_MAX))
+                self.signers += [Signer(name, signing.subject(c)) for c in certs]
+            except signing.SigningError:
+                self.unread.append(name)
+
+    def add_block(self, raw: BinaryIO, size: int) -> None:
+        """The first certificate of each signer in the APK Signing Block (schemes v2 and v3)."""
         try:
-            with zf.open(info) as f:
-                certs = signing.pkcs7_certificates(f.read(SIGNATURE_MAX))
-            found += [Signer(name, signing.subject(c)) for c in certs]
+            self.signers += [
+                Signer(f"APK Signature Scheme {scheme}", signing.subject(cert))
+                for scheme, cert in signing.signing_block_certificates(raw, size)
+            ]
         except signing.SigningError:
-            continue
-    return tuple(found)
-
-
-def _block_signers(raw: BinaryIO, size: int) -> tuple[Signer, ...]:
-    """The first certificate of each signer in the APK Signing Block (schemes v2 and v3)."""
-    try:
-        return tuple(
-            Signer(f"APK Signature Scheme {scheme}", signing.subject(cert))
-            for scheme, cert in signing.signing_block_certificates(raw, size)
-        )
-    except signing.SigningError:
-        return ()
+            self.unread.append("APK Signing Block")
 
 
 XML_CONFIG_MAX = 1024 * 1024  # network security configs and FileProvider paths are tiny
