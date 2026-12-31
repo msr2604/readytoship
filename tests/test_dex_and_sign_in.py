@@ -12,7 +12,7 @@ from helpers import D8, R8, aab, apk, dex, fixture, manifest, pb
 from readytoship.android.checks import DexOptimization, SignInRestore
 from readytoship.android.formats import dex as dex_format
 from readytoship.android.load import load
-from readytoship.core import SUPPRESSED, Context, Finding, Level
+from readytoship.core import SUPPRESSED, UNCHECKED, Context, Finding, Level
 from readytoship.report.baseline import suppressor, title_hash
 
 Ctx = Callable[..., Context]
@@ -165,7 +165,31 @@ def test_no_sign_in_library_is_ok(tmp_path: Path, ctx: Ctx) -> None:
     app = load([_apk(tmp_path, _version_file("androidx.core:core:1.13.0"))])
     assert [lib.coordinate for lib in app.libraries] == ["androidx.core:core:1.13.0"]
     [f] = SignInRestore().run(app, ctx(BEFORE))
-    assert f.level is Level.OK
+    assert f.level is Level.OK and "only some" in f.title  # an APK never names all of them
+
+
+def _dependencies(group: bytes, artifact: bytes) -> dict[str, bytes]:
+    library = pb(1, pb(1, pb(1, group) + pb(2, artifact) + pb(5, b"1.0")))
+    return {"BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb": library}
+
+
+def test_a_build_that_names_no_library_is_not_checked(tmp_path: Path, ctx: Ctx) -> None:
+    """An empty list of libraries says nothing about sign-in, so it must not pass."""
+    for path in (_apk(tmp_path, {}), aab(tmp_path / "a.aab", manifest_pb())):
+        [f] = SignInRestore().run(load([path]), ctx(BEFORE))
+        assert f.level is Level.NOTE and f.tags == (UNCHECKED,), path.name
+
+
+def test_only_a_bundles_own_list_is_called_complete(tmp_path: Path, ctx: Ctx) -> None:
+    listed = _dependencies(b"com.example", b"tables")
+    app = load([aab(tmp_path / "a.aab", manifest_pb(), files=listed)])
+    [f] = SignInRestore().run(app, ctx(BEFORE))
+    assert f.level is Level.OK and "the bundle's list" in f.title
+    broken = dict.fromkeys(listed, b"\xff\xff")
+    broken["base/root/META-INF/androidx.core_core.version"] = b"1.13.0"
+    app = load([aab(tmp_path / "b.aab", manifest_pb(), files=broken)])
+    [f] = SignInRestore().run(app, ctx(BEFORE))
+    assert f.level is Level.OK and "only some" in f.title
 
 
 def test_sign_in_without_restore_stays_due_after_the_date(tmp_path: Path, ctx: Ctx) -> None:
@@ -196,6 +220,8 @@ def test_new_credential_manager_is_a_note(tmp_path: Path, ctx: Ctx, version: str
     files |= _properties("play-services-auth", "21.3.0")
     [f] = SignInRestore().run(load([_apk(tmp_path, files)]), ctx(AFTER_RESTORE))
     assert f.level is Level.NOTE and "restore credential" in f.title
+    # Google gave the month only: never show the assumed day.
+    assert f.detail.startswith("From April 2027,")
 
 
 def test_block_store_is_a_note(tmp_path: Path, ctx: Ctx) -> None:

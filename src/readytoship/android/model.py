@@ -362,6 +362,9 @@ class AndroidApp:
     # libraries leave in the app (META-INF/<group>_<artifact>.version, <artifact>.properties).
     # The group is "" when a properties file doesn't say and can't be inferred.
     libraries: tuple[MavenLibrary, ...] = ()
+    # Whether dependencies.pb was read, so `libraries` holds all of them; version files name
+    # only some.
+    libraries_listed: bool = False
 
     @property
     def identity(self) -> Identity:

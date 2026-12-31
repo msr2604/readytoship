@@ -90,7 +90,7 @@ def test_a_fully_baselined_check_is_not_shown_as_ok(
     assert "target-api" not in passed and "target-api 1" in out.split("Hidden by the baseline")[1]
     verdict = " ".join(out.split("\n")[:2])
     assert verdict.startswith("NO NEW BLOCKERS: 12 checks found nothing new to fix. Part of")
-    assert "The baseline hides 1 blocker and 5 other findings." in verdict
+    assert "The baseline hides 1 blocker and 6 other findings." in verdict
 
 
 def test_explain(capsys: pytest.CaptureFixture[str]) -> None:

@@ -5,7 +5,16 @@ from __future__ import annotations
 import re
 
 from readytoship.android.model import AndroidApp, FormFactor, MavenLibrary
-from readytoship.core import CheckDoc, CheckInfo, Context, Evidence, Finding, Level, Platform
+from readytoship.core import (
+    UNCHECKED,
+    CheckDoc,
+    CheckInfo,
+    Context,
+    Evidence,
+    Finding,
+    Level,
+    Platform,
+)
 from readytoship.core.rulebook import month_end
 
 DOC = CheckDoc(
@@ -36,7 +45,8 @@ DOC = CheckDoc(
         "not create a restore credential, so that case is a note.",
         "An App Bundle lists all of its libraries. An APK names only those that leave a "
         "version file (AndroidX, Google Play services, Firebase), so other sign-in libraries "
-        "in an APK go unseen.",
+        "in an APK go unseen. When a build names no libraries at all, a note says that sign-in "
+        "wasn't checked.",
         "A library that can sign users in doesn't prove the app does, and private, enterprise "
         "(MDM) and some regulated apps are exempt; a build doesn't show either.",
         "Whether Block Store was in production by the cut-off date can't be seen from the "
@@ -59,12 +69,13 @@ class SignInRestore:
         rule = ctx.rule("android.sign_in_restore")
 
         def finding(level: Level, title: str, detail: str = "", fix: str = "",
-                    libs: tuple[MavenLibrary, ...] = ()) -> list[Finding]:  # fmt: skip
+                    libs: tuple[MavenLibrary, ...] = (),
+                    tags: tuple[str, ...] = ()) -> list[Finding]:  # fmt: skip
             evidence = tuple(Evidence("library", lib.coordinate, "dependencies") for lib in libs)
             return [
                 Finding(
                     self.info.id, level, "sign-in", title, detail, evidence, fix,
-                    source=rule.source,
+                    source=rule.source, tags=tags,
                 )
             ]  # fmt: skip
 
@@ -73,8 +84,25 @@ class SignInRestore:
                 Level.OK, "Not a phone or tablet app, or a game; the rule doesn't apply."
             )
         sign_in = tuple(lib for lib in app.libraries if _named(lib, rule["sign_in_libraries"]))
+        if not app.libraries:
+            return finding(
+                Level.NOTE,
+                "This build doesn't name the libraries it uses, so readytoship couldn't look for "
+                "sign-in.",
+                "Google Play requires phone and tablet apps that support sign-in to restore it on "
+                f"a new device from {rule['since']:%B %Y}.",
+                "If the app signs users in, make sure it uses the Restore Credentials API "
+                f"(androidx.credentials {rule['restore_from_version']} or later).",
+                tags=(UNCHECKED,),
+            )
         if not sign_in:
-            return finding(Level.OK, "No sign-in library found.")
+            return finding(
+                Level.OK,
+                "No sign-in library in the bundle's list of libraries."
+                if app.libraries_listed
+                else "No sign-in library among those the build names; it names only some of the "
+                "libraries it uses.",
+            )
         names = ", ".join(lib.coordinate.rsplit(":", 1)[0] for lib in sign_in[:3])
         restore = next(
             (lib for lib in app.libraries if _named(lib, [rule["restore_library"]])), None
@@ -86,7 +114,7 @@ class SignInRestore:
                 Level.NOTE,
                 f"Has the Restore Credentials API ({restore.coordinate}); make sure the app "
                 "creates a restore credential when the user signs in.",
-                f"From {rule['since']}, Google Play requires apps that support sign-in to "
+                f"From {rule['since']:%B %Y}, Google Play requires apps that support sign-in to "
                 "restore it on a new device.",
                 "Create a restore credential at sign-in and read it on the first launch on a new "
                 "device (Google's Restore Credentials guide).",

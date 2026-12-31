@@ -204,6 +204,7 @@ def load_bundle(path: Path) -> AndroidApp:
         signers=signers,
         dex=code.dex(),
         libraries=code.libraries(),
+        libraries_listed=code.listed,
     )
 
 
@@ -214,6 +215,7 @@ class _Code:
         self.files = self.size = self.unread = self.classes = self.short = 0
         self.markers: dict[DexMarker, None] = {}
         self.mapping = False
+        self.listed = False  # the bundle's own list of libraries was read
         self._libraries: dict[tuple[str, str], MavenLibrary] = {}
         self._listed: dict[tuple[str, str], MavenLibrary] = {}
 
@@ -268,6 +270,7 @@ class _Code:
             self._libraries.setdefault((group, artifact), MavenLibrary(group, artifact, version))
 
     def add_listed(self, libraries: Sequence[MavenLibrary]) -> None:
+        self.listed = True
         for lib in libraries:
             if lib.artifact:
                 self._listed.setdefault((lib.group, lib.artifact), lib)
