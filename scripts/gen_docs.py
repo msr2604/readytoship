@@ -20,6 +20,7 @@ from typing import Any
 
 from readytoship.android import SUPPORT as ANDROID
 from readytoship.core import STORES, CheckInfo, ChecklistItem, RuleBook, load_checklist
+from readytoship.core.rulebook import month_end
 from readytoship.ios import SUPPORT as IOS
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "checks"
@@ -443,15 +444,29 @@ def readme_checks(infos: list[CheckInfo]) -> list[str]:
     ]
 
 
-def readme(book: RuleBook, infos: list[CheckInfo]) -> str:
-    """README.md with its list of checks and its next store change refreshed: the first rule
-    dated after the rule data was last checked against its sources."""
+def next_change(book: RuleBook) -> Event | None:
+    """The first change dated after the rule data was last checked against its sources."""
     checked = max(c for k in book.sections() if (c := book.rule(k).checked) is not None)
-    upcoming = [e for e in _events(book) if e[0] > checked]
-    if upcoming:
-        e = upcoming[0]
-        when = f"{e[0]:%B %Y}" if len(e) > 4 else f"{e[0].day} {e[0]:%B %Y}"
-        line = f"**Next:** {when}, {e[1]}: {e[2]} ([`{e[3]}`](docs/checks/{e[3]}.md))."
+    return next((e for e in _events(book) if e[0] > checked), None)
+
+
+def shown_date(event: Event) -> str:
+    """27 January 2027, or April 2027 when the store gave only the month."""
+    day: date = event[0]
+    return f"{day:%B %Y}" if len(event) > 4 else f"{day.day} {day:%B %Y}"
+
+
+def last_day(event: Event) -> date:
+    """The last day on which the change can still be called the next one."""
+    day: date = event[0]
+    return month_end(day) if len(event) > 4 else day
+
+
+def readme(book: RuleBook, infos: list[CheckInfo]) -> str:
+    """README.md with its list of checks and its next store change refreshed."""
+    e = next_change(book)
+    if e is not None:
+        line = f"**Next:** {shown_date(e)}, {e[1]}: {e[2]} ([`{e[3]}`](docs/checks/{e[3]}.md))."
     else:
         line = "**Next:** no dated store change is known yet."
     text = README.read_text(encoding="utf-8")

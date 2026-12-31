@@ -87,6 +87,11 @@ When you add a link to the rule data, run the script once to record the new page
 python scripts/watch_rules.py
 ```
 
+The same workflow also runs [`scripts/check_rule_age.py`](scripts/check_rule_age.py). It fails
+when a rule section hasn't been checked for 75 days, two weeks before reports start to warn
+users, or when the README's next store change has passed. To clear it, read the section's
+sources again, set `checked`, and run `python scripts/gen_docs.py`.
+
 The watcher only tells maintainers that a page changed. readytoship itself never connects to the
 network; users get updated rules by upgrading.
 
