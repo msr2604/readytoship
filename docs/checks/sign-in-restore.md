@@ -37,7 +37,7 @@ Add `androidx.credentials` 1.5.0 or later, create a restore credential when the 
 - It stays `due` after April 2027: Google says that missing the requirement may affect the app's visibility and publishing capabilities, not that it refuses uploads.
 - Google gives the month (April 2027), not the day. readytoship reports it as coming until April is over, so plan for the start of April.
 - It sees libraries, not calls: an app that has the Restore Credentials API may still not create a restore credential, so that case is a note.
-- An App Bundle lists all of its libraries. An APK names only those that leave a version file (AndroidX, Google Play services, Firebase), so other sign-in libraries in an APK go unseen.
+- An App Bundle lists all of its libraries. An APK names only those that leave a version file (AndroidX, Google Play services, Firebase), so other sign-in libraries in an APK go unseen. When a build names no libraries at all, a note says that sign-in wasn't checked.
 - A library that can sign users in doesn't prove the app does, and private, enterprise (MDM) and some regulated apps are exempt; a build doesn't show either.
 - Whether Block Store was in production by the cut-off date can't be seen from the build, so that case is a note.
 
