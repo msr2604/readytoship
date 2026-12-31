@@ -36,7 +36,13 @@ is not measured directly.
 In the [precision study](../studies/precision/README.md) of versions 0.5.1 and 0.5.2,
 independent tools confirmed the stated fact for 85 of a stratified sample of 94 findings, and
 for 92 after a hand review. Its [limits](../studies/precision/README.md#limits) say what that
-does and doesn't show: it is not a rate for all findings, and misses were not measured.
+does and doesn't show: it is not a rate for all findings, and it didn't measure misses.
+
+To measure what readytoship misses, a [recall study](../studies/recall/README.md) took 59 real
+store refusals from public GitHub issues. On cases not used to change its code, version 0.7.1
+reported a finding for 62% of the problems, 29% as a blocker. Where it had a check, a finding
+named the store's reason for 41 of 47 problems and a different cause for the other 6. The rest had
+no check yet. It is a small study with one rater, and no other tool was run for comparison.
 
 [studies/validation](../studies/validation/README.md) compares readytoship's results with
 pyelftools, `aapt2`, `zipalign` and `nm`, with 17 App Store Connect issue emails quoted in
@@ -127,7 +133,8 @@ pipx upgrade readytoship
 ## A store changed a rule and readytoship doesn't know yet
 
 Please [report it](https://github.com/msr2604/readytoship/issues/new/choose) with a link
-to the official page. Rules are only added with a primary source.
+to the official page. Every rule names its source: the official page, or the public refusal
+where the store has none.
 
 ## Does a clean report mean my app will be approved?
 
